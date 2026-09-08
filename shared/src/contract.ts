@@ -22,6 +22,7 @@ import type {
   UserJoinRejectedEvent,
   UserJoinedBroadcast,
   UserJoinedEvent,
+  UserLeaveIntent,
   WeaponEvent,
   WorldBlastEvent,
   WorldInteractIntent,
@@ -37,6 +38,7 @@ import type {
 export interface ClientToServerEvents {
   [GAME_EVENTS.WORLD.INTERACT]: (payload: WorldInteractIntent) => void;
   [GAME_EVENTS.USER.JOINED]: (payload: UserJoinedEvent) => void;
+  [GAME_EVENTS.USER.LEAVE]: (payload: UserLeaveIntent) => void;
   [GAME_EVENTS.CHAT.MESSAGE]: (payload: ChatMessageIntent) => void;
   [GAME_EVENTS.PLAYER.POSITION]: (payload: PlayerPositionEvent) => void;
   [GAME_EVENTS.PLAYER.RESPAWN]: (payload: RespawnRequestEvent) => void;

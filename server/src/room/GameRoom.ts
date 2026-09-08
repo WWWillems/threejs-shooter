@@ -11,6 +11,7 @@ import {
   PLAYER_MAX_HP,
   PLAYER_SIZE,
   Rng,
+  TICK_RATE,
   WEAPONS,
   aabbFromCenterSize,
   aabbIntersects,
@@ -100,6 +101,12 @@ interface ServerPlayer extends PlayerSnapshot {
   pendingHazardDamage: number;
   /** Fractional gas or fire damage not yet applied (see stepClouds). */
   pendingCloudDamage: number;
+  /**
+   * Smoothed `serverArrival - clientTimestamp` of this player's position
+   * reports (clock difference plus mean one-way latency). Null until the
+   * first report. See `handlePosition`.
+   */
+  clockOffset: number | null;
 }
 
 interface ServerCrate {
@@ -121,6 +128,15 @@ const CAR_CONTACT_DPS = 20;
 const FIRE_RATE_TOLERANCE = 0.85;
 const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
+/** Smoothing factor for a player's clock offset estimate (see handlePosition). */
+const CLOCK_OFFSET_SMOOTHING = 0.1;
+/**
+ * How far past its arrival a position report may be stamped. The offset is a
+ * mean, so about half of all reports map slightly past their arrival; one
+ * tick of slack keeps that jitter out of the keyframes while still bounding
+ * the damage a client clock jump can do.
+ */
+const POSITION_STAMP_SLACK_MS = 1000 / TICK_RATE;
 
 export interface GameRoomOptions {
   /** Server clock in ms. Injected for tests. */
@@ -221,7 +237,10 @@ export class GameRoom {
     );
   }
 
-  /** The connection dropped; remove the player if they had joined. */
+  /**
+   * The player is out: they quit to the lobby (`user:leave`) or the
+   * connection dropped. Remove them if they had joined.
+   */
   leave(playerId: string): void {
     const wasPlaying = this.players.delete(playerId);
     delete this.leaderBoard[playerId];
@@ -250,6 +269,11 @@ export class GameRoom {
       }
       case GAME_EVENTS.USER.JOINED:
         this.handleJoin(playerId, payload as UserJoinedEvent);
+        break;
+      case GAME_EVENTS.USER.LEAVE:
+        // Quitting to the lobby is a disconnect as far as the room cares:
+        // the socket stays open, but the player is gone until they join again.
+        this.leave(playerId);
         break;
       case GAME_EVENTS.CHAT.MESSAGE:
         this.handleChatMessage(playerId, payload as ChatMessageIntent);
@@ -437,6 +461,7 @@ export class GameRoom {
       lastChatAt: -Infinity,
       pendingHazardDamage: 0,
       pendingCloudDamage: 0,
+      clockOffset: null,
     });
 
     this.leaderBoard[playerId] = {
@@ -507,12 +532,38 @@ export class GameRoom {
     // Ingest only; positions reach other clients through the snapshot stream.
     player.position = payload.position;
     player.rotation = payload.rotation;
-    player.positionAt = this.clock();
+    player.positionAt = this.stampPosition(player, payload.timestamp);
     const pose = payload.pose;
     player.pose = pose ? {
       crouched: pose.crouched === true, grounded: pose.grounded === true,
       reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0,
     } : undefined;
+  }
+
+  /**
+   * Server-clock time at which a position report was sampled on the client.
+   *
+   * Stamping with the arrival time would bake send-timer and network jitter
+   * into the spacing between keyframes, which receivers render as uneven
+   * speed. Instead the client's own timestamp is mapped onto the server clock
+   * through a smoothed per-player offset, so the spacing reflects when the
+   * client actually sampled. The result is kept strictly increasing and
+   * within one tick of arrival so a client clock jump cannot push a keyframe
+   * far into the future.
+   */
+  private stampPosition(player: ServerPlayer, clientTimestamp: number): number {
+    const arrival = this.clock();
+    if (!Number.isFinite(clientTimestamp)) return Math.max(arrival, player.positionAt + 1);
+
+    const sample = arrival - clientTimestamp;
+    player.clockOffset =
+      player.clockOffset === null
+        ? sample
+        : player.clockOffset + (sample - player.clockOffset) * CLOCK_OFFSET_SMOOTHING;
+
+    const mapped = clientTimestamp + player.clockOffset;
+    const upper = arrival + POSITION_STAMP_SLACK_MS;
+    return Math.max(player.positionAt + 1, Math.min(mapped, upper));
   }
 
   private handleRespawn(playerId: string, _payload: RespawnRequestEvent): void {

@@ -108,6 +108,19 @@ export class NetworkClient {
     this.sendJoin();
   }
 
+  /**
+   * Leave the game without closing the socket, as when a player quits to the
+   * lobby. The server drops us like a disconnect would and there is nothing
+   * left to re-join on the next reconnect. `selfId` and `selfTeam` keep the
+   * answer to our last join until a new one replaces them, so anything still
+   * reading the snapshot stream can tell which entry used to be ours.
+   */
+  leave(): void {
+    if (!this.joined) return;
+    this.joined = null;
+    this.send(GAME_EVENTS.USER.LEAVE, {});
+  }
+
   async getLeaderboard(): Promise<LeaderboardResponse> {
     try {
       const response = await fetch(`${this.serverUrl}/leaderboard`);

@@ -1,0 +1,86 @@
+/* The in-match Escape menu. It wears the title screen's `.main-menu` shell,
+   so only the deltas live here: where it sits in the stack, its own header,
+   and the confirmation step's buttons. */
+@import "./menu.css";
+
+/* Above the HUD, the round-end board and the death overlay: while the game is
+   paused this is the only thing the player should be able to act on. */
+.main-menu.pause-menu {
+  z-index: 2100;
+}
+
+.pause-menu[hidden] {
+  display: none;
+}
+
+/* ---------- Header ---------- */
+
+/* No logo here, so the title carries the pool of darkness the header
+   pseudo-element draws behind it. */
+.pause-title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.85);
+}
+
+/* ---------- Back to lobby ---------- */
+
+.menu-entry-danger:hover:not(:disabled),
+.menu-entry-danger:focus-visible:not(:disabled) {
+  border-left-color: var(--danger);
+}
+
+.menu-entry-danger:hover:not(:disabled) .menu-entry-cue,
+.menu-entry-danger:focus-visible:not(:disabled) .menu-entry-cue {
+  color: var(--danger);
+}
+
+/* ---------- Confirmation step ---------- */
+
+.pause-confirm-text {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.pause-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pause-confirm-actions .start-button {
+  flex: 1;
+  min-width: 160px;
+}
+
+/* Staying is the safe default, so it reads as a secondary action next to the
+   destructive one. */
+.start-button-quiet {
+  background: rgba(20, 22, 26, 0.78);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.start-button-quiet:hover:not(:disabled),
+.start-button-quiet:focus-visible:not(:disabled) {
+  background: rgba(34, 37, 44, 0.9);
+  border-color: var(--text-muted);
+}
+
+.start-button-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #2a0f0a;
+}
+
+.start-button-danger:hover:not(:disabled),
+.start-button-danger:focus-visible:not(:disabled) {
+  background: #ec8570;
+  border-color: #ec8570;
+}

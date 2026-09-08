@@ -113,6 +113,28 @@ describe("NetworkClient", () => {
     expect(socket.emittedOf(GAME_EVENTS.USER.JOINED)).toHaveLength(1);
   });
 
+  it("stops re-joining once the player has left for the lobby", () => {
+    const { socket, net } = setup();
+    socket.connect();
+    net.join("Alice");
+
+    net.leave();
+    expect(socket.emittedOf(GAME_EVENTS.USER.LEAVE)).toHaveLength(1);
+
+    socket.disconnect();
+    socket.connect();
+    expect(socket.emittedOf(GAME_EVENTS.USER.JOINED)).toHaveLength(1);
+  });
+
+  it("says nothing when leaving without having joined", () => {
+    const { socket, net } = setup();
+    socket.connect();
+
+    net.leave();
+
+    expect(socket.emittedOf(GAME_EVENTS.USER.LEAVE)).toHaveLength(0);
+  });
+
   it("does not join on connect before the player has started the game", () => {
     const { socket } = setup();
     socket.connect();

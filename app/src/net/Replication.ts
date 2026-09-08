@@ -1,13 +1,30 @@
-import type {
-  GrenadeKind,
-  GrenadeSnapshot,
-  PlayerSnapshot,
-  PlayerPose,
-  PlayerStatus,
-  Team,
-  Vec3,
-  WorldSnapshot,
+import {
+  TICK_RATE,
+  type GrenadeKind,
+  type GrenadeSnapshot,
+  type PlayerSnapshot,
+  type PlayerPose,
+  type PlayerStatus,
+  type Team,
+  type Vec3,
+  type WorldSnapshot,
 } from "@threejs-shooter/shared";
+
+const TICK_MS = 1000 / TICK_RATE;
+
+/**
+ * Fastest a player can plausibly move, m/s: about twice `PlayerController`'s
+ * run speed (10). A keyframe pair implying more than this is a teleport
+ * (respawn, round reset) and must not be extrapolated.
+ */
+const MAX_EXTRAPOLATION_SPEED = 20;
+
+/**
+ * Longest gap between the last two keyframes that still counts as a movement
+ * sample. Anything wider means the track went stale (a dry spell), and the
+ * old velocity says nothing about where the player is now.
+ */
+const MAX_SAMPLE_SPAN_MS = 2 * TICK_MS;
 
 /** Interpolated, render-ready state of one remote player. */
 export interface ReplicatedPlayer {
@@ -41,6 +58,12 @@ export interface ReplicationOptions {
   interpolationDelayMs?: number;
   /** How many snapshots to keep. */
   maxSnapshots?: number;
+  /**
+   * How far past a player's newest report to keep them moving along their
+   * last velocity before holding, ms. Covers a late snapshot without a
+   * freeze; costs a small snap-back if they changed direction meanwhile.
+   */
+  maxExtrapolationMs?: number;
 }
 
 /**
@@ -63,18 +86,24 @@ interface Keyframe {
  * that merely repeats a stale position would otherwise read as "stood still
  * for a tick", which shows up as stop-go motion. Grenades are server
  * simulated and fresh every tick, so they interpolate between snapshots.
+ *
+ * When render time runs past a player's newest report (a late snapshot),
+ * the player keeps moving along their last velocity for up to
+ * `maxExtrapolationMs`, then holds. Grenades hold immediately.
  */
 export class Replication {
   private readonly snapshots: WorldSnapshot[] = [];
   private readonly tracks = new Map<string, Keyframe[]>();
   private readonly interpolationDelayMs: number;
   private readonly maxSnapshots: number;
+  private readonly maxExtrapolationMs: number;
   /** serverTime - localTime, smoothed. Null until the first snapshot. */
   private clockOffset: number | null = null;
 
   constructor(options: ReplicationOptions = {}) {
     this.interpolationDelayMs = options.interpolationDelayMs ?? 100;
     this.maxSnapshots = options.maxSnapshots ?? 32;
+    this.maxExtrapolationMs = options.maxExtrapolationMs ?? TICK_MS;
   }
 
   get latest(): WorldSnapshot | undefined {
@@ -212,12 +241,54 @@ export class Replication {
     const from = track[i];
     const to = track[i + 1];
 
-    // Hold when t precedes the first report or follows the newest one.
-    if (!to || t <= from.at) return toState(from.snap);
+    // Hold when t precedes the first report.
+    if (t <= from.at) return toState(from.snap);
+    // Past the newest report: carry on briefly, then hold.
+    if (!to) return extrapolatePlayer(track, t, this.maxExtrapolationMs);
+    // A respawn is a discontinuity: keep the corpse at its last position
+    // until the server's alive report becomes the rendered state.
+    if (from.snap.status === "dead" && to.snap.status === "alive") {
+      return toState(from.snap);
+    }
 
     const alpha = (t - from.at) / (to.at - from.at);
     return lerpPlayer(from.snap, to.snap, alpha);
   }
+}
+
+/**
+ * The player at `t` (after their newest report), moved along the velocity of
+ * their last two reports for at most `maxMs`. Holds at the newest report when
+ * that pair is not a plausible movement sample: a single report, a stale
+ * pair, a corpse or a respawn, or a teleport.
+ */
+function extrapolatePlayer(track: Keyframe[], t: number, maxMs: number): ReplicatedPlayer {
+  const newest = track[track.length - 1];
+  const previous = track[track.length - 2];
+  const state = toState(newest.snap);
+  const to = newest.snap.position;
+  const from = previous?.snap.position;
+  if (!previous || !to || !from) return state;
+  if (newest.snap.status !== "alive" || previous.snap.status !== "alive") return state;
+
+  const spanMs = newest.at - previous.at;
+  if (spanMs <= 0 || spanMs > MAX_SAMPLE_SPAN_MS) return state;
+
+  const velocity = {
+    x: ((to.x - from.x) / spanMs) * 1000,
+    y: ((to.y - from.y) / spanMs) * 1000,
+    z: ((to.z - from.z) / spanMs) * 1000,
+  };
+  const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+  if (speed > MAX_EXTRAPOLATION_SPEED) return state;
+
+  const aheadS = Math.min(t - newest.at, maxMs) / 1000;
+  state.position = {
+    x: to.x + velocity.x * aheadS,
+    y: to.y + velocity.y * aheadS,
+    z: to.z + velocity.z * aheadS,
+  };
+  return state;
 }
 
 function grenadeStates(snapshot: WorldSnapshot): Map<string, ReplicatedGrenade> {

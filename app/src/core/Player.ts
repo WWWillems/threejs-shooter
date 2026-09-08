@@ -30,6 +30,14 @@ export class Player {
   }
 
   /**
+   * Takes the player mesh back out of the scene, for when the server no
+   * longer has us in the world (quitting to the lobby).
+   */
+  public removeFromScene(scene: THREE.Scene): void {
+    scene.remove(this.playerMesh);
+  }
+
+  /**
    * Get the player mesh
    * @returns The player mesh object
    */

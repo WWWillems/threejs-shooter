@@ -48,6 +48,8 @@ export class MatchPhaseUi {
   private serverTimeAt = performance.now();
   private goFlashTimeout: number | null = null;
 
+  /** Wrapper around the clock, countdown and board, so all three hide together. */
+  private readonly root: HTMLElement;
   private readonly clockElement: HTMLElement;
   private readonly countdownElement: HTMLElement;
   private readonly boardElement: HTMLElement;
@@ -60,9 +62,10 @@ export class MatchPhaseUi {
     private readonly net: NetworkClient,
     private readonly host: MatchPhaseHost
   ) {
-    this.clockElement = this.mount(container, "match-clock", "match-clock hidden");
-    this.countdownElement = this.mount(container, "match-countdown", "match-countdown hidden");
-    this.boardElement = this.mount(container, "match-board", "match-board hidden");
+    this.root = this.mount(container, "match-ui", "match-ui");
+    this.clockElement = this.mount(this.root, "match-clock", "match-clock hidden");
+    this.countdownElement = this.mount(this.root, "match-countdown", "match-countdown hidden");
+    this.boardElement = this.mount(this.root, "match-board", "match-board hidden");
     this.boardElement.innerHTML = `
       <div class="match-board-panel">
         <div class="match-board-kicker">Round over</div>
@@ -80,6 +83,15 @@ export class MatchPhaseUi {
 
     this.listen();
     window.setInterval(() => this.renderClock(), 200);
+  }
+
+  /**
+   * Show or hide the round clock, countdown and board together. Snapshots
+   * reach the client before it joins, so this stays hidden while the main
+   * menu is up rather than announcing a match the player is not in yet.
+   */
+  public setVisible(visible: boolean): void {
+    this.root.classList.toggle("hidden", !visible);
   }
 
   private mount(container: HTMLElement, id: string, className: string): HTMLElement {

@@ -25,6 +25,8 @@ export const GAME_EVENTS = {
     JOINED: "user:joined",
     /** Server -> joining client: the join was refused (room full). */
     JOIN_REJECTED: "user:join-rejected",
+    /** Client -> server: take me out of the game but keep the connection. */
+    LEAVE: "user:leave",
     /** Server -> others: a player left. */
     DISCONNECTED: "user:disconnected",
   },

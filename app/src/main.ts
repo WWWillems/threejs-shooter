@@ -10,6 +10,7 @@ import { GrenadeClouds } from "./components/GrenadeClouds";
 import { GrenadeRenderer } from "./components/GrenadeRenderer";
 import { MainMenu } from "./components/MainMenu";
 import { MatchPhaseUi } from "./components/MatchPhaseUi";
+import { PauseMenu } from "./components/PauseMenu";
 import { RemotePlayerManager } from "./components/RemotePlayerManager";
 import { PlayerCollider } from "./components/PlayerCollider";
 import type { CollisionDetector } from "./components/CollisionInterface";
@@ -67,7 +68,9 @@ const world = new WorldColliders(map);
 const bulletStops: CollisionDetector = {
   checkForBulletCollision: (point) =>
     world.stopsBullet(point) ||
-    PlayerCollider.containsPoint(player, point) ||
+    // Only while the server has us in the world: our mesh keeps its last
+    // position after we quit to the lobby, and nothing should stop there.
+    (inWorld && PlayerCollider.containsPoint(player, point)) ||
     remotePlayerManager.containsPoint(point),
 };
 
@@ -153,6 +156,7 @@ const gameLoop = new GameLoop(
     interactions.update(dt);
     grenadeClouds.update(dt);
     flashOverlay.update(dt);
+    reportPosition(dt);
   }
 );
 
@@ -166,17 +170,20 @@ const playerPosition = () => ({
 let inWorld = false;
 // True during the round countdown: everyone stands still at spawn.
 let frozen = false;
+// True while the Escape menu is up. Presentation only: the match runs on.
+let paused = false;
 // The team the server last put us on, to notice a re-join that switched sides.
 let currentTeam: Team | null = null;
 
-// Controls run only once we are in the world and the match is not frozen.
+// Controls run only once we are in the world, with the match unfrozen and the
+// pause menu down.
 const applyControlsState = () => {
-  if (inWorld && !frozen) controls.enableControls();
+  if (inWorld && !frozen && !paused) controls.enableControls();
   else controls.disableControls();
 };
 
 // Round clock, countdown and round-end board; drives the freeze and combat gate.
-new MatchPhaseUi(document.body, net, {
+const matchPhaseUi = new MatchPhaseUi(document.body, net, {
   setFrozen: (value) => {
     frozen = value;
     applyControlsState();
@@ -188,30 +195,78 @@ new MatchPhaseUi(document.body, net, {
   hideDeathOverlay: () => hud.hideDeathOverlay(),
 });
 
-// Report our position to the server at the tick rate while alive, so every
-// snapshot the server sends carries a fresh report (see Replication).
-setInterval(() => {
+// The HUD and the match pacing UI belong to a player who is in a match: they
+// stay hidden while the main menu is up, and come back if a join is rejected.
+const setGameUiVisible = (visible: boolean) => {
+  hud.setVisible(visible);
+  matchPhaseUi.setVisible(visible);
+};
+setGameUiVisible(false);
+
+// Report our position to the server from the render loop, on the first frame
+// after half a tick has passed (30-40 Hz at 60 fps) while alive. Reporting
+// faster than the server ticks guarantees every
+// snapshot carries a fresh report for us: a free-running timer at exactly the
+// tick rate would beat against the server's clock and leave some ticks with
+// no new report (see Replication). The server keeps the newest report per
+// tick and stamps it with our `timestamp`, so the position sent is the one
+// just rendered, at a known time.
+const POSITION_REPORT_INTERVAL_S = 1 / (TICK_RATE * 2);
+let sincePositionReport = Infinity;
+function reportPosition(dt: number): void {
+  sincePositionReport += dt;
+  if (sincePositionReport < POSITION_REPORT_INTERVAL_S) return;
   const playerController = controls.getPlayerController();
-  if (inWorld && !playerController.getHealth().isDead) {
-    net.send(GAME_EVENTS.PLAYER.POSITION, {
-      position: playerPosition(),
-      rotation: player.rotation.y,
-      pose: playerController.getPresentationPose(),
-    });
-  }
-}, 1000 / TICK_RATE);
+  if (!inWorld || playerController.getHealth().isDead) return;
+  sincePositionReport = 0;
+  net.send(GAME_EVENTS.PLAYER.POSITION, {
+    position: playerPosition(),
+    rotation: player.rotation.y,
+    pose: playerController.getPresentationPose(),
+  });
+}
 
 // Create the main menu. Start Game sends the join intent; the player only
 // enters the world once the server has answered with a team and a spawn.
 const mainMenu = new MainMenu(document.body, (nickname) => {
   sfx.unlock();
   sfx.setListener(camera, player);
+  setGameUiVisible(true);
 
   playerSystem.setNickname(nickname);
   hud.updateNickname(nickname);
 
   // NetworkClient re-joins automatically after a reconnect
   net.join(nickname);
+});
+
+/**
+ * Quit the match and go back to the title screen. The server is told to drop
+ * us (the socket stays open, so the world keeps rendering behind the menu)
+ * and the client returns to the state it was in before Start Game: no local
+ * player in the scene, no HUD, no position reports. Joining again is a fresh
+ * join, with a new spawn and a possibly different team.
+ */
+const returnToLobby = () => {
+  net.leave();
+  inWorld = false;
+  currentTeam = null;
+  pauseMenu.close();
+  playerSystem.removeFromScene(scene);
+  applyControlsState();
+  setGameUiVisible(false);
+  mainMenu.show();
+};
+
+// Escape brings up the in-match menu: resume, the controls reference, or back
+// to the lobby.
+const pauseMenu = new PauseMenu(document.body, {
+  canPause: () => inWorld,
+  onPausedChange: (value) => {
+    paused = value;
+    applyControlsState();
+  },
+  onLeaveMatch: returnToLobby,
 });
 
 net.on(GAME_EVENTS.GAME.STATE, ({ selfId, players }) => {
@@ -236,6 +291,12 @@ net.on(GAME_EVENTS.GAME.STATE, ({ selfId, players }) => {
   setCharacterTeam(player,self.team);
 });
 
+// A respawn hands the controls back inside PlayerController, which knows
+// nothing about the pause menu or the countdown; have the last word.
+net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId }) => {
+  if (playerId === net.selfId) applyControlsState();
+});
+
 net.on(GAME_EVENTS.USER.JOIN_REJECTED, ({ reason }) => {
   switch (reason) {
     case "room-full":
@@ -246,7 +307,10 @@ net.on(GAME_EVENTS.USER.JOIN_REJECTED, ({ reason }) => {
       mainMenu.showError(`Could not join: ${String(unhandled)}`);
     }
   }
-  mainMenu.show();
+  // A refused re-join after a reconnect leaves us in the world as far as the
+  // client is concerned; the server disagrees, so fall all the way back to
+  // the title screen.
+  returnToLobby();
 });
 
 // Start the game loop immediately

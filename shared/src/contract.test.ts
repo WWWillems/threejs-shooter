@@ -68,6 +68,7 @@ describe("event contract", () => {
     const client: ClientEventName[] = [
       GAME_EVENTS.WORLD.INTERACT,
       GAME_EVENTS.USER.JOINED,
+      GAME_EVENTS.USER.LEAVE,
       GAME_EVENTS.CHAT.MESSAGE,
       GAME_EVENTS.PLAYER.POSITION,
       GAME_EVENTS.PLAYER.RESPAWN,

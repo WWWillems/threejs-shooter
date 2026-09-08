@@ -244,6 +244,19 @@ export class HUD {
     this.fetchLeaderboardData();
   }
 
+  /**
+   * Show or hide the whole HUD. It stays hidden while the main menu is up,
+   * so the title screen is the only thing on screen before the player picks
+   * a mode and a name.
+   */
+  public setVisible(visible: boolean): void {
+    this.uiOverlay.classList.toggle("hidden", !visible);
+    if (!visible) {
+      this.hideLeaderboard();
+      this.hideDeathOverlay();
+    }
+  }
+
   private createUIOverlay(): HTMLElement {
     const overlay = document.createElement("div");
     overlay.className = "ui-overlay";

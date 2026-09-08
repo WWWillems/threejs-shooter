@@ -18,9 +18,14 @@ export function startTickLoop(room: GameRoom, hz: number): () => void {
     accumulator += now - last;
     last = now;
 
+    // Each catch-up step gets the time it simulates up to, so the snapshots
+    // it produces carry distinct, increasing `serverTime`s (clients
+    // interpolate between them) and none is stamped ahead of real time.
+    let stepNow = now - accumulator;
     let steps = 0;
     while (accumulator >= stepMs && steps < maxCatchUpSteps) {
-      room.tick(dt, now);
+      stepNow += stepMs;
+      room.tick(dt, stepNow);
       accumulator -= stepMs;
       steps += 1;
     }

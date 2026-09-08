@@ -35,6 +35,7 @@ export const CONTROL_ENTRIES: readonly ControlEntry[] = [
   { kind: "keys", keys: ["G"], label: "Drop weapon" },
   { kind: "keys", keys: ["Y"], label: "Chat" },
   { kind: "keys", keys: ["Tab"], label: "Leaderboard", note: "(hold)" },
+  { kind: "keys", keys: ["Esc"], label: "Pause menu" },
 ];
 
 /** A mouse silhouette with motion arrows on all four sides, for "Aim". */

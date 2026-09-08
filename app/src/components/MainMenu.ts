@@ -5,12 +5,15 @@ import {
 } from "@threejs-shooter/shared";
 import { renderControlsList } from "./controlsDisplay";
 
-type MenuScreenName = "mode-select" | "nickname";
+const MENU_SCREENS = ["mode-select", "controls", "nickname"] as const;
+
+type MenuScreenName = (typeof MENU_SCREENS)[number];
 
 /**
- * The pre-game menu. Shows a mode-select landing screen (Single Player -
- * disabled, coming soon; Multiplayer - active) with the controls list, then
- * the nickname/Start Game step once Multiplayer is picked.
+ * The pre-game menu: a full-screen title screen over the darkened map. The
+ * landing screen lists the game modes (Single Player - disabled, coming soon;
+ * Multiplayer - active) plus a Controls screen; picking Multiplayer leads to
+ * the nickname/Start Game step.
  */
 export class MainMenu {
   private container: HTMLElement;
@@ -30,6 +33,7 @@ export class MainMenu {
     this.container.appendChild(this.overlay);
 
     this.bindModeSelectScreen();
+    this.bindControlsScreen();
     this.bindNicknameScreen();
   }
 
@@ -37,38 +41,57 @@ export class MainMenu {
     const overlay = document.createElement("div");
     overlay.className = "main-menu";
     overlay.innerHTML = `
-      <div class="menu-panel">
-        <div class="menu-screen menu-screen-mode-select" id="menu-screen-mode-select">
-          <div class="logo-container">
-            <img src="/logo.png" alt="Bang Bang" class="game-logo">
-          </div>
-          <div class="controls-panel">
-            <div class="controls-panel-title">Controls</div>
-            ${renderControlsList()}
-          </div>
-          <div class="mode-cards">
-            <button type="button" class="mode-card" id="mode-card-single-player" disabled>
-              <span class="mode-card-badge">Coming soon</span>
-              <span class="mode-card-title">Single Player</span>
-              <span class="mode-card-subtitle">Practice offline</span>
+      <div class="menu-frame">
+        <header class="menu-header">
+          <img src="/logo.png" alt="Bang Bang" class="game-logo">
+          <p class="menu-tagline">Isometric team shooter &middot; 5 v 5</p>
+        </header>
+
+        <div class="menu-screen" id="menu-screen-mode-select">
+          <nav class="menu-list">
+            <button type="button" class="menu-entry menu-entry-primary" id="menu-entry-multiplayer">
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Multiplayer</span>
+                <span class="menu-entry-note">Play with others online</span>
+              </span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
             </button>
-            <button type="button" class="mode-card mode-card-primary" id="mode-card-multiplayer">
-              <span class="mode-card-title">Multiplayer</span>
-              <span class="mode-card-subtitle">Play with others online</span>
+            <button type="button" class="menu-entry" id="menu-entry-single-player" disabled>
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Single Player</span>
+                <span class="menu-entry-note">Practice offline</span>
+              </span>
+              <span class="menu-entry-badge">Coming soon</span>
             </button>
-          </div>
+            <button type="button" class="menu-entry" id="menu-entry-controls">
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Controls</span>
+                <span class="menu-entry-note">Keyboard &amp; mouse bindings</span>
+              </span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
+            </button>
+          </nav>
         </div>
-        <div class="menu-screen menu-screen-nickname" id="menu-screen-nickname" hidden>
+
+        <div class="menu-screen" id="menu-screen-controls" hidden>
+          <button type="button" class="menu-back-button" id="menu-controls-back-button">&larr; Back</button>
+          <section class="menu-section">
+            <h2 class="menu-section-title">Controls</h2>
+            ${renderControlsList()}
+          </section>
+        </div>
+
+        <div class="menu-screen" id="menu-screen-nickname" hidden>
           <button type="button" class="menu-back-button" id="menu-back-button">&larr; Back</button>
-          <div class="logo-container">
-            <img src="/logo.png" alt="Bang Bang" class="game-logo">
-          </div>
-          <div class="nickname-container">
-            <label for="nickname-input">Enter your nickname:</label>
-            <input type="text" id="nickname-input" class="nickname-input" placeholder="Your nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
-          </div>
+          <section class="menu-section">
+            <h2 class="menu-section-title">Multiplayer</h2>
+            <label class="menu-field" for="nickname-input">
+              <span class="menu-field-label">Your name</span>
+              <input type="text" id="nickname-input" class="nickname-input" placeholder="Enter a nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
+            </label>
+          </section>
           <p class="menu-error" id="menu-error" role="alert" hidden></p>
-          <button type="button" id="start-button" class="start-button" disabled>START GAME</button>
+          <button type="button" id="start-button" class="start-button" disabled>Start Game</button>
         </div>
       </div>
     `;
@@ -77,46 +100,57 @@ export class MainMenu {
   }
 
   private bindModeSelectScreen(): void {
-    const multiplayerCard = document.getElementById("mode-card-multiplayer");
-    if (multiplayerCard) {
-      multiplayerCard.addEventListener(
-        "click",
-        this.showScreen.bind(this, "nickname")
-      );
-    }
-    // The single player card stays disabled - no listener needed until the
+    document
+      .getElementById("menu-entry-multiplayer")
+      ?.addEventListener("click", this.showScreen.bind(this, "nickname"));
+    document
+      .getElementById("menu-entry-controls")
+      ?.addEventListener("click", this.showScreen.bind(this, "controls"));
+    // The single player entry stays disabled - no listener needed until the
     // mode ships.
   }
 
-  private bindNicknameScreen(): void {
-    const backButton = document.getElementById("menu-back-button");
-    if (backButton) {
-      backButton.addEventListener(
-        "click",
-        this.showScreen.bind(this, "mode-select")
-      );
-    }
+  private bindControlsScreen(): void {
+    document
+      .getElementById("menu-controls-back-button")
+      ?.addEventListener("click", this.showScreen.bind(this, "mode-select"));
+  }
 
-    const startButton = document.getElementById("start-button");
-    if (startButton) {
-      startButton.addEventListener(
-        "click",
-        this.onStartButtonClick.bind(this)
-      );
-    }
+  private bindNicknameScreen(): void {
+    document
+      .getElementById("menu-back-button")
+      ?.addEventListener("click", this.showScreen.bind(this, "mode-select"));
+
+    document
+      .getElementById("start-button")
+      ?.addEventListener("click", this.onStartButtonClick.bind(this));
 
     const nicknameInput = document.getElementById("nickname-input");
     if (nicknameInput) {
-      nicknameInput.addEventListener(
-        "input",
-        this.validateNickname.bind(this)
-      );
+      nicknameInput.addEventListener("input", this.validateNickname.bind(this));
+      nicknameInput.addEventListener("keydown", this.onNicknameKeyDown.bind(this));
     }
   }
 
+  /** Enter in the nickname field starts the game, as in any title screen. */
+  private onNicknameKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Enter") return;
+    const startButton = document.getElementById(
+      "start-button"
+    ) as HTMLButtonElement | null;
+    if (!startButton || startButton.disabled) return;
+    event.preventDefault();
+    this.onStartButtonClick();
+  }
+
   private showScreen(name: MenuScreenName): void {
-    this.getScreen("mode-select").hidden = name !== "mode-select";
-    this.getScreen("nickname").hidden = name !== "nickname";
+    for (const screen of MENU_SCREENS) {
+      this.getScreen(screen).hidden = screen !== name;
+    }
+    // Only the controls reference is wide enough to need the roomier frame.
+    this.overlay
+      .querySelector(".menu-frame")
+      ?.classList.toggle("menu-frame-wide", name === "controls");
     if (name === "nickname") {
       document.getElementById("nickname-input")?.focus();
     }

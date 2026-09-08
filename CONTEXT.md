@@ -10,10 +10,10 @@ _outcome_. Rationale and rejected alternatives in
 [ADR 0001](docs/adr/0001-hybrid-authority.md).
 
 **Intent.** A client-to-server message asking for something that affects other
-players or the world: `user:joined`, `weapon:shoot`, `grenade:throw`,
-`pickup:claim`, `player:respawn`. The server may drop an intent (fire-rate
-violation, throw cooldown, out of reach, already dead, room full). Nothing
-changes in the world until the server says so.
+players or the world: `user:joined`, `user:leave`, `weapon:shoot`,
+`grenade:throw`, `pickup:claim`, `player:respawn`. The server may drop an
+intent (fire-rate violation, throw cooldown, out of reach, already dead, room
+full). Nothing changes in the world until the server says so.
 
 **Outcome event.** A discrete server-to-client message stating that something
 happened: `game:state`, `user:join-rejected`, `combat:hit`, `combat:kill`,
@@ -43,6 +43,12 @@ Rationale and rejected alternatives in [ADR 0002](docs/adr/0002-teams.md).
 with fewer players (blue on a tie), never chosen or switched by the player.
 Travels on every `PlayerSnapshot` and `LeaderboardEntry`. A player who leaves
 and re-joins is a new player: fresh balanced assignment, kills reset.
+
+**Leaving.** Two ways out, one code path. The connection drops, or the player
+quits to the lobby from the pause menu and the client sends `user:leave` while
+the socket stays open. Both reach `GameRoom.leave`, so both free a team slot
+and tell everyone else the same `user:disconnected`. `NetworkClient` stops
+re-joining on reconnect once you have left, as it does after a rejection.
 
 **Join rejection.** `user:joined` is an intent. When both teams are full the
 server answers `user:join-rejected { reason: "room-full" }` and registers
@@ -126,10 +132,16 @@ through outcome events. Snapshots are full, not delta-compressed.
 snapshots and answers "where was everything at server time _t_?". Grenades are
 interpolated between the two surrounding snapshots. Players are interpolated
 between their _reports_: each `PlayerSnapshot` carries `positionAt`, the server
-time the owning client last sent `player:position`, and a snapshot that merely
-repeats the previous report adds nothing. Rendering runs ~100 ms behind the
-newest snapshot (`interpolationDelayMs`) to hide network jitter. Never
-extrapolates.
+time at which the owning client _sampled_ its last `player:position` (the
+client's `timestamp` mapped onto the server clock through a smoothed per-player
+offset, so arrival jitter does not become uneven spacing), and a snapshot that
+merely repeats the previous report adds nothing. Clients report from the render
+loop faster than the tick rate so every snapshot carries a fresh report.
+Rendering runs ~100 ms behind the newest snapshot (`interpolationDelayMs`) to
+hide network jitter. Past a player's newest report the renderer extrapolates
+along their last velocity for at most one tick (`maxExtrapolationMs`), then
+holds; never across a teleport, a respawn or a stale track. Grenades never
+extrapolate.
 
 ## Modules
 

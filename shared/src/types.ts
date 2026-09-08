@@ -40,6 +40,13 @@ export interface UserJoinedBroadcast extends UserJoinedEvent {
   rotation: number;
 }
 
+/**
+ * Client -> server: leave the game while staying connected, as when a player
+ * quits to the lobby. Removes them exactly as a dropped connection would; a
+ * later join comes back as a new player. No payload beyond the timestamp.
+ */
+export type UserLeaveIntent = BaseEvent;
+
 export type JoinRejectedReason = "room-full";
 
 /** Server -> joining client: the join intent was refused; the client is not in the game. */

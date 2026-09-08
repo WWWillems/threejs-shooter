@@ -266,6 +266,13 @@ canvas {
   visibility: hidden;
 }
 
+/* The whole HUD, taken off screen while the main menu is up (see
+   HUD.setVisible): nothing about the match is worth showing before the
+   player has picked a mode and a name. */
+.ui-overlay.hidden {
+  display: none;
+}
+
 @keyframes blink {
   0% {
     opacity: 1;

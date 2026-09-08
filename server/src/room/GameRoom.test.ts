@@ -123,7 +123,9 @@ describe("GameRoom", () => {
   let transport: MemoryTransport;
   let room: GameRoom;
   let now: number;
-  const client = (id: string) => new MemoryClient(id, room, transport);
+  // Clients share the room's fake clock, so a report's `timestamp` is its
+  // arrival time unless a test says otherwise (see "position timing").
+  const client = (id: string) => new MemoryClient(id, room, transport, () => now);
   const origin = { x: 0, y: 1, z: 0 };
 
   /**
@@ -237,6 +239,41 @@ describe("GameRoom", () => {
         position: self.position,
       });
       expect(bob.received(GAME_EVENTS.USER.JOINED)).toHaveLength(0);
+    });
+
+    it("drops a player who quits to the lobby and tells the others", () => {
+      const { alice, bob } = twoPlayers();
+
+      alice.send(GAME_EVENTS.USER.LEAVE, {});
+
+      expect(room.players.has("alice")).toBe(false);
+      expect(room.leaderBoard.alice).toBeUndefined();
+      expect(room.teamCounts()).toEqual({ blue: 0, red: 1 });
+      expect(bob.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(1);
+      expect(alice.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(0);
+    });
+
+    it("takes a lobby leaver back as a new player on the emptier team", () => {
+      const { alice } = twoPlayers(); // alice blue, bob red
+
+      alice.send(GAME_EVENTS.USER.LEAVE, {});
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+
+      const player = room.players.get("alice");
+      expect(player?.team).toBe("blue");
+      expect(player?.hp).toBe(PLAYER_MAX_HP);
+      expect(room.leaderBoard.alice).toMatchObject({ kills: 0, deaths: 0, score: 0 });
+    });
+
+    it("ignores a leave from a connection that never joined", () => {
+      const { alice } = twoPlayers();
+      const stranger = client("stranger").connect();
+      transport.clear();
+
+      stranger.send(GAME_EVENTS.USER.LEAVE, {});
+
+      expect(room.players.size).toBe(2);
+      expect(alice.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(0);
     });
   });
 
@@ -404,6 +441,7 @@ describe("GameRoom", () => {
     it("stamps each player's position with the time it was reported", () => {
       const { alice, bob } = twoPlayers();
 
+      now += 10;
       const reportedAt = now;
       alice.send(GAME_EVENTS.PLAYER.POSITION, {
         position: { x: 1, y: 1, z: 0 },
@@ -418,6 +456,65 @@ describe("GameRoom", () => {
         expect(a.positionAt).toBe(reportedAt);
         expect(payload.serverTime).toBeGreaterThan(reportedAt);
       }
+    });
+
+    describe("position timing", () => {
+      /** Both players joined and the round active, but no position reported yet. */
+      const joinedOnly = () => {
+        client("alice").connect().send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+        client("bob").connect().send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+        startRound();
+      };
+
+      /** Report at client time `sentAt`, arriving on the server clock at `arrivesAt`. */
+      const report = (sentAt: number, arrivesAt: number, x = 0) => {
+        now = arrivesAt;
+        room.applyIntent("alice", GAME_EVENTS.PLAYER.POSITION, {
+          position: { x, y: 1, z: 0 },
+          rotation: 0,
+          timestamp: sentAt,
+        });
+        return room.players.get("alice")!.positionAt;
+      };
+
+      it("keeps evenly spaced reports evenly spaced despite arrival jitter", () => {
+        joinedOnly();
+        const base = now + 100;
+        // Client clock runs 5 s behind the server; one-way latency 40 ms
+        // plus jitter that would show up as 30/70/30 ms gaps if we stamped
+        // on arrival.
+        const clockSkew = -5_000;
+        const jitter = [0, -10, 10, -10, 10, 0, 0, -5, 5, 0];
+        const stamps = jitter.map((j, i) =>
+          report(base + clockSkew + i * 50, base + i * 50 + 40 + j)
+        );
+
+        // Ignore the first few while the offset estimate settles.
+        const gaps = stamps.slice(3).map((at, i) => at - stamps[i + 2]);
+        // Arrival stamping would give gaps of 30..70 ms; the smoothed offset
+        // lets through at most a tenth of the jitter.
+        for (const gap of gaps) expect(Math.abs(gap - 50)).toBeLessThan(3);
+      });
+
+      it("never stamps a report more than a tick past its arrival, and stays increasing", () => {
+        joinedOnly();
+        const base = now + 100;
+        const arrival = base + 40;
+        report(base, arrival);
+        // Client clock jumps 10 s ahead: the mapped time is clamped.
+        const jumped = report(base + 10_050, arrival + 50);
+        expect(jumped).toBeLessThanOrEqual(arrival + 50 + 1000 / 20);
+
+        // The clock then jumps back: stamps still move forward.
+        const back = report(base + 100, arrival + 100);
+        expect(back).toBeGreaterThan(jumped);
+      });
+
+      it("falls back to arrival time when the client timestamp is missing", () => {
+        joinedOnly();
+        const arrival = now + 100;
+        expect(report(Number.NaN, arrival)).toBe(arrival);
+      });
     });
 
     it("numbers ticks monotonically", () => {
