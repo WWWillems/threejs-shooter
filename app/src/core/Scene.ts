@@ -1,3 +1,4 @@
+import { addNightSky } from '../environment/NightSky';
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -42,6 +43,7 @@ export class GameScene {
   constructor() {
     // Initialize the scene
     this.scene = new THREE.Scene();
+    addNightSky(this.scene);
     this.scene.background = new THREE.Color(NIGHT_HORIZON_COLOR);
 
     // Exponential fog in the same colour as the horizon so distance fades to

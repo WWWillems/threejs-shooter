@@ -14,7 +14,6 @@ import {
   WEAPONS,
   aabbFromCenterSize,
   facingCenterYaw,
-  generateMap,
   vec3,
   type CrateSpec,
   type GrenadeKind,
@@ -24,8 +23,8 @@ import {
   type WeaponId,
 } from "@threejs-shooter/shared";
 import { GameRoom } from "./GameRoom";
-import { MemoryClient, MemoryTransport } from "../adapters/memory";
-import { loadServerLevel } from "../levelLoader";
+import { MemoryClient, MemoryTransport } from "./memoryTransport";
+import { loadServerLevel } from "../../../server/src/levelLoader";
 
 const DT = 1 / 20;
 
@@ -184,9 +183,9 @@ describe("GameRoom", () => {
       map: loadServerLevel("default"),
     });
 
-    // The checked-in JSON is the serialized generator output; regenerate it
-    // (`npm run generate:default-level`) whenever `generateMap` changes.
-    expect(loadedRoom.map).toEqual(generateMap());
+    // The curated district is loaded from JSON, beyond the procedural seed map.
+    expect(loadedRoom.map.props.some(p => p.type === "bank")).toBe(true);
+    expect(loadedRoom.map.props.some(p => p.type === "pawn-store")).toBe(true);
     expect(loadedRoom.map.spawnPoints).toHaveLength(10);
     expect(loadedRoom.crates.size).toBe(loadedRoom.map.crates.length);
   });

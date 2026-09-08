@@ -39,10 +39,21 @@ export function renderTeamTable(
     rankCell.textContent = String(rank);
     row.appendChild(rankCell);
 
-    for (const value of [player.name, player.score, player.kills, player.deaths]) {
+    const nameCell = document.createElement("td");
+    nameCell.textContent = player.name;
+    if (player.bot) {
+      row.classList.add("is-bot");
+      const tag = document.createElement("span");
+      tag.className = "leaderboard-bot-tag";
+      tag.textContent = "BOT";
+      nameCell.appendChild(tag);
+    }
+    row.appendChild(nameCell);
+
+    for (const value of [player.score, player.kills, player.deaths]) {
       const cell = document.createElement("td");
       cell.textContent = String(value);
-      if (typeof value === "number" && value < 0) cell.classList.add("leaderboard-negative");
+      if (value < 0) cell.classList.add("leaderboard-negative");
       row.appendChild(cell);
     }
 

@@ -12,29 +12,21 @@ import { sfx } from "../audio/sfx";
 import type { SfxKind } from "../audio/recipes";
 import {
   GAME_EVENTS,
-  WEAPONS, WEAPON_IDS,
+  Inventory,
+  WEAPONS,
   pelletYawOffsets,
   type ClientEventName,
   type OutgoingPayload,
   type WeaponId,
-  type WeaponStats,
+  type WeaponSlot,
 } from "@threejs-shooter/shared";
 
-// Define the Weapon interface
-export interface Weapon {
-  /** Shared weapon id; null for the "Empty" placeholder slot. */
-  id: WeaponId | null;
-  name: string;
-  model: THREE.Group;
-  bulletsInMagazine: number;
-  totalBullets: number;
-  maxMagazineSize: number;
-  fireRate: number;
-  isReloading: boolean;
-  reloadTime: number;
-  reloadStartTime: number;
-  lastShotTime: number;
-}
+/**
+ * A weapon as the client sees it: the shared inventory slot (ammo, timing,
+ * the rules) plus the held model that is cosmetic and ours alone. `id` is
+ * null for the "Empty" placeholder slot.
+ */
+export type Weapon = WeaponSlot & { model: THREE.Group };
 
 // Enum for weapon types
 export enum WeaponType {
@@ -60,8 +52,12 @@ declare global {
 }
 
 export class WeaponSystem {
-  private weapons: Weapon[] = [];
-  private currentWeaponIndex = 0;
+  /**
+   * What we carry and the rules for using it, shared with the bots so a bot
+   * and a player reload, run dry and pick loot up identically. This class
+   * adds the cosmetics: held models, bullets, muzzle flash, sounds.
+   */
+  readonly inventory = new Inventory();
   private scene: THREE.Scene;
   private player: THREE.Mesh;
   private bullets: Bullet[] = [];
@@ -109,38 +105,33 @@ export class WeaponSystem {
     this.net?.send(event, payload);
   }
 
-  /** Build a client weapon from the shared stats table (the server validates against the same numbers). */
-  private createWeapon(stats: WeaponStats, model: THREE.Group): Weapon {
-    return {
-      id: stats.id,
-      name: stats.name,
-      model,
-      bulletsInMagazine: stats.magazineSize,
-      totalBullets: stats.reserveAmmo,
-      maxMagazineSize: stats.magazineSize,
-      fireRate: stats.fireRate,
-      isReloading: false,
-      reloadTime: stats.reloadTime,
-      reloadStartTime: 0,
-      lastShotTime: 0,
-    };
+  /** The inventory's slots, each with its held model attached. */
+  private get weapons(): Weapon[] {
+    return this.inventory.slots as Weapon[];
+  }
+
+  private get currentWeaponIndex(): number {
+    return this.inventory.selected;
+  }
+
+  /**
+   * Give every slot the inventory created a held model. Called after any
+   * inventory change that may have added a slot; idempotent.
+   */
+  private syncModels(): void {
+    for (const slot of this.inventory.slots as Partial<Weapon>[]) {
+      if (slot.model) continue;
+      slot.model = slot.id ? this.createHeldModel(slot.id) : new THREE.Group();
+    }
   }
 
   // Initialize available weapons
   private initializeWeapons() {
-    this.weapons.push(
-      this.createWeapon(WEAPONS.pistol, this.createPistol()),
-      this.createWeapon(WEAPONS.rifle, this.createRifle()),
-      this.createWeapon(WEAPONS.shotgun, this.createShotgun())
-    );
-
+    this.syncModels();
     // Initially set first weapon and add to scene
     this.scene.add(this.getCurrentWeapon().model);
   }
 
-  private createPistol(): THREE.Group { return this.createHeldModel('pistol'); }
-  private createRifle(): THREE.Group { return this.createHeldModel('rifle'); }
-  private createShotgun(): THREE.Group { return this.createHeldModel('shotgun'); }
   private createHeldModel(id: WeaponId): THREE.Group {
     const group = new THREE.Group();
     group.name = `held-${id}`;
@@ -149,10 +140,9 @@ export class WeaponSystem {
   }
 
   public getReloadFraction(): number {
-    const weapon = this.getCurrentWeapon();
-    return weapon.isReloading ? THREE.MathUtils.clamp(
-      (performance.now() - weapon.reloadStartTime) / (weapon.reloadTime * 1000), .001, 1
-    ) : this.remoteReload;
+    return this.inventory.current.isReloading
+      ? this.inventory.reloadFraction(performance.now())
+      : this.remoteReload;
   }
   public setRemoteReload(value: number): void {
     if (this.remoteReload === 0 && value > 0) {
@@ -163,7 +153,7 @@ export class WeaponSystem {
   public setDead(dead: boolean): void {
     this.dead = dead;
     this.isMouseDown = false;
-    if (dead) for (const weapon of this.weapons) weapon.isReloading = false;
+    if (dead) this.inventory.die();
     else { this.recoil = 0; this.equip = 0; }
   }
 
@@ -211,10 +201,10 @@ export class WeaponSystem {
     const magazine = model.getObjectByName('Magazine');
     if (magazine) magazine.position.y = -reach * .18;
     const bolt = model.getObjectByName('Bolt');
-    if(bolt) {const age=performance.now()/1000-weapon.lastShotTime;bolt.position.z=age>.12&&age<.7?Math.sin((age-.12)/.58*Math.PI)*.085:0;}
+    if(bolt) {const age=(performance.now()-weapon.lastShotAt)/1000;bolt.position.z=age>.12&&age<.7?Math.sin((age-.12)/.58*Math.PI)*.085:0;}
     const pump = model.getObjectByName('Pump');
     if (pump) {
-      const age = performance.now() / 1000 - weapon.lastShotTime;
+      const age = (performance.now() - weapon.lastShotAt) / 1000;
       pump.position.z = age > .08 && age < .4 ? Math.sin((age - .08) / .32 * Math.PI) * .10 : 0;
     }
     model.updateMatrixWorld(true);
@@ -223,35 +213,12 @@ export class WeaponSystem {
 
   // Method to create and shoot a bullet
   public shoot(scene: THREE.Scene): Bullet | null {
-    const currentTime = performance.now() / 1000;
     const currentWeapon = this.getCurrentWeapon();
 
     // Dead players cannot keep firing an already-held automatic trigger.
-    if (this.dead || !this.combatAllowed || currentWeapon.id === null) {
-      return null;
-    }
-
-    // Check if enough time has passed since last shot (fire rate control)
-    if (currentTime - currentWeapon.lastShotTime < currentWeapon.fireRate) {
-      return null;
-    }
-
-    // Don't shoot if reloading
-    if (currentWeapon.isReloading) {
-      return null;
-    }
-
-    // Check if we have bullets in the magazine
-    if (currentWeapon.bulletsInMagazine <= 0) {
-      // Don't auto-reload anymore, just return
-      return null;
-    }
-
-    // Update last shot time
-    currentWeapon.lastShotTime = currentTime;
-
-    // Decrease bullets in magazine
-    currentWeapon.bulletsInMagazine--;
+    if (this.dead || !this.combatAllowed) return null;
+    // Fire rate, reload state and the magazine are the inventory's call.
+    if (!this.inventory.shoot(performance.now()) || currentWeapon.id === null) return null;
 
     this.updateWeaponPosition(false);
     const barrelPosition = new THREE.Vector3();
@@ -298,11 +265,8 @@ export class WeaponSystem {
     position: THREE.Vector3,
     direction: THREE.Vector3
   ): Bullet | null {
-    const currentTime = performance.now() / 1000;
-    const currentWeapon = this.getCurrentWeapon();
-
-    // Update last shot time
-    currentWeapon.lastShotTime = currentTime;
+    // Update last shot time (drives the bolt/pump animation)
+    this.getCurrentWeapon().lastShotAt = performance.now();
 
     // Create the bullet
     return this.createBullet(scene, position, direction);
@@ -542,105 +506,49 @@ export class WeaponSystem {
 
   // Start the reload process
   public reload() {
-    const currentWeapon = this.getCurrentWeapon();
-
-    // Reload is a living-player action.
-    if (this.dead || currentWeapon.name === "Empty") {
-      return;
-    }
-
-    // Check if reloading is allowed
-    if (!this.canReload(currentWeapon)) {
-      return;
-    }
-
-    // Start reloading
-    currentWeapon.isReloading = true;
-    currentWeapon.reloadStartTime = performance.now();
+    // Reload is a living-player action; whether one is possible is the inventory's call.
+    if (this.dead) return;
+    if (!this.inventory.startReload(performance.now())) return;
     sfx.play("reload", this.player.position);
-  }
-
-  // Check if reload is allowed
-  private canReload(weapon: Weapon): boolean {
-    // Don't reload if already reloading
-    if (weapon.isReloading) {
-      return false;
-    }
-
-    // Don't reload if magazine is full
-    if (weapon.bulletsInMagazine >= weapon.maxMagazineSize) {
-      return false;
-    }
-
-    // Don't reload if no bullets left
-    if (weapon.totalBullets <= 0) {
-      return false;
-    }
-
-    return true;
   }
 
   // Complete the reload process
   public completeReload() {
-    const currentWeapon = this.getCurrentWeapon();
-
-    // Calculate how many bullets are needed to fill the magazine
-    const bulletsNeeded =
-      currentWeapon.maxMagazineSize - currentWeapon.bulletsInMagazine;
-
-    // Calculate how many bullets we can actually add (limited by total bullets)
-    const bulletsToAdd = Math.min(bulletsNeeded, currentWeapon.totalBullets);
-
-    // Add bullets to magazine and remove from total
-    currentWeapon.bulletsInMagazine += bulletsToAdd;
-    currentWeapon.totalBullets -= bulletsToAdd;
-
-    // End reloading state
-    currentWeapon.isReloading = false;
+    this.inventory.finishReload();
   }
 
   // Check if weapon is reloading
   public isReloading(): boolean {
-    return this.getCurrentWeapon().isReloading;
+    return this.inventory.current.isReloading;
   }
 
-  // Check reload progress
+  // Check reload progress: true once the reload in progress has run its time.
   public checkReloadProgress(time: number): boolean {
-    const currentWeapon = this.getCurrentWeapon();
-    if (currentWeapon.isReloading) {
-      const reloadProgress = (time - currentWeapon.reloadStartTime) / 1000;
-      if (reloadProgress >= currentWeapon.reloadTime) {
-        return true;
-      }
-    }
-    return false;
+    return this.inventory.reloadDue(time);
   }
 
   // Switch to previous weapon
   public previousWeapon() {
-    const prevIndex =
-      (this.currentWeaponIndex - 1 + this.weapons.length) % this.weapons.length;
-    this.switchToWeapon(prevIndex);
+    this.cycleWeapon(-1);
   }
 
   // Switch to next weapon
   public nextWeapon() {
-    const nextIndex = (this.currentWeaponIndex + 1) % this.weapons.length;
-    this.switchToWeapon(nextIndex);
+    this.cycleWeapon(1);
+  }
+
+  private cycleWeapon(direction: -1 | 1): void {
+    const index = this.inventory.nextOccupied(direction);
+    if (index >= 0) this.switchToWeapon(index);
   }
 
   // Switch to specific weapon by index
   public switchToWeapon(index: number) {
-    if (
-      index >= 0 &&
-      index < this.weapons.length &&
-      index !== this.currentWeaponIndex
-    ) {
+    const previous = this.getCurrentWeapon();
+    if (this.inventory.select(index)) {
       // Remove current weapon from scene
-      this.scene.remove(this.getCurrentWeapon().model);
+      this.scene.remove(previous.model);
 
-      // Update current weapon index
-      this.currentWeaponIndex = index;
       this.equip = 1;
       this.recoil = 0;
 
@@ -685,13 +593,11 @@ export class WeaponSystem {
 
   // Drop the current weapon
   public dropCurrentWeapon(): Weapon | null {
-    // Cannot drop if there's only one weapon left
-    if (this.weapons.length <= 1) {
-      return null;
-    }
-
-    // Get the current weapon before replacing it
-    const droppedWeapon = this.getCurrentWeapon();
+    // The inventory refuses to drop our only weapon; otherwise it leaves an
+    // empty slot in place so the other slots keep their numbers.
+    const droppedWeapon = this.inventory.dropCurrent() as Weapon | null;
+    if (!droppedWeapon) return null;
+    this.syncModels();
 
     // Remove current weapon from scene
     this.scene.remove(droppedWeapon.model);
@@ -746,24 +652,6 @@ export class WeaponSystem {
       new WeaponPickup(this.scene, playerPosition, droppedWeapon, droppedModel);
     }
 
-    // Instead of removing the weapon from inventory, replace it with an empty slot
-    const emptyWeapon: Weapon = {
-      id: null,
-      name: "Empty",
-      model: new THREE.Group(), // Empty group
-      bulletsInMagazine: 0,
-      totalBullets: 0,
-      maxMagazineSize: 0,
-      fireRate: 0,
-      isReloading: false,
-      reloadTime: 0,
-      reloadStartTime: 0,
-      lastShotTime: 0,
-    };
-
-    // Replace the current weapon with the empty slot
-    this.weapons[this.currentWeaponIndex] = emptyWeapon;
-
     // Try to switch to a non-empty weapon if possible
     this.switchToNonEmptyWeapon();
 
@@ -796,84 +684,48 @@ export class WeaponSystem {
     };
   }
 
-  /** Build the held model for a weapon id. */
-  private createModelFor(id: WeaponId): THREE.Group { return this.createHeldModel(id); }
-
-  private readonly storedAmmo = new Map<WeaponId, number>();
   public addAmmoById(id: WeaponId, amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    const weapon=this.weapons.find(w=>w.id===id);
-    if(weapon) weapon.totalBullets+=amount;
-    else this.storedAmmo.set(id,(this.storedAmmo.get(id)??0)+amount);
-  }
-  /** A fresh crate weapon includes a loaded magazine; duplicates become matching ammo. */
-  public grantWeapon(id: WeaponId, reserve=WEAPONS[id].ammoPickup, select=true): void {
-    let index=this.weapons.findIndex(w=>w.id===id);
-    if(index>=0) {this.addAmmoById(id,reserve+WEAPONS[id].magazineSize);}
-    else {
-      const weapon=this.createWeapon(WEAPONS[id],this.createHeldModel(id));
-      weapon.totalBullets=reserve+(this.storedAmmo.get(id)??0);this.storedAmmo.delete(id);
-      index=this.weapons.findIndex(w=>w.id===null);
-      if(index<0){index=this.weapons.length;this.weapons.push(weapon);}else this.weapons[index]=weapon;
-      if(index===this.currentWeaponIndex)this.scene.add(weapon.model);
-    }
-    if(select)this.switchToWeapon(index);
-  }
-  public equipById(id: WeaponId): void {
-    const index=this.weapons.findIndex(w=>w.id===id);
-    if(index<0)this.grantWeapon(id,0);else this.switchToWeapon(index);
+    this.inventory.addAmmo(id, amount);
   }
 
   /**
-   * Add a weapon to the player's inventory
-   * @param weapon The weapon to add
-   * @returns True if weapon was added successfully, false otherwise
+   * A slot the inventory just filled: give it a model and, if it is the slot
+   * in our hands (a hole we were holding), show it.
+   */
+  private showFilledSlot(index: number): void {
+    this.syncModels();
+    if (index === this.currentWeaponIndex) {
+      this.scene.add(this.getCurrentWeapon().model);
+      this.updateWeaponPosition(false);
+    }
+  }
+
+  /** A fresh crate weapon includes a loaded magazine; duplicates become matching ammo. */
+  public grantWeapon(id: WeaponId, reserve=WEAPONS[id].ammoPickup, select=true): void {
+    const { index } = this.inventory.grantWeapon(id, reserve, false);
+    this.showFilledSlot(index);
+    if (select) this.switchToWeapon(index);
+  }
+  public equipById(id: WeaponId): void {
+    const index = this.inventory.indexOf(id);
+    if (index < 0) this.grantWeapon(id, 0);
+    else this.switchToWeapon(index);
+  }
+
+  /**
+   * Add a weapon picked back up off the ground, with the rounds it was
+   * dropped with. Duplicates become ammo.
+   * @returns True if the weapon (or its ammo) was taken, false if every slot is full
    */
   public addWeapon(weapon: Weapon): boolean {
-    if(weapon.id && this.weapons.some(w=>w.id===weapon.id)) {
-      this.addAmmoById(weapon.id,weapon.totalBullets+weapon.bulletsInMagazine);return true;
-    }
-    if(weapon.id) {weapon.totalBullets+=this.storedAmmo.get(weapon.id)??0;this.storedAmmo.delete(weapon.id);}
-    // First, check if we have an empty slot to replace
-    // Note: If you're seeing a TypeScript error about findIndex,
-    // update your tsconfig.json to include "lib": ["es2015", "dom"] or later
-    const emptySlotIndex = this.weapons.findIndex(
-      (w: Weapon) => w.id === null
-    );
-
     if (weapon.id === null) {
       console.warn("Refusing to add an empty weapon slot to the inventory");
       return false;
     }
-
-    if (emptySlotIndex !== -1) {
-      // We found an empty slot, replace it with the new weapon
-      weapon.model = this.createModelFor(weapon.id);
-
-      // Replace the empty slot with the new weapon
-      this.weapons[emptySlotIndex] = weapon;
-
-      // If this is the current weapon, add it to the scene
-      if (emptySlotIndex === this.currentWeaponIndex) {
-        this.scene.add(weapon.model);
-        this.updateWeaponPosition(false);
-      }
-
-      return true;
-    }
-
-    // If we don't have an empty slot but have fewer than 3 weapons, add it
-    if (this.weapons.length < WEAPON_IDS.length) {
-      weapon.model = this.createModelFor(weapon.id);
-
-      // Add the weapon to the inventory
-      this.weapons.push(weapon);
-
-      return true;
-    }
-
-    // If we get here, we couldn't add the weapon
-    return false;
+    const index = this.inventory.addWeapon(weapon.id, weapon.bulletsInMagazine, weapon.totalBullets);
+    if (index < 0) return false;
+    this.showFilledSlot(index);
+    return true;
   }
 
   /**

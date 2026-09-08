@@ -245,6 +245,11 @@ export interface PlayerSnapshot {
   userId: string;
   name: string;
   team: Team;
+  /**
+   * A room-driven bot rather than a person. Set only by the room when it
+   * adds the bot itself; no client intent can claim it. UIs tag bots with it.
+   */
+  bot: boolean;
   status: PlayerStatus;
   hp: number;
   /** Remaining damage absorption; omitted by older clients. */
@@ -317,6 +322,8 @@ export interface LeaderboardEntry {
   userId: string;
   name: string;
   team: Team;
+  /** See `PlayerSnapshot.bot`. */
+  bot: boolean;
   kills: number;
   deaths: number;
   score: number;

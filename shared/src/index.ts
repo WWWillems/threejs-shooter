@@ -1,5 +1,6 @@
 export { GAME_EVENTS } from "./events";
 export { TICK_RATE } from "./types";
+export { CLIENT_EVENT_NAMES, isClientEventName } from "./contract";
 export type {
   ClientEventName,
   ClientPayload,

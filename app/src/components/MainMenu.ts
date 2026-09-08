@@ -9,21 +9,30 @@ const MENU_SCREENS = ["mode-select", "controls", "nickname"] as const;
 
 type MenuScreenName = (typeof MENU_SCREENS)[number];
 
+/** How the next match is played: against others online, or offline against bots. */
+export type GameMode = "multiplayer" | "single-player";
+
+const MODE_TITLES: Record<GameMode, string> = {
+  multiplayer: "Multiplayer",
+  "single-player": "Single Player",
+};
+
 /**
  * The pre-game menu: a full-screen title screen over the darkened map. The
- * landing screen lists the game modes (Single Player - disabled, coming soon;
- * Multiplayer - active) plus a Controls screen; picking Multiplayer leads to
- * the nickname/Start Game step.
+ * landing screen lists the game modes (Multiplayer, Single Player) plus a
+ * Controls screen; picking a mode leads to the nickname/Start Game step, and
+ * Start Game reports both the mode and the nickname.
  */
 export class MainMenu {
   private container: HTMLElement;
   private overlay: HTMLElement;
   private isVisible = true;
-  private onStartCallback: ((nickname: string) => void) | null = null;
+  private mode: GameMode = "multiplayer";
+  private onStartCallback: ((nickname: string, mode: GameMode) => void) | null = null;
 
   constructor(
     container: HTMLElement,
-    onStartCallback?: (nickname: string) => void
+    onStartCallback?: (nickname: string, mode: GameMode) => void
   ) {
     this.container = container;
     if (onStartCallback) {
@@ -56,12 +65,12 @@ export class MainMenu {
               </span>
               <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
             </button>
-            <button type="button" class="menu-entry" id="menu-entry-single-player" disabled>
+            <button type="button" class="menu-entry" id="menu-entry-single-player">
               <span class="menu-entry-body">
                 <span class="menu-entry-title">Single Player</span>
-                <span class="menu-entry-note">Practice offline</span>
+                <span class="menu-entry-note">Offline, 5 v 5 against bots</span>
               </span>
-              <span class="menu-entry-badge">Coming soon</span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
             </button>
             <button type="button" class="menu-entry" id="menu-entry-controls">
               <span class="menu-entry-body">
@@ -84,7 +93,7 @@ export class MainMenu {
         <div class="menu-screen" id="menu-screen-nickname" hidden>
           <button type="button" class="menu-back-button" id="menu-back-button">&larr; Back</button>
           <section class="menu-section">
-            <h2 class="menu-section-title">Multiplayer</h2>
+            <h2 class="menu-section-title" id="menu-nickname-title">Multiplayer</h2>
             <label class="menu-field" for="nickname-input">
               <span class="menu-field-label">Your name</span>
               <input type="text" id="nickname-input" class="nickname-input" placeholder="Enter a nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
@@ -102,12 +111,21 @@ export class MainMenu {
   private bindModeSelectScreen(): void {
     document
       .getElementById("menu-entry-multiplayer")
-      ?.addEventListener("click", this.showScreen.bind(this, "nickname"));
+      ?.addEventListener("click", () => this.pickMode("multiplayer"));
+    document
+      .getElementById("menu-entry-single-player")
+      ?.addEventListener("click", () => this.pickMode("single-player"));
     document
       .getElementById("menu-entry-controls")
       ?.addEventListener("click", this.showScreen.bind(this, "controls"));
-    // The single player entry stays disabled - no listener needed until the
-    // mode ships.
+  }
+
+  /** Remember the mode and move on to the shared nickname step. */
+  private pickMode(mode: GameMode): void {
+    this.mode = mode;
+    const title = document.getElementById("menu-nickname-title");
+    if (title) title.textContent = MODE_TITLES[mode];
+    this.showScreen("nickname");
   }
 
   private bindControlsScreen(): void {
@@ -177,7 +195,7 @@ export class MainMenu {
 
     // Call the start callback if provided
     if (this.onStartCallback) {
-      this.onStartCallback(nickname);
+      this.onStartCallback(nickname, this.mode);
     }
   }
 

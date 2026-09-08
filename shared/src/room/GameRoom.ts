@@ -192,6 +192,7 @@ export class GameRoom {
   private readonly staticColliders: Collider<CombatColliderTag>[];
   private tickCount = 0;
   private nextProjectileId = 1;
+  private nextBotId = 1;
   private nextPickupId = 1;
   private nextGrenadeId = 1;
   private nextChatMessageId = 1;
@@ -429,6 +430,28 @@ export class GameRoom {
   // ---- intents -----------------------------------------------------------
 
   private handleJoin(playerId: string, payload: UserJoinedEvent): void {
+    // Intents never carry the bot flag; only `addBot` sets it.
+    this.admit(playerId, sanitizeNickname(payload.name), false, payload.timestamp);
+  }
+
+  /**
+   * Seat a room-driven bot. Bots never arrive through an intent: the room
+   * (or whoever owns it, such as the single player match) adds them, so the
+   * `bot` flag is trustworthy. Returns the bot's player id, or null when both
+   * teams are full.
+   */
+  addBot(name: string): string | null {
+    const playerId = `bot-${this.nextBotId++}`;
+    return this.admit(playerId, sanitizeNickname(name), true, this.clock()) ? playerId : null;
+  }
+
+  /** Remove a bot seated with `addBot`. */
+  removeBot(playerId: string): void {
+    this.leave(playerId);
+  }
+
+  /** Put `playerId` on a team and a spawn, sync them, and announce them. */
+  private admit(playerId: string, name: string, bot: boolean, timestamp: number): boolean {
     // A repeated join from the same connection starts over: fresh row, fresh team.
     this.players.delete(playerId);
     delete this.leaderBoard[playerId];
@@ -438,10 +461,9 @@ export class GameRoom {
       this.transport.send(playerId, GAME_EVENTS.USER.JOIN_REJECTED, {
         reason: "room-full",
       });
-      return;
+      return false;
     }
 
-    const name = sanitizeNickname(payload.name);
     const position = this.pickSpawnFor(team, playerId);
     const rotation = facingCenterYaw(position);
 
@@ -450,6 +472,7 @@ export class GameRoom {
       userId: playerId,
       name,
       team,
+      bot,
       status: "alive",
       hp: PLAYER_MAX_HP,
       armor: 0,
@@ -469,6 +492,7 @@ export class GameRoom {
       userId: playerId,
       name,
       team,
+      bot,
       kills: 0,
       deaths: 0,
       score: 0,
@@ -483,7 +507,7 @@ export class GameRoom {
       {
         id: playerId,
         userId: playerId,
-        timestamp: payload.timestamp,
+        timestamp,
         name,
         team,
         position: { ...position },
@@ -491,6 +515,7 @@ export class GameRoom {
       },
       playerId
     );
+    return true;
   }
 
   /** A spawn in `team`'s zone, as far as possible from everyone else. */
@@ -1142,12 +1167,13 @@ export class GameRoom {
 
   private snapshotPlayers(): PlayerSnapshot[] {
     return [...this.players.values()].map(
-      ({ id, userId, name, team, status, hp, armor, position, rotation, positionAt, pose }) => ({
+      ({ id, userId, name, team, bot, status, hp, armor, position, rotation, positionAt, pose }) => ({
         pose,
         id,
         userId,
         name,
         team,
+        bot,
         status,
         hp,
         armor: armor ?? 0,

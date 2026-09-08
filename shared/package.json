@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./room": "./src/room/index.ts",
+    "./bots": "./src/bots/index.ts"
+  },
   "types": "./src/index.ts"
 }

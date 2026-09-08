@@ -296,6 +296,19 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
       case "fence-gate":
       case "trash-bag":
       case "oil-barrel":
+            case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
       case "forklift":
         props.push({ id: object.id, type: object.type, position,
           rotation: objectTransform.rotation.y,
@@ -751,6 +764,19 @@ export function levelObjectLabel(type: LevelObjectType): string {
     case "fence-gate": return "Chain-link gate";
     case "trash-bag": return "Trash bag";
     case "oil-barrel": return "Oil barrel";
+        case "pawn-store": return "Pawn Store";
+    case "bank": return "Bank";
+    case "stairs": return "Stairs";
+    case "shipping-container": return "Shipping Container";
+    case "sedan": return "Sedan";
+    case "minivan": return "Minivan";
+    case "minibus": return "Minibus";
+    case "signpost": return "Signpost";
+    case "tarp-crates": return "Tarp Crates";
+    case "roadblock": return "Roadblock";
+    case "concrete-wall": return "Concrete Wall";
+    case "graffiti-wall": return "Graffiti Wall";
+    case "pallet": return "Pallet";
     case "forklift": return "Forklift";
     case "wall":
       return "Wall";

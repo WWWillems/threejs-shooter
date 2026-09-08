@@ -6,8 +6,7 @@ import {
   type ServerPayload,
   type ServerToClientEvents,
 } from "@threejs-shooter/shared";
-import type { GameRoom } from "../room/GameRoom";
-import type { RoomTransport } from "../room/transport";
+import type { GameRoom, RoomTransport } from "@threejs-shooter/shared/room";
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 

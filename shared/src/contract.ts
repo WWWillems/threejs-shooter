@@ -79,6 +79,32 @@ export interface ServerToClientEvents {
 export type ClientEventName = keyof ClientToServerEvents;
 export type ServerEventName = keyof ServerToClientEvents;
 
+/**
+ * Every intent name at runtime, for adapters that route by name (the loopback
+ * socket). `satisfies` keeps it in step with `ClientToServerEvents`: adding an
+ * intent there without listing it here fails to compile.
+ */
+export const CLIENT_EVENT_NAMES = [
+  GAME_EVENTS.WORLD.INTERACT,
+  GAME_EVENTS.USER.JOINED,
+  GAME_EVENTS.USER.LEAVE,
+  GAME_EVENTS.CHAT.MESSAGE,
+  GAME_EVENTS.PLAYER.POSITION,
+  GAME_EVENTS.PLAYER.RESPAWN,
+  GAME_EVENTS.WEAPON.SHOOT,
+  GAME_EVENTS.WEAPON.SWITCH,
+  GAME_EVENTS.PICKUP.CLAIM,
+  GAME_EVENTS.GRENADE.THROW,
+] as const satisfies readonly ClientEventName[];
+
+type ListedClientEvent = (typeof CLIENT_EVENT_NAMES)[number];
+// Compile-time check that no intent is missing from the list above.
+const _everyIntentListed: ClientEventName extends ListedClientEvent ? true : never = true;
+void _everyIntentListed;
+
+export const isClientEventName = (name: string): name is ClientEventName =>
+  (CLIENT_EVENT_NAMES as readonly string[]).includes(name);
+
 /** Payload type of a client -> server event. */
 export type ClientPayload<E extends ClientEventName> = Parameters<
   ClientToServerEvents[E]

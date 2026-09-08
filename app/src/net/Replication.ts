@@ -32,6 +32,7 @@ export interface ReplicatedPlayer {
   id: string;
   name: string;
   team: Team;
+  bot: boolean;
   status: PlayerStatus;
   position: Vec3;
   rotation: number;
@@ -313,6 +314,7 @@ function toState(p: PlayerSnapshot): ReplicatedPlayer {
     id: p.id,
     name: p.name,
     team: p.team,
+    bot: p.bot,
     status: p.status,
     position: p.position ?? { x: 0, y: 1, z: 0 },
     rotation: p.rotation,
@@ -332,6 +334,7 @@ function lerpPlayer(
     id: to.id,
     name: to.name,
     team: to.team,
+    bot: to.bot,
     // Discrete fields snap to the newer snapshot.
     status: to.status,
     hp: to.hp,

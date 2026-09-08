@@ -10,6 +10,9 @@ import {
   type ServerPayload,
   type Team,
 } from "@threejs-shooter/shared";
+import type { GameRoom, LocalTransport } from "@threejs-shooter/shared/room";
+import { LoopbackSocket } from "./LoopbackSocket";
+import { SwitchableSocket } from "./SwitchableSocket";
 
 /**
  * The untyped transport underneath NetworkClient. socket.io's Socket satisfies
@@ -29,21 +32,47 @@ const normalizeServerUrl = (serverUrl: string): string =>
   serverUrl.replace(/\/+$/, "");
 
 /**
+ * One far end the client can talk to. Online it is the socket.io connection;
+ * offline it is a `GameRoom` in this tab behind a `LoopbackSocket`, whose
+ * clock stamps our intents (so a paused room and our timestamps never drift
+ * apart) and which answers the leaderboard without HTTP.
+ */
+export interface Backend {
+  socket: RawSocket;
+  clock: () => number;
+  leaderboard: () => Promise<LeaderboardResponse>;
+}
+
+const EMPTY_LEADERBOARD: LeaderboardResponse = {
+  players: {},
+  teams: emptyTeamScores(),
+  match: { phase: "warmup", phaseEndsAt: null, teamScores: emptyTeamScores() },
+};
+
+/**
  * The client's single door to the server: typed send/receive over the shared
  * event contract, join + automatic re-join after a reconnect, and the
- * leaderboard fetch.
+ * leaderboard fetch. Every component holds the one instance; which backend
+ * is behind it (remote server or in-tab room) is chosen from the main menu
+ * with `useRemote` / `useLocal`, and nothing above this class can tell.
  */
 export class NetworkClient {
   private joined: { name: string } | null = null;
   private _selfId: string | null = null;
   private _selfTeam: Team | null = null;
   private readonly serverUrl: string;
+  private readonly socket: SwitchableSocket;
+  private backend: Backend | null = null;
+  private remote: Backend | null = null;
 
-  constructor(
-    private readonly socket: RawSocket,
-    serverUrl: string,
-  ) {
+  /**
+   * `socket`, when given, is attached immediately as the backend (tests pass
+   * a fake; `Date.now` stamps and HTTP serves the leaderboard). Without one
+   * the client starts detached and a mode picks the backend later.
+   */
+  constructor(socket: RawSocket | null, serverUrl: string) {
     this.serverUrl = normalizeServerUrl(serverUrl);
+    this.socket = new SwitchableSocket();
     // socket.io assigns a new id after reconnecting; the server forgot us, so
     // re-register and let everyone rebuild our presence.
     this.socket.on("connect", () => {
@@ -59,6 +88,7 @@ export class NetworkClient {
     this.on(GAME_EVENTS.USER.JOIN_REJECTED, () => {
       this.joined = null;
     });
+    if (socket) this.use(this.remoteBackend(socket));
   }
 
   /** Our player id as the server knows it. Null until the server has acknowledged our join. */
@@ -71,11 +101,53 @@ export class NetworkClient {
     return this._selfTeam;
   }
 
-  /** Open a socket.io connection to the game server. */
+  /** Open a socket.io connection to the game server right away. */
   static connect(serverUrl: string): NetworkClient {
-    const normalizedServerUrl = normalizeServerUrl(serverUrl);
-    const socket = io(normalizedServerUrl) as unknown as RawSocket;
-    return new NetworkClient(socket, normalizedServerUrl);
+    const net = new NetworkClient(null, serverUrl);
+    net.useRemote();
+    return net;
+  }
+
+  /**
+   * A client attached to a `GameRoom` running in this tab (single player).
+   */
+  static connectLocal(
+    room: GameRoom,
+    transport: LocalTransport,
+    clock: () => number,
+  ): NetworkClient {
+    const net = new NetworkClient(null, "local://room");
+    net.useLocal(room, transport, clock);
+    return net;
+  }
+
+  /**
+   * Talk to the game server at `serverUrl`. The socket.io connection is opened
+   * on first use and kept for the rest of the session.
+   */
+  useRemote(): void {
+    if (!this.remote) {
+      this.remote = this.remoteBackend(
+        io(this.serverUrl) as unknown as RawSocket,
+      );
+    }
+    this.use(this.remote);
+  }
+
+  /** Talk to a room in this tab through a loopback socket. */
+  useLocal(room: GameRoom, transport: LocalTransport, clock: () => number): void {
+    this.use({
+      socket: new LoopbackSocket(room, transport),
+      clock,
+      leaderboard: async () => room.leaderboardResponse(),
+    });
+  }
+
+  /** Detach from the current backend; sends go nowhere until the next `use*`. */
+  detach(): void {
+    this.joined = null;
+    this.backend = null;
+    this.socket.attach(null);
   }
 
   get isConnected(): boolean {
@@ -84,7 +156,8 @@ export class NetworkClient {
 
   /** Send a client -> server event. The timestamp is added here. */
   send<E extends ClientEventName>(event: E, payload: OutgoingPayload<E>): void {
-    const stamped = { ...payload, timestamp: Date.now() } as ClientPayload<E>;
+    const clock = this.backend?.clock ?? Date.now;
+    const stamped = { ...payload, timestamp: clock() } as ClientPayload<E>;
     this.socket.emit(event, stamped);
   }
 
@@ -122,6 +195,25 @@ export class NetworkClient {
   }
 
   async getLeaderboard(): Promise<LeaderboardResponse> {
+    if (!this.backend) return EMPTY_LEADERBOARD;
+    return this.backend.leaderboard();
+  }
+
+  private use(backend: Backend): void {
+    this.joined = null;
+    this.backend = backend;
+    this.socket.attach(backend.socket);
+  }
+
+  private remoteBackend(socket: RawSocket): Backend {
+    return {
+      socket,
+      clock: Date.now,
+      leaderboard: () => this.fetchLeaderboard(),
+    };
+  }
+
+  private async fetchLeaderboard(): Promise<LeaderboardResponse> {
     try {
       const response = await fetch(`${this.serverUrl}/leaderboard`);
       if (!response.ok) {
@@ -130,11 +222,7 @@ export class NetworkClient {
       return (await response.json()) as LeaderboardResponse;
     } catch (error) {
       console.error("Error fetching leaderboard:", error);
-      return {
-        players: {},
-        teams: emptyTeamScores(),
-        match: { phase: "warmup", phaseEndsAt: null, teamScores: emptyTeamScores() },
-      };
+      return EMPTY_LEADERBOARD;
     }
   }
 

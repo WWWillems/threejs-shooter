@@ -31,7 +31,7 @@ export const CONTROL_ENTRIES: readonly ControlEntry[] = [
   { kind: "keys", keys: ["F"], label: "Throw grenade" },
   { kind: "keys", keys: ["C"], label: "Cycle throwable: frag, smoke, flash, gas, molotov" },
   { kind: "keys", keys: ["1", "–", "7"], label: "Switch weapons" },
-  { kind: "keys", keys: ["Q", "E"], label: "Cycle weapons" },
+  { kind: "keys", keys: ["Q", "E"], label: "Cycle weapons (or use mouse wheel)" },
   { kind: "keys", keys: ["G"], label: "Drop weapon" },
   { kind: "keys", keys: ["Y"], label: "Chat" },
   { kind: "keys", keys: ["Tab"], label: "Leaderboard", note: "(hold)" },

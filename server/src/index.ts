@@ -3,8 +3,7 @@ import * as http from "http";
 import { Server as SocketIO } from "socket.io";
 import cors from "cors";
 import { TICK_RATE } from "@threejs-shooter/shared";
-import { GameRoom } from "./room/GameRoom";
-import { startTickLoop } from "./room/tickLoop";
+import { GameRoom, startTickLoop } from "@threejs-shooter/shared/room";
 import { loadServerLevel } from "./levelLoader";
 import {
   attachSocketIO,

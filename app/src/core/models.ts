@@ -17,7 +17,11 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
   const cached = materials.get(slug);
   if (cached) return cached;
   let material: THREE.MeshStandardMaterial;
-  if (slug === 'gang-charcoal-canvas' || slug === 'gang-cargo-canvas') {
+  if (slug === 'dock-tarpaulin') {
+    const maps = loadTextureSet(slug);
+    for (const texture of Object.values(maps)) texture.flipY = false;
+    material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal, roughnessMap: maps.roughness, aoMap: maps.ao, normalScale: new THREE.Vector2(.3,.3) });
+  } else if (slug === 'gang-charcoal-canvas' || slug === 'gang-cargo-canvas') {
     const maps = loadTextureSet('gang-charcoal-canvas', { repeat: 3 });
     for (const texture of Object.values(maps)) texture.flipY = false;
     material = new THREE.MeshStandardMaterial({

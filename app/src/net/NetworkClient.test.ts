@@ -91,8 +91,8 @@ describe("NetworkClient", () => {
     socket.receive(GAME_EVENTS.GAME.STATE, {
       selfId: "me",
       players: [
-        { id: "other", userId: "other", name: "O", team: "blue", status: "alive", hp: 100, rotation: 0, positionAt: 0 },
-        { id: "me", userId: "me", name: "Me", team: "red", status: "alive", hp: 100, rotation: 0, positionAt: 0 },
+        { id: "other", userId: "other", name: "O", team: "blue", bot: false, status: "alive", hp: 100, rotation: 0, positionAt: 0 },
+        { id: "me", userId: "me", name: "Me", team: "red", bot: false, status: "alive", hp: 100, rotation: 0, positionAt: 0 },
       ],
       crates: [],
       pickups: [],

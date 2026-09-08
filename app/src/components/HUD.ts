@@ -280,7 +280,7 @@ export class HUD {
             <div id="weapon-slot-1" class="weapon-slot"></div>
             <div id="weapon-slot-2" class="weapon-slot"></div>
           </div>
-          <p class="inventory-tip">Press 1-7 to switch weapons, Q/E to cycle, or G to drop</p>
+          <p class="inventory-tip">Press 1-7 to switch weapons, Q/E or mouse wheel to cycle, or G to drop</p>
         </div>
 
         <div id="throwable-display" class="throwable-display ready" title="F throws, C cycles the grenade kind">
@@ -1116,7 +1116,7 @@ export class HUD {
   private getReloadOverlayPercent(weapon: Weapon): number {
     if (!weapon.isReloading || weapon.reloadTime <= 0) return 0;
 
-    const elapsedSeconds = (performance.now() - weapon.reloadStartTime) / 1000;
+    const elapsedSeconds = (performance.now() - weapon.reloadStartedAt) / 1000;
     const progress = Math.min(1, Math.max(0, elapsedSeconds / weapon.reloadTime));
     return (1 - progress) * 100;
   }

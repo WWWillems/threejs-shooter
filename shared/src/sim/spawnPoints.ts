@@ -4,6 +4,8 @@ import { vec3 } from "./vec3";
 
 /** Player collision box, matching the client's PLAYER_DIMENSIONS. */
 export const PLAYER_SIZE: Vec3 = vec3(1, 2, 1);
+/** Walking speed in m/s. Movement is client-owned; bots and the local player share this one figure. */
+export const PLAYER_SPEED = 6;
 export const PLAYER_MAX_HP = 100;
 
 /** A place a player can (re)spawn, owned by one team. */

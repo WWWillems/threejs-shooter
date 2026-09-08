@@ -19,6 +19,7 @@ vi.mock("./PlayerNameplates", () => ({
   PlayerNameplates: class {
     add = vi.fn();
     setName = vi.fn();
+    setBot = vi.fn();
     setHealth = vi.fn();
     setTeam = vi.fn();
     setVisible = vi.fn();
@@ -46,6 +47,7 @@ function playerSnapshot(
     userId: remoteId,
     name: "Remote",
     team: "red",
+    bot: false,
     status,
     hp,
     armor: 0,

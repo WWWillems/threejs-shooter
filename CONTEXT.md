@@ -155,25 +155,87 @@ adding it here and nowhere else.
 no Three.js and no sockets. `vec3`, `aabb` (box + swept segment), `projectile`,
 `grenade`, `weapons` (the stat table), `pickups`, `mapLayout` (the deterministic
 map both ends build from a seed), `spawnPoints`, `teams`, `match` (the round
-loop), `rng`. The server
-runs it for real; the client runs parts of it for cosmetics and for building
-the same map.
+loop), `inventory`, `navGrid`, `rng`. The room runs it for real; the client
+runs parts of it for cosmetics and for building the same map.
 
-**GameRoom.** `server/src/room/GameRoom.ts`: the whole game state (players,
+**GameRoom.** `shared/src/room/GameRoom.ts`: the whole game state (players,
 teams, projectiles, grenades, crates, pickups, leaderboard, team scores, match
-phase) plus `join`, `leave`, `applyIntent`, `tick`. Pure TypeScript; talks
-outward only through a `RoomTransport` port. One instance today.
+phase) plus `join`, `leave`, `applyIntent`, `addBot`, `tick`. Pure TypeScript;
+talks outward only through a `RoomTransport` port. It lives in `shared` so the
+same class runs on the server (one instance) and inside the browser for single
+player. Imported as `@threejs-shooter/shared/room`, a subpath, so it can
+depend on the sim without a cycle. `app` never depends on `server`.
 
-**Transport / adapter.** `RoomTransport` (`server/src/room/transport.ts`) is
+**Transport / adapter.** `RoomTransport` (`shared/src/room/transport.ts`) is
 GameRoom's outbound port: `send(playerId, …)` and `broadcast(…)`.
-`adapters/socketio.ts` is the production adapter; `adapters/memory.ts` is the
-test adapter with fake clients that record what they receive. GameRoom tests
-run entirely through the memory adapter.
+`server/src/adapters/socketio.ts` is the production adapter;
+`shared/src/room/memoryTransport.ts` is the test adapter with fake clients
+that record what they receive; `shared/src/room/localTransport.ts` delivers to
+listeners in the same tab. GameRoom tests run entirely through the memory
+adapter.
+
+**Tick loop / pausable clock.** `startTickLoop(tickable, hz, { now })` in
+`shared/src/room/tickLoop.ts` drives `tick(dt, now)` on an accumulator and
+returns a handle with `stop()` / `start()`. `PausableClock` is a clock whose
+`now()` stands still while paused. The server ticks on `Date.now`; single
+player ticks on a `PausableClock`, so Escape really halts the room.
 
 **NetworkClient.** `app/src/net/NetworkClient.ts`: the client's single socket
 wrapper. Typed `send`/`on`, `join` with automatic re-join after reconnect,
 `getLeaderboard`. Everything on the client that talks to the server goes
-through it; nothing imports `socket.io-client` directly.
+through it; nothing imports `socket.io-client` directly. Its backend is
+switchable: `useRemote()` points it at socket.io, `useLocal(room, …)` at a
+room in this tab, without re-creating the listeners downstream.
+
+## Single player
+
+**Single player.** A match that runs without a server: the same `GameRoom`
+lives in the browser tab (`app/src/singlePlayer/LocalMatch.ts`), ticked on a
+`PausableClock`, filled to five against five with bots, and played through the
+same renderers as online. The room is authoritative there too; the local
+player is still a client of it. Chosen from the main menu; the pause menu
+really pauses.
+
+**Loopback.** `app/src/net/LoopbackSocket.ts` + `shared/src/room/localTransport.ts`.
+A `RawSocket` whose `emit` is `room.applyIntent(LOCAL_PLAYER_ID, …)` and whose
+listeners receive what the room's `LocalTransport` sends to that id, one
+microtask later so ordering matches a network. `NetworkClient` cannot tell
+the difference, so nothing above it changes.
+
+**Bot.** A player driven by code instead of a person, `shared/src/bots/`. A
+bot is a client in every way but the socket: it reads room state directly
+(`BotSenses`), decides (`BotBrain`), and acts only through `applyIntent`,
+stamped with the room clock, exactly like `MemoryClient`. Bots own their own
+movement and inventory like any client and the room owns every outcome for
+them like any client. Seated only by the room (`GameRoom.addBot`), never by a
+client intent, so the `bot: true` on their `PlayerSnapshot` and
+`LeaderboardEntry` can be trusted; UIs tag them with it.
+
+**Bot driver.** `BotDriver`: owns the bots of one room. Sits between the room
+and its real transport as a tee (every outbound message still reaches the real
+transport; the ones for a bot reach its brain too), seats bots with
+`addBot`/`fill`, ticks every brain before the room each step, and re-marks the
+nav grid as crates die, gates move and gas or fire spreads.
+
+**Bot brain.** A utility-scored state machine: `wait`, `patrol`, `engage`,
+`retreat`, `loot`, `dead`. Every state gets a score each think; the current
+one keeps its place unless a rival beats it by a margin (hysteresis). Thinks at
+`thinkHz`, steers along its path at `PLAYER_SPEED` every tick, respects the
+countdown freeze and `combatAllowed`. Uses the full toolkit: range-based
+weapon choice including loot, reloads from `Inventory`, all grenade kinds by
+situation, pickups, gates and smoke generators.
+
+**Bot profile.** `BotProfile`: the data that makes a bot easier or harder
+(aim error, reaction time, minimum shot interval, view distance, engage range,
+grenade chance, …). One preset, `DEFAULT_BOT_PROFILE`; the brain never hard
+codes a number that belongs here.
+
+**Nav grid.** `shared/src/sim/navGrid.ts`: a 0.5 m walkability grid baked
+from the same `MapLayout` boxes movement collides against (solids,
+movement-only obstacles, crates, interactive props), each inflated by half a
+player so a path along cell centres never clips a corner. A* over 8
+neighbours with string-pulling; a dynamic layer keyed by id for things that
+change. No authored waypoints.
 
 **Solid geometry.** The static world both ends must agree on for bullets and
 grenades: walls, shop, warehouse and tenement shells, cars, street lights, tree trunks, oil barrels and forklifts. Defined once as
@@ -283,7 +345,10 @@ growing crates, the anchor is leaking and is dropped for that call.
 ## Things that are deliberately client-trusted (for now)
 
 Position and rotation, ammo counts and reloads, weapon switching, dropped
-weapon pickups. See "Out of scope" in ADR 0001.
+weapon pickups. See "Out of scope" in ADR 0001. Bots are clients, so all of
+this is bot-trusted too: a bot that clips a corner is a bot bug the room will
+not catch (the nav grid inflation and the "never inside a solid box" test are
+the guard). See ADR 0003.
 
 **Character presentation.** `CharacterAnimator` plays Blender-authored actions on
 an independently cloned skeleton. `CharacterVisual` places the skin under the
@@ -328,6 +393,14 @@ weapon loot becomes matching ammo. Inventory supports seven slots (1–7 or Q/E)
 remote players equip by weapon ID so acquisition order does not affect what others
 see. Pickup claiming remains server owned; inventory, ammunition and throwable
 counts retain the existing client-trusted authority model.
+
+**Inventory.** `shared/src/sim/inventory.ts`: everything a player carries and
+the rules for using it, as one pure model: weapon slots (magazine, reserve,
+fire-rate window, reload timer), ammo banked for weapons not yet owned,
+throwable counts, the selected grenade kind and the throw cooldown. Time comes
+in as milliseconds on the caller's clock. Client-trusted, so the local player
+(`WeaponSystem.inventory`, `PlayerController`) and every bot run the same
+class; `WeaponSystem` only adds the cosmetics (held models, bullets, sounds).
 
 **Throwable pickup.** `PickupSpec { kind: "throwable", grenadeKind, amount }`,
 rendered as a pair of that kind's casing on a ring (`ThrowablePickup`). On
@@ -419,3 +492,14 @@ The loot GLBs live in `app/public/models/noir-ammo-*`, `noir-health-pickup`,
 `noir-armor-pickup`, and `noir-projectile-*`; the source is `noir-loot.blend`.
 Flame remains a lightweight translucent particle; solid projectiles use cached
 GLBs with tracers. Pickup hover animates a child so server spawn height is stable.
+
+### Riverton district art pass
+
+The default serialized level is curated beyond generateMap's original output:
+western bank, eastern pawn store, mirrored container/loading pockets, roadblocks,
+canvas-covered crates, pallets, street signs, sedan/minivan/minibus cover.
+The shared PropType union owns all thirteen new model types and collision, and
+the editor supports their placement and serialization. Spawn positions remain
+unchanged; tests check a connecting route and clear spawns. NightSky supplies a
+procedural moon/cloud skybox; pawn neon flickers using local emissive material
+and one unshadowed practical light. Buildings and vehicles are static cover.

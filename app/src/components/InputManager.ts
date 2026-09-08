@@ -205,6 +205,20 @@ export class InputManager {
       }
     });
 
+    // Mouse wheel cycles through available weapons while in gameplay.
+    this.domElement.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.mouseEnabled || event.deltaY === 0) return;
+        event.preventDefault();
+        const direction = event.deltaY < 0 ? -1 : -2;
+        for (const callback of this.onWeaponSwitchCallbacks) {
+          callback(direction);
+        }
+      },
+      { passive: false }
+    );
+
     // Also handle mouse leaving the window
     document.addEventListener("mouseout", () => {
       if (this.mouseDown) {

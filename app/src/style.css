@@ -26,6 +26,12 @@ body {
   font-family: Arial, sans-serif;
 }
 
+/* Gameplay uses the HUD crosshair as the aiming reference instead of the OS cursor. */
+body.gameplay-active,
+body.gameplay-active * {
+  cursor: none;
+}
+
 canvas {
   position: fixed;
   top: 0;
@@ -708,6 +714,20 @@ canvas {
   content: "\25B2";
   margin-right: 4px;
   font-size: 9px;
+  vertical-align: 1px;
+}
+
+/* Room-driven bots are tagged so a human can tell who they are up against. */
+.player-nameplate.is-bot .player-nameplate-name::after,
+.leaderboard-bot-tag {
+  content: "BOT";
+  margin-left: 6px;
+  padding: 0 4px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.7;
   vertical-align: 1px;
 }
 

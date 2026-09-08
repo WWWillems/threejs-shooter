@@ -19,6 +19,7 @@ const player = (
   userId: id,
   name: id,
   team: "blue",
+  bot: false,
   status: "alive",
   hp: 100,
   position: { x, y: 1, z: 0 },

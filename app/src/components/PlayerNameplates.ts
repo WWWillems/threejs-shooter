@@ -95,6 +95,13 @@ export class PlayerNameplates {
     nameplate.container.classList.toggle("is-teammate", teammate);
   }
 
+  /** Mark the nameplate as belonging to a room-driven bot. */
+  public setBot(playerId: string, bot: boolean): void {
+    const nameplate = this.nameplates.get(playerId);
+    if (!nameplate) return;
+    nameplate.container.classList.toggle("is-bot", bot);
+  }
+
   /** Update the displayed name, if it changed (e.g. arrived after `add`). */
   public setName(playerId: string, name: string): void {
     const nameplate = this.nameplates.get(playerId);

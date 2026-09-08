@@ -29,6 +29,8 @@ const GAME_EVENTS = {
     JOINED: "user:joined",
     /** Server -> joining client: the join was refused (room full). */
     JOIN_REJECTED: "user:join-rejected",
+    /** Client -> server: take me out of the game but keep the connection. */
+    LEAVE: "user:leave",
     /** Server -> others: a player left. */
     DISCONNECTED: "user:disconnected"
   },
@@ -386,8 +388,21 @@ function integrateProjectile(p, dt, colliders, skip) {
   return { hit: null, expired: ground || p.traveled >= p.maxRange - 1e-6 };
 }
 
-const PROP_TYPES = ["trash-bag", "oil-barrel", "forklift", "fence", "fence-gate", "tire-stack", "fire-barrel", "explosive-barrel", "smoke-zone", "alarm-zone", "warning-light", "cover-panel"];
+const PROP_TYPES = ["pawn-store", "bank", "stairs", "shipping-container", "sedan", "minivan", "minibus", "signpost", "tarp-crates", "roadblock", "concrete-wall", "graffiti-wall", "pallet", "trash-bag", "oil-barrel", "forklift", "fence", "fence-gate", "tire-stack", "fire-barrel", "explosive-barrel", "smoke-zone", "alarm-zone", "warning-light", "cover-panel"];
 const PARTS = {
+  "pawn-store": [{ center: { x: 0, y: 4, z: 0 }, size: { x: 10, y: 8, z: 7 } }],
+  "bank": [{ center: { x: 0, y: 4.5, z: 0 }, size: { x: 12, y: 9, z: 8 } }],
+  "stairs": Array.from({ length: 6 }, (_, i) => ({ center: { x: 0, y: (i + 1) * 0.1, z: 1.25 - i * 0.5 }, size: { x: 2.4, y: (i + 1) * 0.2, z: 0.5 } })),
+  "shipping-container": [{ center: { x: 0, y: 1.3, z: 0 }, size: { x: 6, y: 2.6, z: 2.5 } }],
+  "sedan": [{ center: { x: 0, y: 0.75, z: 0 }, size: { x: 1.9, y: 1.5, z: 4.4 } }],
+  "minivan": [{ center: { x: 0, y: 1.05, z: 0 }, size: { x: 2, y: 2.1, z: 4.6 } }],
+  "minibus": [{ center: { x: 0, y: 1.3, z: 0 }, size: { x: 2.3, y: 2.6, z: 6 } }],
+  "signpost": [{ center: { x: 0, y: 1.5, z: 0 }, size: { x: 0.25, y: 3, z: 0.25 } }],
+  "tarp-crates": [{ center: { x: 0, y: 0.8, z: 0 }, size: { x: 2.4, y: 1.6, z: 1.7 } }],
+  "roadblock": [{ center: { x: 0, y: 0.55, z: 0 }, size: { x: 3, y: 1.1, z: 0.7 } }],
+  "concrete-wall": [{ center: { x: 0, y: 1.2, z: 0 }, size: { x: 4, y: 2.4, z: 0.35 } }],
+  "graffiti-wall": [{ center: { x: 0, y: 1.2, z: 0 }, size: { x: 4, y: 2.4, z: 0.35 } }],
+  "pallet": [{ center: { x: 0, y: 0.1, z: 0 }, size: { x: 1.2, y: 0.2, z: 1 } }],
   "trash-bag": [{ center: { x: 0, y: 0.47, z: 0 }, size: { x: 0.78, y: 0.94, z: 0.64 } }],
   "oil-barrel": [{ center: { x: 0, y: 0.46, z: 0 }, size: { x: 0.66, y: 0.92, z: 0.66 } }],
   fence: [{ center: { x: 0, y: 1.34, z: 0 }, size: { x: 4.18, y: 2.68, z: 0.18 } }],
@@ -1004,6 +1019,19 @@ function mapFromLevel(level) {
       case "fence-gate":
       case "trash-bag":
       case "oil-barrel":
+      case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
       case "forklift":
         props.push({
           id: object.id,
@@ -1667,6 +1695,8 @@ function findPickupSpawnPosition(rng, blockers, playerPositions, attempts = 30) 
   return null;
 }
 
+PLAYER_SIZE.y - 0.05;
+
 var __defProp$2 = Object.defineProperty;
 var __defNormalProp$2 = (obj, key, value) => key in obj ? __defProp$2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField$2 = (obj, key, value) => __defNormalProp$2(obj, typeof key !== "symbol" ? key + "" : key, value);
@@ -2001,6 +2031,8 @@ const CAR_CONTACT_DPS = 20;
 const FIRE_RATE_TOLERANCE = 0.85;
 const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
+const CLOCK_OFFSET_SMOOTHING = 0.1;
+const POSITION_STAMP_SLACK_MS = 1e3 / TICK_RATE;
 class GameRoom {
   constructor(transport, options = {}) {
     __publicField$1(this, "transport", transport);
@@ -2034,6 +2066,7 @@ class GameRoom {
     __publicField$1(this, "staticColliders");
     __publicField$1(this, "tickCount", 0);
     __publicField$1(this, "nextProjectileId", 1);
+    __publicField$1(this, "nextBotId", 1);
     __publicField$1(this, "nextPickupId", 1);
     __publicField$1(this, "nextGrenadeId", 1);
     __publicField$1(this, "nextChatMessageId", 1);
@@ -2070,7 +2103,10 @@ class GameRoom {
       playerId
     );
   }
-  /** The connection dropped; remove the player if they had joined. */
+  /**
+   * The player is out: they quit to the lobby (`user:leave`) or the
+   * connection dropped. Remove them if they had joined.
+   */
   leave(playerId) {
     const wasPlaying = this.players.delete(playerId);
     delete this.leaderBoard[playerId];
@@ -2092,6 +2128,9 @@ class GameRoom {
       }
       case GAME_EVENTS.USER.JOINED:
         this.handleJoin(playerId, payload);
+        break;
+      case GAME_EVENTS.USER.LEAVE:
+        this.leave(playerId);
         break;
       case GAME_EVENTS.CHAT.MESSAGE:
         this.handleChatMessage(playerId, payload);
@@ -2233,6 +2272,24 @@ class GameRoom {
   }
   // ---- intents -----------------------------------------------------------
   handleJoin(playerId, payload) {
+    this.admit(playerId, sanitizeNickname(payload.name), false, payload.timestamp);
+  }
+  /**
+   * Seat a room-driven bot. Bots never arrive through an intent: the room
+   * (or whoever owns it, such as the single player match) adds them, so the
+   * `bot` flag is trustworthy. Returns the bot's player id, or null when both
+   * teams are full.
+   */
+  addBot(name) {
+    const playerId = `bot-${this.nextBotId++}`;
+    return this.admit(playerId, sanitizeNickname(name), true, this.clock()) ? playerId : null;
+  }
+  /** Remove a bot seated with `addBot`. */
+  removeBot(playerId) {
+    this.leave(playerId);
+  }
+  /** Put `playerId` on a team and a spawn, sync them, and announce them. */
+  admit(playerId, name, bot, timestamp) {
     this.players.delete(playerId);
     delete this.leaderBoard[playerId];
     const team = pickTeam(this.teamCounts());
@@ -2240,9 +2297,8 @@ class GameRoom {
       this.transport.send(playerId, GAME_EVENTS.USER.JOIN_REJECTED, {
         reason: "room-full"
       });
-      return;
+      return false;
     }
-    const name = sanitizeNickname(payload.name);
     const position = this.pickSpawnFor(team, playerId);
     const rotation = facingCenterYaw(position);
     this.players.set(playerId, {
@@ -2250,6 +2306,7 @@ class GameRoom {
       userId: playerId,
       name,
       team,
+      bot,
       status: "alive",
       hp: PLAYER_MAX_HP,
       armor: 0,
@@ -2260,13 +2317,15 @@ class GameRoom {
       lastThrowAt: -Infinity,
       lastChatAt: -Infinity,
       pendingHazardDamage: 0,
-      pendingCloudDamage: 0
+      pendingCloudDamage: 0,
+      clockOffset: null
     });
     this.leaderBoard[playerId] = {
       id: playerId,
       userId: playerId,
       name,
       team,
+      bot,
       kills: 0,
       deaths: 0,
       score: 0
@@ -2277,7 +2336,7 @@ class GameRoom {
       {
         id: playerId,
         userId: playerId,
-        timestamp: payload.timestamp,
+        timestamp,
         name,
         team,
         position: { ...position },
@@ -2285,6 +2344,7 @@ class GameRoom {
       },
       playerId
     );
+    return true;
   }
   /** A spawn in `team`'s zone, as far as possible from everyone else. */
   pickSpawnFor(team, playerId) {
@@ -2317,13 +2377,33 @@ class GameRoom {
     if (!movementAllowed(this.match.phase)) return;
     player.position = payload.position;
     player.rotation = payload.rotation;
-    player.positionAt = this.clock();
+    player.positionAt = this.stampPosition(player, payload.timestamp);
     const pose = payload.pose;
     player.pose = pose ? {
       crouched: pose.crouched === true,
       grounded: pose.grounded === true,
       reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0
     } : void 0;
+  }
+  /**
+   * Server-clock time at which a position report was sampled on the client.
+   *
+   * Stamping with the arrival time would bake send-timer and network jitter
+   * into the spacing between keyframes, which receivers render as uneven
+   * speed. Instead the client's own timestamp is mapped onto the server clock
+   * through a smoothed per-player offset, so the spacing reflects when the
+   * client actually sampled. The result is kept strictly increasing and
+   * within one tick of arrival so a client clock jump cannot push a keyframe
+   * far into the future.
+   */
+  stampPosition(player, clientTimestamp) {
+    const arrival = this.clock();
+    if (!Number.isFinite(clientTimestamp)) return Math.max(arrival, player.positionAt + 1);
+    const sample = arrival - clientTimestamp;
+    player.clockOffset = player.clockOffset === null ? sample : player.clockOffset + (sample - player.clockOffset) * CLOCK_OFFSET_SMOOTHING;
+    const mapped = clientTimestamp + player.clockOffset;
+    const upper = arrival + POSITION_STAMP_SLACK_MS;
+    return Math.max(player.positionAt + 1, Math.min(mapped, upper));
   }
   handleRespawn(playerId, _payload) {
     const player = this.players.get(playerId);
@@ -2835,12 +2915,13 @@ class GameRoom {
   }
   snapshotPlayers() {
     return [...this.players.values()].map(
-      ({ id, userId, name, team, status, hp, armor, position, rotation, positionAt, pose }) => ({
+      ({ id, userId, name, team, bot, status, hp, armor, position, rotation, positionAt, pose }) => ({
         pose,
         id,
         userId,
         name,
         team,
+        bot,
         status,
         hp,
         armor: armor ?? 0,
@@ -2866,25 +2947,47 @@ function cloudDamageSource(kind) {
   }
 }
 
-function startTickLoop(room, hz) {
+function startTickLoop(room, hz, options = {}) {
   const stepMs = 1e3 / hz;
   const dt = 1 / hz;
   const maxCatchUpSteps = 5;
-  let last = Date.now();
+  const now = options.now ?? Date.now;
+  let last = 0;
   let accumulator = 0;
-  const handle = setInterval(() => {
-    const now = Date.now();
-    accumulator += now - last;
-    last = now;
+  let handle = null;
+  const step = () => {
+    const current = now();
+    accumulator += current - last;
+    last = current;
+    let stepNow = current - accumulator;
     let steps = 0;
     while (accumulator >= stepMs && steps < maxCatchUpSteps) {
-      room.tick(dt, now);
+      stepNow += stepMs;
+      room.tick(dt, stepNow);
       accumulator -= stepMs;
       steps += 1;
     }
     if (steps === maxCatchUpSteps) accumulator = 0;
-  }, stepMs);
-  return () => clearInterval(handle);
+  };
+  const start = () => {
+    if (handle !== null) return;
+    last = now();
+    accumulator = 0;
+    handle = setInterval(step, stepMs);
+  };
+  const stop = () => {
+    if (handle === null) return;
+    clearInterval(handle);
+    handle = null;
+  };
+  start();
+  return {
+    stop,
+    start,
+    get running() {
+      return handle !== null;
+    }
+  };
 }
 
 const levelsDirectory = fileURLToPath(
@@ -2922,6 +3025,10 @@ function attachSocketIO(io, room) {
     socket.on(
       GAME_EVENTS.USER.JOINED,
       (p) => room.applyIntent(socket.id, GAME_EVENTS.USER.JOINED, p)
+    );
+    socket.on(
+      GAME_EVENTS.USER.LEAVE,
+      (p) => room.applyIntent(socket.id, GAME_EVENTS.USER.LEAVE, p)
     );
     socket.on(
       GAME_EVENTS.CHAT.MESSAGE,

@@ -13,6 +13,11 @@ export interface PauseMenuHost {
   onPausedChange: (paused: boolean) => void;
   /** The player confirmed Back to lobby: leave the match and put the title screen up. */
   onLeaveMatch: () => void;
+  /**
+   * Whether opening the menu really halts the match. Online it never does
+   * (the server keeps ticking); offline the room is ours and it does.
+   */
+  haltsMatch?: () => boolean;
 }
 
 /**
@@ -21,9 +26,10 @@ export interface PauseMenuHost {
  * lobby behind a confirmation step, since leaving costs the player their
  * round.
  *
- * Pausing is presentation only. The server keeps ticking and the world keeps
- * rendering behind the overlay; all this does is take the player's hands off
- * the controls.
+ * Online, pausing is presentation only: the server keeps ticking and the
+ * world keeps rendering behind the overlay; all this does is take the
+ * player's hands off the controls. Offline the host really pauses the room,
+ * and the tagline says so.
  */
 export class PauseMenu {
   private readonly overlay: HTMLElement;
@@ -54,7 +60,7 @@ export class PauseMenu {
       <div class="menu-frame">
         <header class="menu-header pause-header">
           <h1 class="pause-title">Paused</h1>
-          <p class="menu-tagline">The match is still running</p>
+          <p class="menu-tagline" id="pause-tagline">The match is still running</p>
         </header>
 
         <div class="menu-screen" id="pause-screen-main">
@@ -148,6 +154,12 @@ export class PauseMenu {
     if (this.open) return;
     this.open = true;
     this.showScreen("main");
+    const tagline = this.overlay.querySelector("#pause-tagline");
+    if (tagline) {
+      tagline.textContent = this.host.haltsMatch?.()
+        ? "The match is paused"
+        : "The match is still running";
+    }
     this.overlay.hidden = false;
     this.host.onPausedChange(true);
   }

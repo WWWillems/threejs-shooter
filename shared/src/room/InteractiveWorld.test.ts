@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GAME_EVENTS, generateMap, interactionBoxes, type PropSpec, type PropType } from '@threejs-shooter/shared';
 import { GameRoom } from './GameRoom';
-import { MemoryClient, MemoryTransport } from '../adapters/memory';
+import { MemoryClient, MemoryTransport } from './memoryTransport';
 import { WorldColliders } from '../../../app/src/environment/WorldColliders';
 const prop = (id: string, type: PropType, x: number, z = 0): PropSpec => ({ id, type, position: { x, y: 0, z }, rotation: 0, scale: 1 });
 function setup(props: PropSpec[]) {

@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {GAME_EVENTS,generateMap,aabbFromCenterSize,type WeaponId,type MapLayout} from '@threejs-shooter/shared';
 import {GameRoom} from './GameRoom';
-import {MemoryClient,MemoryTransport} from '../adapters/memory';
+import {MemoryClient,MemoryTransport} from './memoryTransport';
 function setup(walls:MapLayout["walls"]=[]) {
  const map={...generateMap(),props:[],walls,cars:[],crates:[],streetLights:[],trees:[],bushes:[],cones:[],buildings:[]};
  map.shop={...map.shop,position:{x:100,y:0,z:100}};

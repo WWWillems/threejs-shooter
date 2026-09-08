@@ -89,6 +89,7 @@ export class RemotePlayerManager {
           player.mesh.rotation.y = snapshot.rotation;
         }
         this.nameplates.setName(snapshot.id, snapshot.name);
+        this.nameplates.setBot(snapshot.id, snapshot.bot);
         this.nameplates.setHealth(snapshot.id, snapshot.hp, PLAYER_MAX_HP);
         this.setTeam(player, snapshot.team);
         if (snapshot.status === "dead") {
@@ -364,6 +365,7 @@ export class RemotePlayerManager {
     player.mesh.rotation.y = state.rotation;
 
     this.nameplates.setName(state.id, state.name);
+    this.nameplates.setBot(state.id, state.bot);
     this.nameplates.setHealth(state.id, state.hp, PLAYER_MAX_HP);
     if (player.team !== state.team) this.setTeam(player, state.team);
   }

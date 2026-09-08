@@ -28,9 +28,7 @@ in `docs/adr/0001-hybrid-authority.md`. Tests: `npm test` (Vitest at the root).
   `server/src/index.ts` (Express + adapter wiring only). Serves `/leaderboard`.
   Run with `npm run dev:server` (tsx watch). Built with pkgroll into `server/dist/index.mjs`,
   which is committed and deployed as-is (see `server/README.md`).
-  - `src/room/GameRoom.ts`: all game state, `join`/`leave`/`applyIntent`/`tick`. Pure TS,
-    talks outward via the `RoomTransport` port (`room/transport.ts`). `room/tickLoop.ts` drives it.
-  - `src/adapters/socketio.ts` (production) and `src/adapters/memory.ts` (tests) implement the port.
+  - `src/adapters/socketio.ts` implements the room's `RoomTransport` port over socket.io.
 - `shared/` (`@threejs-shooter/shared`): source-only TypeScript, no build step.
   Import with `import { GAME_EVENTS } from "@threejs-shooter/shared"`.
   - `src/events.ts`, `src/types.ts`, `src/contract.ts`: the event contract. `ClientToServerEvents`
@@ -38,7 +36,16 @@ in `docs/adr/0001-hybrid-authority.md`. Tests: `npm test` (Vitest at the root).
   - `src/sim/`: deterministic simulation with no Three.js or sockets: `vec3`, `aabb` (swept
     segment), `projectile`, `grenade`, `weapons` (stat table), `pickups`, `mapLayout` (seeded map
     both ends build identically, plus the collider sizes and `solidColliders` /
-    `movementOnlyColliders` both ends collide against), `spawnPoints`, `rng`.
+    `movementOnlyColliders` both ends collide against), `spawnPoints`, `inventory`, `navGrid`, `rng`.
+  - `src/room/` (import from `@threejs-shooter/shared/room`): `GameRoom.ts` holds all game state,
+    `join`/`leave`/`applyIntent`/`addBot`/`tick`, pure TS, talks outward via the `RoomTransport`
+    port (`transport.ts`). `tickLoop.ts` drives it; `PausableClock` pauses it; `memoryTransport.ts`
+    (tests) and `localTransport.ts` (single player, in-tab) implement the port. Runs on the server
+    and in the browser alike.
+  - `src/bots/` (import from `@threejs-shooter/shared/bots`): bots as clients (`BotDriver`,
+    `BotBrain`, `BotSenses`, `BotProfile`), acting only through `applyIntent`. ADR 0003.
+- Single player: `app/src/singlePlayer/LocalMatch.ts` runs a `GameRoom` in the tab behind
+  `app/src/net/LoopbackSocket.ts`, filled with bots. `NetworkClient.useRemote()/useLocal()` switch.
 
 ## Conventions
 - Never duplicate socket event names or payload types in `app` or `server`; add them to `shared`.

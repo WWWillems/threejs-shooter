@@ -8,7 +8,7 @@ import { CrateSync } from "./components/CrateSync";
 import { FlashOverlay } from "./components/FlashOverlay";
 import { GrenadeClouds } from "./components/GrenadeClouds";
 import { GrenadeRenderer } from "./components/GrenadeRenderer";
-import { MainMenu } from "./components/MainMenu";
+import { MainMenu, type GameMode } from "./components/MainMenu";
 import { MatchPhaseUi } from "./components/MatchPhaseUi";
 import { PauseMenu } from "./components/PauseMenu";
 import { RemotePlayerManager } from "./components/RemotePlayerManager";
@@ -27,11 +27,17 @@ import { NetworkClient } from "./net/NetworkClient";
 import { Replication } from "./net/Replication";
 import { loadClientLevel } from "./levelLoader";
 import { sfx } from "./audio/sfx";
+import { LocalMatch } from "./singlePlayer/LocalMatch";
 
-// Connect to the game server
-const net = NetworkClient.connect(
+// The one client every component holds. It has no backend until Start Game
+// picks one: the remote server (multiplayer) or a room in this tab (single
+// player); see `startMatch`.
+const net = new NetworkClient(
+  null,
   import.meta.env.VITE_SERVER_URL || "http://localhost:3000"
 );
+// The offline room while a single player match is running.
+let localMatch: LocalMatch | null = null;
 
 // Buffer the server's snapshot stream for smooth interpolated rendering
 const replication = new Replication();
@@ -180,6 +186,7 @@ let currentTeam: Team | null = null;
 const applyControlsState = () => {
   if (inWorld && !frozen && !paused) controls.enableControls();
   else controls.disableControls();
+  document.body.classList.toggle("gameplay-active", inWorld && !paused);
 };
 
 // Round clock, countdown and round-end board; drives the freeze and combat gate.
@@ -226,9 +233,33 @@ function reportPosition(dt: number): void {
   });
 }
 
+/**
+ * Point the client at the backend for `mode`. Multiplayer opens (or reuses)
+ * the socket to the game server. Single player builds a fresh `GameRoom` in
+ * this tab on the same shared map and loops the client into it; the room is
+ * the same code the server runs, so everything downstream is unchanged.
+ */
+const useBackend = (mode: GameMode) => {
+  localMatch?.dispose();
+  localMatch = null;
+  switch (mode) {
+    case "multiplayer":
+      net.useRemote();
+      break;
+    case "single-player":
+      localMatch = new LocalMatch(map);
+      localMatch.attach(net);
+      break;
+    default: {
+      const unhandled: never = mode;
+      throw new Error(`Unknown game mode: ${String(unhandled)}`);
+    }
+  }
+};
+
 // Create the main menu. Start Game sends the join intent; the player only
 // enters the world once the server has answered with a team and a spawn.
-const mainMenu = new MainMenu(document.body, (nickname) => {
+const mainMenu = new MainMenu(document.body, (nickname, mode) => {
   sfx.unlock();
   sfx.setListener(camera, player);
   setGameUiVisible(true);
@@ -236,8 +267,12 @@ const mainMenu = new MainMenu(document.body, (nickname) => {
   playerSystem.setNickname(nickname);
   hud.updateNickname(nickname);
 
+  useBackend(mode);
   // NetworkClient re-joins automatically after a reconnect
   net.join(nickname);
+  // Offline the join lands synchronously through the loopback; the bots take
+  // the remaining seats around us so the match fills to 5v5 and leaves warmup.
+  localMatch?.fillWithBots();
 });
 
 /**
@@ -249,6 +284,13 @@ const mainMenu = new MainMenu(document.body, (nickname) => {
  */
 const returnToLobby = () => {
   net.leave();
+  // An offline room has nobody left in it: tear it down. The next single
+  // player match starts from a fresh room.
+  if (localMatch) {
+    localMatch.dispose();
+    localMatch = null;
+    net.detach();
+  }
   inWorld = false;
   currentTeam = null;
   pauseMenu.close();
@@ -265,8 +307,13 @@ const pauseMenu = new PauseMenu(document.body, {
   onPausedChange: (value) => {
     paused = value;
     applyControlsState();
+    // Online the match runs on without us. Offline the room is ours, so the
+    // pause is real: the round clock, grenades, bots and hazards all halt.
+    if (value) localMatch?.pause();
+    else localMatch?.resume();
   },
   onLeaveMatch: returnToLobby,
+  haltsMatch: () => localMatch !== null,
 });
 
 net.on(GAME_EVENTS.GAME.STATE, ({ selfId, players }) => {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "id": "default",
-  "name": "Default level",
+  "name": "Riverton \u2014 Bank Street & Dock Lanes",
   "seed": 20240913,
   "groundSize": 76,
   "objects": [
@@ -426,90 +426,6 @@
       }
     },
     {
-      "id": "barrel-yard-0-s",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 4.2,
-          "y": 0,
-          "z": -14.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0.2,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-yard-0-n",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": -4.2,
-          "y": 0,
-          "z": 14.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.3415926535897933,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-yard-1-s",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 5.15,
-          "y": 0,
-          "z": -13.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": -0.4,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-yard-1-n",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": -5.15,
-          "y": 0,
-          "z": 13.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 2.741592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
       "id": "barrel-yard-2-s",
       "type": "oil-barrel",
       "transform": {
@@ -584,48 +500,6 @@
         "rotation": {
           "x": 0,
           "y": 3.041592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bag-yard-s",
-      "type": "trash-bag",
-      "transform": {
-        "position": {
-          "x": 12.4,
-          "y": 0,
-          "z": -20.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0.9,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bag-yard-n",
-      "type": "trash-bag",
-      "transform": {
-        "position": {
-          "x": -12.4,
-          "y": 0,
-          "z": 20.7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 4.0415926535897935,
           "z": 0
         },
         "scale": {
@@ -972,90 +846,6 @@
       }
     },
     {
-      "id": "barrel-tower-0-s",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 28.6,
-          "y": 0,
-          "z": -11.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0.4,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-tower-0-n",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": -28.6,
-          "y": 0,
-          "z": 11.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.541592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-tower-1-s",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 29.5,
-          "y": 0,
-          "z": -10.9
-        },
-        "rotation": {
-          "x": 0,
-          "y": -0.2,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "barrel-tower-1-n",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": -29.5,
-          "y": 0,
-          "z": 10.9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 2.941592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
       "id": "wall-north",
       "type": "wall",
       "transform": {
@@ -1204,7 +994,7 @@
     },
     {
       "id": "tenement-flank-s",
-      "type": "tenement",
+      "type": "pawn-store",
       "transform": {
         "position": {
           "x": 30,
@@ -1225,7 +1015,7 @@
     },
     {
       "id": "tenement-flank-n",
-      "type": "tenement",
+      "type": "bank",
       "transform": {
         "position": {
           "x": -30,
@@ -2925,300 +2715,6 @@
       }
     },
     {
-      "id": "crate-72",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 25.4,
-          "y": 0.6,
-          "z": -9.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-73",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -25.4,
-          "y": 0.6,
-          "z": 9.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-74",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26.6,
-          "y": 0.6,
-          "z": -9.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-75",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -26.6,
-          "y": 0.6,
-          "z": 9.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-76",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 25.4,
-          "y": 0.6,
-          "z": -8.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-77",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -25.4,
-          "y": 0.6,
-          "z": 8.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-78",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26.6,
-          "y": 0.6,
-          "z": -8.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-79",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -26.6,
-          "y": 0.6,
-          "z": 8.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-80",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 25.4,
-          "y": 1.7999999999999998,
-          "z": -9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0.2617993877991494,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-81",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -25.4,
-          "y": 1.7999999999999998,
-          "z": 9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.4033920413889427,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-82",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26.6,
-          "y": 1.7999999999999998,
-          "z": -9
-        },
-        "rotation": {
-          "x": 0,
-          "y": -0.2617993877991494,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-83",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -26.6,
-          "y": 1.7999999999999998,
-          "z": 9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 2.8797932657906435,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-84",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26,
-          "y": 3,
-          "z": -9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0.6283185307179586,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
-      "id": "crate-85",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -26,
-          "y": 3,
-          "z": 9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.7699111843077517,
-          "z": 0
-        },
-        "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
-        }
-      }
-    },
-    {
       "id": "crate-86",
       "type": "crate",
       "transform": {
@@ -3387,48 +2883,6 @@
       }
     },
     {
-      "id": "cone-2",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 9.4,
-          "y": 0,
-          "z": -21.9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 4.0981535444990165,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-3",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": -9.4,
-          "y": 0,
-          "z": 21.9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 7.23974619808881,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
       "id": "cone-4",
       "type": "traffic-cone",
       "transform": {
@@ -3545,174 +2999,6 @@
         "rotation": {
           "x": 0,
           "y": 3.6709467473811483,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-10",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 29,
-          "y": 0,
-          "z": -31
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.5242032271481332,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-11",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": -29,
-          "y": 0,
-          "z": 31
-        },
-        "rotation": {
-          "x": 0,
-          "y": 4.665795880737926,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-12",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 29.8,
-          "y": 0,
-          "z": -30.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 4.328806097566527,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-13",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": -29.8,
-          "y": 0,
-          "z": 30.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 7.47039875115632,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-14",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 30.6,
-          "y": 0,
-          "z": -29.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.9608287970299783,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-15",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": -30.6,
-          "y": 0,
-          "z": 29.4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 5.102421450619771,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-16",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 31.4,
-          "y": 0,
-          "z": -28.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 2.3581570606269953,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "cone-17",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": -31.4,
-          "y": 0,
-          "z": 28.6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 5.499749714216788,
           "z": 0
         },
         "scale": {
@@ -4721,6 +4007,510 @@
         "rotation": {
           "x": 0,
           "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-shipping-container-225",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": -27,
+          "y": 0,
+          "z": 21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-minivan-224",
+      "type": "minivan",
+      "transform": {
+        "position": {
+          "x": -11,
+          "y": 0,
+          "z": 21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-tarp-crates-216",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": -26,
+          "y": 0,
+          "z": 10
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-roadblock-215",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 0,
+          "z": 13
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-roadblock-216",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0,
+          "z": 22
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-graffiti-wall-213",
+      "type": "graffiti-wall",
+      "transform": {
+        "position": {
+          "x": -30,
+          "y": 0,
+          "z": 30
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-concrete-wall-214",
+      "type": "concrete-wall",
+      "transform": {
+        "position": {
+          "x": -34,
+          "y": 0,
+          "z": 15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-pallet-215",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": -23,
+          "y": 0,
+          "z": 13
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-pallet-216",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": -23,
+          "y": 0,
+          "z": 15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-signpost-217",
+      "type": "signpost",
+      "transform": {
+        "position": {
+          "x": -14,
+          "y": 0,
+          "z": 8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-shipping-container-218",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": 27,
+          "y": 0,
+          "z": -21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-minivan-217",
+      "type": "minivan",
+      "transform": {
+        "position": {
+          "x": 11,
+          "y": 0,
+          "z": -21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-tarp-crates-209",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": 26,
+          "y": 0,
+          "z": -10
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-roadblock-208",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0,
+          "z": -13
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-roadblock-209",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 0,
+          "z": -22
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-graffiti-wall-206",
+      "type": "graffiti-wall",
+      "transform": {
+        "position": {
+          "x": 30,
+          "y": 0,
+          "z": -30
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-concrete-wall-207",
+      "type": "concrete-wall",
+      "transform": {
+        "position": {
+          "x": 34,
+          "y": 0,
+          "z": -15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-pallet-208",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": 23,
+          "y": 0,
+          "z": -13
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-pallet-209",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": 23,
+          "y": 0,
+          "z": -15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-signpost-210",
+      "type": "signpost",
+      "transform": {
+        "position": {
+          "x": 14,
+          "y": 0,
+          "z": -8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-sedan-211",
+      "type": "sedan",
+      "transform": {
+        "position": {
+          "x": -11,
+          "y": 0,
+          "z": 6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.2,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-minibus-212",
+      "type": "minibus",
+      "transform": {
+        "position": {
+          "x": 11,
+          "y": 0,
+          "z": -6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.3415926535897933,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-stairs-213",
+      "type": "stairs",
+      "transform": {
+        "position": {
+          "x": -25,
+          "y": 0,
+          "z": -14
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "district-stairs-214",
+      "type": "stairs",
+      "transform": {
+        "position": {
+          "x": 25,
+          "y": 0,
+          "z": 14
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
           "z": 0
         },
         "scale": {

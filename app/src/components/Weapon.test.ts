@@ -20,6 +20,13 @@ describe('looted weapon inventory',()=>{
   w.grantWeapon('arc');expect(w.getInventory()).toHaveLength(7);expect(w.getCurrentWeapon().totalBullets).toBe(reserve+WEAPONS.arc.ammoPickup+WEAPONS.arc.magazineSize);
   for(let i=0;i<7;i++){w.switchToWeapon(i);expect(w.getCurrentWeaponIndex()).toBe(i);}w.dispose();
  });
+ it('cycles over available weapons instead of empty slots',()=>{
+  const w=system();w.switchToWeapon(1);w.dropCurrentWeapon();
+  expect(w.getCurrentWeaponIndex()).toBe(0);
+  w.nextWeapon();expect(w.getCurrentWeaponIndex()).toBe(2);
+  w.nextWeapon();expect(w.getCurrentWeaponIndex()).toBe(0);
+  w.previousWeapon();expect(w.getCurrentWeaponIndex()).toBe(2);w.dispose();
+ });
  it('consumes one rocket per trigger and reloads only from its own reserve',()=>{
   const w=system();w.grantWeapon('rocket',2);const scene=new THREE.Scene();w.shoot(scene);
   expect(w.getCurrentWeapon().bulletsInMagazine).toBe(0);now+=2000;expect(w.shoot(scene)).toBe(null);
