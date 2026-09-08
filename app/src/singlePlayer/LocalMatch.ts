@@ -1,3 +1,4 @@
+import { profiling, recordSimulation } from '../core/FrameStats';
 import { TICK_RATE, type MapLayout } from "@threejs-shooter/shared";
 import { BOT_FILL_PER_TEAM, BotDriver } from "@threejs-shooter/shared/bots";
 import {
@@ -31,7 +32,12 @@ export class LocalMatch {
     this.bots = new BotDriver(this.transport, { seed });
     this.room = new GameRoom(this.bots, { map, clock: now, seed });
     this.bots.bind(this.room, now);
-    this.loop = startTickLoop(this.bots.tickable(this.room), TICK_RATE, { now });
+    const simulation = this.bots.tickable(this.room);
+    this.loop = startTickLoop(profiling ? { tick: (dt: number, time: number) => {
+      const start = performance.now();
+      simulation.tick(dt, time);
+      recordSimulation(performance.now() - start);
+    } } : simulation, TICK_RATE, { now });
   }
 
   /** Point the client at this room. */

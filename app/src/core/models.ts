@@ -112,3 +112,8 @@ export function attachModel(parent: THREE.Object3D, name: string, onReady?: (mod
     onReady?.(model);
   }).catch((error: unknown) => console.error(`Could not load ${name}`, error));
 }
+
+/** Wait for currently requested static models and their attachment callbacks. */
+export async function whenModelsReady(): Promise<void> {
+  await Promise.allSettled([...sources.values()]);
+}

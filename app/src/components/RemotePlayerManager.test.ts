@@ -213,7 +213,7 @@ describe("RemotePlayerManager respawn state", () => {
     expect(player.isDead).toBe(true);
   });
 
-  it("revives from an alive game-state sync without showing a respawn toast", () => {
+  it("revives from an alive game-state sync without showing a status toast", () => {
     const { manager, socket, hud } = setup();
     const player = manager.getPlayers().get(remoteId)!;
 
@@ -233,11 +233,6 @@ describe("RemotePlayerManager respawn state", () => {
 
     expect(player.isDead).toBe(false);
     expect(player.mesh.position.x).toBe(20);
-    expect(hud.showNotification).not.toHaveBeenCalledWith(
-      "status-remote",
-      "Player Respawned",
-      "Player has respawned",
-      "🔄"
-    );
+    expect(hud.showNotification).not.toHaveBeenCalled();
   });
 });

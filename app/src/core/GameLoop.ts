@@ -1,3 +1,4 @@
+import { FrameStats, profiling } from './FrameStats';
 import * as THREE from "three";
 import { updateCharacterVisual } from "../components/CharacterVisual";
 import { IsometricControls } from "../components/IsometricControls";
@@ -27,6 +28,7 @@ export class GameLoop {
   private grenadeRenderer: GrenadeRenderer;
   private player: THREE.Mesh;
   private lastFrameTime: number;
+  private readonly stats = profiling ? new FrameStats() : null;
 
   constructor(
     scene: THREE.Scene,
@@ -117,8 +119,11 @@ export class GameLoop {
 
     this.updateWorld?.(Math.min(delta,.1));
 
+    const renderStart = performance.now();
+    if (this.stats) { this.renderer.info.autoReset = false; this.renderer.info.reset(); }
     // Render the scene
     if (this.renderFrame) this.renderFrame();
     else this.renderer.render(this.scene, this.camera);
+    this.stats?.sample(delta, renderStart - time, performance.now() - renderStart, this.renderer);
   };
 }

@@ -261,12 +261,6 @@ export class RemotePlayerManager {
 
     this.markDead(player);
     player.pendingStatus = "dead";
-    this.hud.showNotification(
-      `status-${userId}`,
-      "Player Died",
-      "Player has died",
-      "💀"
-    );
   }
 
   private handleRemoteRespawn(
@@ -276,18 +270,8 @@ export class RemotePlayerManager {
     hp: number
   ): void {
     const player = this.ensurePlayer(userId);
-    const wasDead = player.isDead;
     this.standUp(player, position, rotation, hp);
     player.pendingStatus = "alive";
-
-    if (wasDead) {
-      this.hud.showNotification(
-        `status-${userId}`,
-        "Player Respawned",
-        "Player has respawned",
-        "🔄"
-      );
-    }
   }
 
   private standUp(

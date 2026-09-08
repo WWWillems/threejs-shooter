@@ -1,3 +1,4 @@
+import { instanceCrate } from './CrateInstances';
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CRATE_MAX_HP } from "@threejs-shooter/shared";
@@ -95,7 +96,8 @@ function addToScene(
   position: THREE.Vector3,
   size = 1,
   rotation = 0,
-  crateId?: string
+  crateId?: string,
+  instanced = false
 ): DestructibleCrate {
   const crateGroup = new THREE.Group();
   crateGroup.position.copy(position);
@@ -108,6 +110,7 @@ function addToScene(
   crate.maxHealth = CRATE_MAX_HP;
   crate.health = CRATE_MAX_HP;
   crate.isDestroyed = false;
+  let syncInstances: (() => void) | undefined;
 
   crate.applyServerHp = function (hp: number): void {
     if (this.isDestroyed || this.maxHealth === undefined) return;
@@ -128,6 +131,7 @@ function addToScene(
         }
       }
     });
+    syncInstances?.();
   };
 
   crate.destroy = function (withEffect = true): void {
@@ -136,6 +140,7 @@ function addToScene(
     this.health = 0;
     if (withEffect) createDestructionEffect(scene, this.position, size);
     scene.remove(this);
+    syncInstances?.();
   };
 
   // The model is attached once loaded, or on restore if the crate was
@@ -146,6 +151,7 @@ function addToScene(
     if (modelAttached || !modelSource) return;
     modelAttached = true;
     crate.add(instantiateCrateModel(modelSource, size));
+    if (instanced) syncInstances = instanceCrate(scene, crate, () => !!crate.isDestroyed);
     // Re-apply any damage reported while the model was still loading.
     if (crate.health !== undefined && crate.health < CRATE_MAX_HP) {
       crate.applyServerHp?.(crate.health);

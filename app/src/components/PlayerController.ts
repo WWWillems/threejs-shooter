@@ -161,10 +161,10 @@ export class PlayerController {
    * HP, death and respawn are owned by the server; we apply what it tells us.
    */
   private setupNetworkListeners(): void {
-    this.net.on(GAME_EVENTS.COMBAT.HIT, ({ targetId, damage, hp, armor }) => {
+    this.net.on(GAME_EVENTS.COMBAT.HIT, ({ targetId, hp, armor }) => {
       if (targetId !== this.net.selfId) return;
       this.applyServerArmor(armor ?? 0);
-      this.applyServerHit(damage, hp);
+      this.applyServerHit(hp);
     });
 
     this.net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId, position, rotation, hp }) => {
@@ -555,20 +555,9 @@ export class PlayerController {
   /**
    * Apply a server-resolved hit on the local player.
    */
-  private applyServerHit(damage: number, hp: number): void {
+  private applyServerHit(hp: number): void {
     this.currentHealth = hp;
     sfx.play("hit:taken");
-
-    // Show damage notification in HUD
-    const hud = this.scene.userData.hud;
-    if (hud) {
-      hud.showNotification(
-        "damage-taken",
-        "Damage Taken",
-        `Took ${damage} damage`,
-        "💥"
-      );
-    }
 
     if (hp <= 0 && !this.isDead) {
       sfx.play("death:self");
