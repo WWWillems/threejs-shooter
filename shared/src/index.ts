@@ -40,6 +40,8 @@ export type {
   PlayerSnapshot,
   PlayerStatus,
   RespawnRequestEvent,
+  RoomListResponse,
+  RoomSummary,
   ServerStamped,
   Stamped,
   UserConnectionEvent,

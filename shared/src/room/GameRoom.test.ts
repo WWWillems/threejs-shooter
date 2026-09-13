@@ -27,6 +27,8 @@ import { MemoryClient, MemoryTransport } from "./memoryTransport";
 import { loadServerLevel } from "../../../server/src/levelLoader";
 
 const DT = 1 / 20;
+/** Routing only: the room under test never looks at it. */
+const ROOM = "test-room";
 
 /**
  * Rules for the mechanics tests: the round starts as soon as both teams are
@@ -134,8 +136,8 @@ describe("GameRoom", () => {
   const twoPlayers = () => {
     const alice = client("alice").connect();
     const bob = client("bob").connect();
-    alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-    bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+    alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+    bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
     startRound();
     alice.send(GAME_EVENTS.PLAYER.POSITION, { position: origin, rotation: 0 });
     bob.send(GAME_EVENTS.PLAYER.POSITION, {
@@ -207,6 +209,7 @@ describe("GameRoom", () => {
 
       attacker.send(GAME_EVENTS.USER.JOINED, {
         name: `<script>${"x".repeat(40)}</script>`,
+        roomId: ROOM,
       });
 
       const player = room.players.get("attacker");
@@ -218,10 +221,10 @@ describe("GameRoom", () => {
 
     it("sends a late joiner the players already in the game, themselves included", () => {
       const alice = client("alice").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
 
       const bob = client("bob").connect();
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
 
       const [state] = bob.received(GAME_EVENTS.GAME.STATE);
       expect(state.payload.selfId).toBe("bob");
@@ -256,7 +259,7 @@ describe("GameRoom", () => {
       const { alice } = twoPlayers(); // alice blue, bob red
 
       alice.send(GAME_EVENTS.USER.LEAVE, {});
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
 
       const player = room.players.get("alice");
       expect(player?.team).toBe("blue");
@@ -280,7 +283,7 @@ describe("GameRoom", () => {
     const joinMany = (count: number) =>
       Array.from({ length: count }, (_, i) => {
         const c = client(`p${i}`).connect();
-        c.send(GAME_EVENTS.USER.JOINED, { name: `P${i}` });
+        c.send(GAME_EVENTS.USER.JOINED, { name: `P${i}`, roomId: ROOM });
         return c;
       });
 
@@ -297,7 +300,7 @@ describe("GameRoom", () => {
       players[0].disconnect();
       players[2].disconnect(); // blue is now empty
       const late = client("late").connect();
-      late.send(GAME_EVENTS.USER.JOINED, { name: "Late" });
+      late.send(GAME_EVENTS.USER.JOINED, { name: "Late", roomId: ROOM });
       expect(room.players.get("late")!.team).toBe("blue");
     });
 
@@ -306,7 +309,7 @@ describe("GameRoom", () => {
       expect(room.teamCounts()).toEqual({ blue: MAX_TEAM_SIZE, red: MAX_TEAM_SIZE });
 
       const extra = client("extra").connect();
-      extra.send(GAME_EVENTS.USER.JOINED, { name: "Extra" });
+      extra.send(GAME_EVENTS.USER.JOINED, { name: "Extra", roomId: ROOM });
 
       expect(room.players.has("extra")).toBe(false);
       expect(room.leaderBoard.extra).toBeUndefined();
@@ -325,7 +328,7 @@ describe("GameRoom", () => {
       // A slot frees up and the next join goes through
       room.leave("p0");
       const next = client("next").connect();
-      next.send(GAME_EVENTS.USER.JOINED, { name: "Next" });
+      next.send(GAME_EVENTS.USER.JOINED, { name: "Next", roomId: ROOM });
       expect(room.players.get("next")!.team).toBe("blue");
     });
 
@@ -335,8 +338,8 @@ describe("GameRoom", () => {
 
       const alice = client("alice").connect();
       const bob = client("bob").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
 
       // Initial spawns are server-picked, one per zone
       expect(zoneOf(room.players.get("alice")!.position!)).toBe("blue");
@@ -368,7 +371,7 @@ describe("GameRoom", () => {
       const { alice, bob } = twoPlayers();
       // Carol is blue like Alice; stand her where Bob was and move Bob away.
       const carol = client("carol").connect();
-      carol.send(GAME_EVENTS.USER.JOINED, { name: "Carol" });
+      carol.send(GAME_EVENTS.USER.JOINED, { name: "Carol", roomId: ROOM });
       expect(room.players.get("carol")!.team).toBe("blue");
       carol.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 0, y: 1, z: -10 }, rotation: 0 });
       bob.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 10, y: 1, z: 10 }, rotation: 0 });
@@ -460,8 +463,8 @@ describe("GameRoom", () => {
     describe("position timing", () => {
       /** Both players joined and the round active, but no position reported yet. */
       const joinedOnly = () => {
-        client("alice").connect().send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-        client("bob").connect().send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+        client("alice").connect().send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+        client("bob").connect().send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
         startRound();
       };
 
@@ -763,7 +766,7 @@ describe("GameRoom", () => {
       room.damageCrate("crate-1", CRATE_MAX_HP);
 
       const alice = client("alice").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
 
       const [state] = alice.received(GAME_EVENTS.GAME.STATE);
       const ids = state.payload.crates.map((c) => c.id);
@@ -1271,8 +1274,8 @@ describe("GameRoom", () => {
       room = new GameRoom(transport, { clock: () => now, seed: 1, map: testMap(), matchRules: SHORT_RULES });
       const alice = client("alice").connect();
       const bob = client("bob").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
       runTicks(1); // warmup -> countdown
       runTicks(SHORT_RULES.countdownMs / (DT * 1000)); // countdown -> active
       expect(room.match.phase).toBe("active");
@@ -1331,7 +1334,7 @@ describe("GameRoom", () => {
 
     const join = (id: string) => {
       const c = client(id).connect();
-      c.send(GAME_EVENTS.USER.JOINED, { name: id });
+      c.send(GAME_EVENTS.USER.JOINED, { name: id, roomId: ROOM });
       return c;
     };
 

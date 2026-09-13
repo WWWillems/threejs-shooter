@@ -51,9 +51,31 @@ and tell everyone else the same `user:disconnected`. `NetworkClient` stops
 re-joining on reconnect once you have left, as it does after a rejection.
 
 **Join rejection.** `user:joined` is an intent. When both teams are full the
-server answers `user:join-rejected { reason: "room-full" }` and registers
-nothing; the client's menu stays open and says so. `NetworkClient` stops
-re-joining on reconnect after a rejection.
+room answers `user:join-rejected { reason: "room-full" }` and registers
+nothing; when the named room does not exist the adapter answers
+`{ reason: "no-such-room" }` itself. The client's menu stays open and says
+so. `NetworkClient` stops re-joining on reconnect after a rejection.
+
+## Rooms
+
+**Room.** One `GameRoom`: one set of players, one round loop, one mode. A
+server runs several at once ([ADR 0004](docs/adr/0004-rooms.md)), each with a
+unique readable **room id** (`GameRoom.id`: `deathmatch`, `money-run`) and a
+**room name** for menus. Rooms never share players, chat or boards. The
+single player room's id is `local`.
+
+**Room registry.** `RoomRegistry` (`shared/src/room/RoomRegistry.ts`): the
+server's rooms keyed by id. The socket.io adapter routes each `user:joined`
+by its `roomId`; `GET /rooms` serves `registry.list()`, a `RoomSummary`
+(`{ id, name, players, teamSize, phase }`) per room, and
+`GET /leaderboard/:roomId` one room's board. Discovery is HTTP only; no room
+knows about the others.
+
+**Room membership (socket).** A socket is in at most one room, the one its
+last accepted `user:joined` named. Its other intents go there, or nowhere.
+Joining another room leaves the current one first, as `user:leave` would.
+`SocketIOTransport(io, roomId)` broadcasts to the socket.io room of that id,
+which the adapter keeps in step with the game room's players.
 
 **Server-picked spawn.** The join payload carries only a name. The server
 picks the initial spawn, like every respawn, from the player's own **spawn
@@ -168,7 +190,8 @@ depend on the sim without a cycle. `app` never depends on `server`.
 
 **Transport / adapter.** `RoomTransport` (`shared/src/room/transport.ts`) is
 GameRoom's outbound port: `send(playerId, …)` and `broadcast(…)`.
-`server/src/adapters/socketio.ts` is the production adapter;
+`server/src/adapters/socketio.ts` is the production adapter, one transport
+per room and one `attachSocketIO(io, registry)` routing sockets to rooms;
 `shared/src/room/memoryTransport.ts` is the test adapter with fake clients
 that record what they receive; `shared/src/room/localTransport.ts` delivers to
 listeners in the same tab. GameRoom tests run entirely through the memory
@@ -181,8 +204,9 @@ returns a handle with `stop()` / `start()`. `PausableClock` is a clock whose
 player ticks on a `PausableClock`, so Escape really halts the room.
 
 **NetworkClient.** `app/src/net/NetworkClient.ts`: the client's single socket
-wrapper. Typed `send`/`on`, `join` with automatic re-join after reconnect,
-`getLeaderboard`. Everything on the client that talks to the server goes
+wrapper. Typed `send`/`on`, `join(name, roomId)` with automatic re-join of the
+same room after reconnect, `getLeaderboard` for that room, `fetchRemoteRooms`
+for the menu. Everything on the client that talks to the server goes
 through it; nothing imports `socket.io-client` directly. Its backend is
 switchable: `useRemote()` points it at socket.io, `useLocal(room, …)` at a
 room in this tab, without re-creating the listeners downstream.

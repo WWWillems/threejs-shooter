@@ -14,6 +14,9 @@ import {
 } from "@threejs-shooter/shared/room";
 import type { NetworkClient } from "../net/NetworkClient";
 
+/** The id of the offline room; the local client joins it by this name. */
+export const LOCAL_ROOM_ID = "local";
+
 /**
  * A single player match: the authoritative `GameRoom` running in this tab,
  * ticked at `TICK_RATE` on a pausable clock, with the local client attached
@@ -37,7 +40,13 @@ export class LocalMatch {
       profile: SINGLE_PLAYER_BOT_PROFILE,
       seed,
     });
-    this.room = new GameRoom(this.bots, { map, clock: now, seed });
+    this.room = new GameRoom(this.bots, {
+      id: LOCAL_ROOM_ID,
+      name: "Single Player",
+      map,
+      clock: now,
+      seed,
+    });
     this.bots.bind(this.room, now);
     const simulation = this.bots.tickable(this.room);
     this.loop = startTickLoop(profiling ? { tick: (dt: number, time: number) => {

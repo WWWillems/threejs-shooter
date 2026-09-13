@@ -1,7 +1,7 @@
 import type { WeaponId } from "./sim/weapons";
 import type { CloudSnapshot, GrenadeKind, GrenadeSnapshot } from "./sim/grenade";
 import type { InteractionState } from "./sim/interactions";
-import type { Team, TeamScores } from "./sim/teams";
+import type { Team, TeamCounts, TeamScores } from "./sim/teams";
 import type { MatchPhase, RoundResult } from "./sim/match";
 
 /** Plain serializable 3D vector used by the socket protocol. */
@@ -28,13 +28,20 @@ export interface ServerStamped {
 
 export type Stamped<T> = T & ServerStamped;
 
-/** Client -> server: join the game under `name`. The server picks team and spawn. */
+/**
+ * Client -> server: join room `roomId` under `name`. The server picks team
+ * and spawn. The room id is routing: the adapter uses it to find the room and
+ * answers `user:join-rejected { reason: "no-such-room" }` when there is none;
+ * the room itself never looks at it.
+ */
 export interface UserJoinedEvent extends BaseEvent {
   name: string;
+  roomId: string;
 }
 
 /** Server -> others: a player joined; where the server put them. */
-export interface UserJoinedBroadcast extends UserJoinedEvent {
+export interface UserJoinedBroadcast extends BaseEvent {
+  name: string;
   team: Team;
   position: Vec3;
   rotation: number;
@@ -47,7 +54,7 @@ export interface UserJoinedBroadcast extends UserJoinedEvent {
  */
 export type UserLeaveIntent = BaseEvent;
 
-export type JoinRejectedReason = "room-full";
+export type JoinRejectedReason = "room-full" | "no-such-room";
 
 /** Server -> joining client: the join intent was refused; the client is not in the game. */
 export interface UserJoinRejectedEvent {
@@ -331,9 +338,29 @@ export interface LeaderboardEntry {
 
 export type Leaderboard = Record<string, LeaderboardEntry>;
 
-/** The HTTP `/leaderboard` response: this round's players, team totals and match phase. */
+/** The HTTP `/leaderboard/:roomId` response: this round's players, team totals and match phase. */
 export interface LeaderboardResponse {
   players: Leaderboard;
   teams: TeamScores;
   match: MatchSnapshot;
+}
+
+/**
+ * One room as the server lists it: what a client needs to pick one before
+ * joining. The id goes on `user:joined` and in the leaderboard URL.
+ */
+export interface RoomSummary {
+  id: string;
+  /** Human-readable, for the menu. */
+  name: string;
+  /** Joined players per team right now. */
+  players: TeamCounts;
+  /** Seats per team. */
+  teamSize: number;
+  phase: MatchPhase;
+}
+
+/** The HTTP `/rooms` response: every room this server runs. */
+export interface RoomListResponse {
+  rooms: RoomSummary[];
 }

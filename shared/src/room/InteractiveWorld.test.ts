@@ -11,8 +11,8 @@ function setup(props: PropSpec[]) {
     let now = 0;
     const room = new GameRoom(transport, { map, clock: () => now, matchRules: { countdownMs: 0, roundMs: 100000, roundEndMs: 100, killLimit: 100 } });
     const alice = new MemoryClient('a', room, transport).connect(), bob = new MemoryClient('b', room, transport).connect();
-    alice.send(GAME_EVENTS.USER.JOINED, { name: 'A' });
-    bob.send(GAME_EVENTS.USER.JOINED, { name: 'B' });
+    alice.send(GAME_EVENTS.USER.JOINED, { name: 'A', roomId: 'test' });
+    bob.send(GAME_EVENTS.USER.JOINED, { name: 'B', roomId: 'test' });
     room.tick(.05, now);
     room.tick(.05, ++now);
     const move = (client: MemoryClient, x: number, z = 0) => client.send(GAME_EVENTS.PLAYER.POSITION, { position: { x, y: 1, z }, rotation: 0 });
@@ -34,7 +34,7 @@ describe('replicated world interactivity', () => {
         expect(room.interactions.states.get('cover')!.hp).toBe(0);
         room.damageInteraction('fuel1', 100, 'a');
         expect(transport.received('a', GAME_EVENTS.WORLD.BLAST)).toHaveLength(2);
-        new MemoryClient('late', room, transport).connect().send(GAME_EVENTS.USER.JOINED, { name: 'Late' });
+        new MemoryClient('late', room, transport).connect().send(GAME_EVENTS.USER.JOINED, { name: 'Late', roomId: 'test' });
         expect(transport.received('late', GAME_EVENTS.GAME.STATE).slice(-1)[0]!.payload.interactions!.find(s => s.id === 'fuel1')!.hp).toBe(0);
     });
     it('replicates gate movement and destroyed cover to client collision, restores both on round reset', () => {

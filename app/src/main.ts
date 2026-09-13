@@ -28,7 +28,7 @@ import { NetworkClient } from "./net/NetworkClient";
 import { Replication } from "./net/Replication";
 import { loadClientLevel } from "./levelLoader";
 import { sfx } from "./audio/sfx";
-import { LocalMatch } from "./singlePlayer/LocalMatch";
+import { LOCAL_ROOM_ID, LocalMatch } from "./singlePlayer/LocalMatch";
 
 // The one client every component holds. It has no backend until Start Game
 // picks one: the remote server (multiplayer) or a room in this tab (single
@@ -268,20 +268,24 @@ const useBackend = (mode: GameMode) => {
 
 // Create the main menu. Start Game sends the join intent; the player only
 // enters the world once the server has answered with a team and a spawn.
-const mainMenu = new MainMenu(document.body, (nickname, mode) => {
-  sfx.unlock();
-  sfx.setListener(camera, player);
-  setGameUiVisible(true);
+const mainMenu = new MainMenu(document.body, {
+  fetchRooms: () => net.fetchRemoteRooms(),
+  onStart: ({ nickname, mode, roomId }) => {
+    sfx.unlock();
+    sfx.setListener(camera, player);
+    setGameUiVisible(true);
 
-  playerSystem.setNickname(nickname);
-  hud.updateNickname(nickname);
+    playerSystem.setNickname(nickname);
+    hud.updateNickname(nickname);
 
-  useBackend(mode);
-  // NetworkClient re-joins automatically after a reconnect
-  net.join(nickname);
-  // Offline the join lands synchronously through the loopback; the bots take
-  // the remaining seats around us so the match fills to 5v5 and leaves warmup.
-  localMatch?.fillWithBots();
+    useBackend(mode);
+    // NetworkClient re-joins automatically after a reconnect. Offline the
+    // room is the one LocalMatch just built.
+    net.join(nickname, roomId ?? LOCAL_ROOM_ID);
+    // Offline the join lands synchronously through the loopback; the bots take
+    // the remaining seats around us so the match fills to 5v5 and leaves warmup.
+    localMatch?.fillWithBots();
+  },
 });
 
 /**
@@ -356,7 +360,10 @@ net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId }) => {
 net.on(GAME_EVENTS.USER.JOIN_REJECTED, ({ reason }) => {
   switch (reason) {
     case "room-full":
-      mainMenu.showError("Server full (5 v 5). Try again in a moment.");
+      mainMenu.showError("Room full (5 v 5). Try again in a moment.");
+      break;
+    case "no-such-room":
+      mainMenu.showError("That room is gone. Pick another one.");
       break;
     default: {
       const unhandled: never = reason;

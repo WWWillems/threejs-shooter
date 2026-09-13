@@ -73,7 +73,7 @@ describe("NetworkClient", () => {
   it("re-joins by name after a reconnect; the server picks the spawn", () => {
     const { socket, net } = setup();
     socket.connect();
-    net.join("Alice");
+    net.join("Alice", "deathmatch");
     expect(socket.emittedOf(GAME_EVENTS.USER.JOINED)).toHaveLength(1);
 
     socket.disconnect();
@@ -81,7 +81,7 @@ describe("NetworkClient", () => {
 
     const joins = socket.emittedOf(GAME_EVENTS.USER.JOINED);
     expect(joins).toHaveLength(2);
-    expect(joins[1][0]).toMatchObject({ name: "Alice" });
+    expect(joins[1][0]).toMatchObject({ name: "Alice", roomId: "deathmatch" });
     expect(joins[1][0]).not.toHaveProperty("position");
   });
 
@@ -105,7 +105,7 @@ describe("NetworkClient", () => {
   it("stops re-joining once the server has refused the join", () => {
     const { socket, net } = setup();
     socket.connect();
-    net.join("Alice");
+    net.join("Alice", "deathmatch");
     socket.receive(GAME_EVENTS.USER.JOIN_REJECTED, { reason: "room-full" });
 
     socket.disconnect();
@@ -116,7 +116,7 @@ describe("NetworkClient", () => {
   it("stops re-joining once the player has left for the lobby", () => {
     const { socket, net } = setup();
     socket.connect();
-    net.join("Alice");
+    net.join("Alice", "deathmatch");
 
     net.leave();
     expect(socket.emittedOf(GAME_EVENTS.USER.LEAVE)).toHaveLength(1);
@@ -141,7 +141,7 @@ describe("NetworkClient", () => {
     expect(socket.emittedOf(GAME_EVENTS.USER.JOINED)).toHaveLength(0);
   });
 
-  it("normalizes the server URL for leaderboard requests", async () => {
+  it("fetches the board of the room it joined, from the normalized server URL", async () => {
     const socket = new FakeSocket();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -155,10 +155,33 @@ describe("NetworkClient", () => {
 
     try {
       const net = new NetworkClient(socket, "https://bang-bang-api.dapps.be///");
+      // Before any join there is no room to ask about.
+      await net.getLeaderboard();
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      net.join("Alice", "money run");
       await net.getLeaderboard();
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://bang-bang-api.dapps.be/leaderboard",
+        "https://bang-bang-api.dapps.be/leaderboard/money%20run",
       );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("lists the server's rooms over HTTP without needing a socket", async () => {
+    const rooms = [
+      { id: "deathmatch", name: "Deathmatch", players: { blue: 1, red: 0 }, teamSize: 5, phase: "warmup" },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ rooms }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const net = new NetworkClient(null, "http://test/");
+      expect(await net.fetchRemoteRooms()).toEqual(rooms);
+      expect(fetchMock).toHaveBeenCalledWith("http://test/rooms");
+      // Detached, the backend has no rooms to offer.
+      expect(await net.getRooms()).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }

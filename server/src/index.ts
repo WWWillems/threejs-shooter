@@ -3,7 +3,7 @@ import * as http from "http";
 import { Server as SocketIO } from "socket.io";
 import cors from "cors";
 import { TICK_RATE } from "@threejs-shooter/shared";
-import { GameRoom, startTickLoop } from "@threejs-shooter/shared/room";
+import { GameRoom, RoomRegistry, startTickLoop } from "@threejs-shooter/shared/room";
 import { loadServerLevel } from "./levelLoader";
 import {
   attachSocketIO,
@@ -39,11 +39,17 @@ const io: GameServer = new SocketIO(server, {
 
 const PORT = process.env.PORT || 3000;
 
-const room = new GameRoom(new SocketIOTransport(io), {
-  map: loadServerLevel(),
-});
-attachSocketIO(io, room);
-startTickLoop(room, TICK_RATE);
+/** The rooms this server runs. Each has its own transport and tick loop. */
+const ROOMS: { id: string; name: string }[] = [
+  { id: "deathmatch", name: "Deathmatch" },
+];
+
+const map = loadServerLevel();
+const registry = new RoomRegistry(
+  ROOMS.map(({ id, name }) => new GameRoom(new SocketIOTransport(io, id), { id, name, map })),
+);
+attachSocketIO(io, registry);
+for (const room of registry.all()) startTickLoop(room, TICK_RATE);
 
 server.listen(PORT, () => {
   console.log(`✅ Server listening on port ${PORT}`);
@@ -53,6 +59,20 @@ app.get("/", (_req, res) => {
   res.send("<h1>Hello world</h1>");
 });
 
-app.get("/leaderboard", (_req, res) => {
+app.get("/rooms", (_req, res) => {
+  res.json(registry.list());
+});
+
+app.get("/leaderboard/:roomId", (req, res) => {
+  const room = registry.get(req.params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "no-such-room" });
+    return;
+  }
   res.json(room.leaderboardResponse());
+});
+
+// The pre-rooms URL: the first room's board, for consumers that predate room ids.
+app.get("/leaderboard", (_req, res) => {
+  res.json(registry.all()[0].leaderboardResponse());
 });

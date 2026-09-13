@@ -5,7 +5,8 @@
  * `@threejs-shooter/shared/room`, a subpath, so the room can itself import
  * the sim from `@threejs-shooter/shared` without a cycle.
  */
-export { GameRoom, type GameRoomOptions } from "./GameRoom";
+export { DEFAULT_ROOM_ID, DEFAULT_ROOM_NAME, GameRoom, type GameRoomOptions } from "./GameRoom";
+export { RoomRegistry } from "./RoomRegistry";
 export type { BotInteractionObservation, BotObservation } from "./botObservation";
 export type { RoomTransport } from "./transport";
 export { startTickLoop, type TickLoop } from "./tickLoop";

@@ -5,12 +5,14 @@ import {
   GAME_EVENTS,
   CLOUD_EFFECTS,
   GRENADE,
+  MAX_TEAM_SIZE,
   PICKUP_LIFETIME,
   PICKUP_MAX_COUNT,
   PICKUP_SPAWN_INTERVAL,
   PLAYER_MAX_HP,
   PLAYER_SIZE,
   Rng,
+  NavGrid,
   TICK_RATE,
   WEAPONS,
   aabbFromCenterSize,
@@ -70,6 +72,7 @@ import {
   type PlayerSnapshot,
   type Projectile,
   type RespawnRequestEvent,
+  type RoomSummary,
   type Team,
   type TeamCounts,
   type TeamScores,
@@ -139,7 +142,18 @@ const CLOCK_OFFSET_SMOOTHING = 0.1;
  */
 const POSITION_STAMP_SLACK_MS = 1000 / TICK_RATE;
 
+/** Id and name a room gets when its owner does not name it. */
+export const DEFAULT_ROOM_ID = "room";
+export const DEFAULT_ROOM_NAME = "Deathmatch";
+
 export interface GameRoomOptions {
+  /**
+   * Unique among the rooms one server runs; clients name it on `user:joined`
+   * and in the leaderboard URL. Routing by it is the adapter's job.
+   */
+  id?: string;
+  /** Human-readable, for room lists. */
+  name?: string;
   /** Server clock in ms. Injected for tests. */
   clock?: () => number;
   map?: MapLayout;
@@ -162,6 +176,9 @@ export interface GameRoomOptions {
  * match phase (see `shared/sim/match.ts`).
  */
 export class GameRoom {
+  readonly id: string;
+  readonly name: string;
+  private pickupNavigation?: NavGrid;
   /** Last known state of every player who has joined, keyed by player id. */
   readonly players = new Map<string, ServerPlayer>();
   /** This round's per-player rows; zeroed on every round reset. */
@@ -204,6 +221,8 @@ export class GameRoom {
     private readonly transport: RoomTransport,
     options: GameRoomOptions = {}
   ) {
+    this.id = options.id ?? DEFAULT_ROOM_ID;
+    this.name = options.name ?? DEFAULT_ROOM_NAME;
     this.clock = options.clock ?? Date.now;
     this.rng = new Rng(options.seed ?? (Date.now() & 0xffffffff));
     this.map = options.map ?? generateMap();
@@ -220,6 +239,17 @@ export class GameRoom {
       players: this.leaderBoard,
       teams: { ...this.teamScores },
       match: this.snapshotMatch(),
+    };
+  }
+
+  /** One entry of `GET /rooms`: enough for a client to pick this room. */
+  summary(): RoomSummary {
+    return {
+      id: this.id,
+      name: this.name,
+      players: this.teamCounts(),
+      teamSize: MAX_TEAM_SIZE,
+      phase: this.match.phase,
     };
   }
 
@@ -931,7 +961,12 @@ export class GameRoom {
     for (const player of this.players.values()) {
       if (player.position) playerPositions.push(player.position);
     }
-    const position = findPickupSpawnPosition(this.rng, blockers, playerPositions);
+    // A stepped perimeter encloses less than its bounding rectangle. Only
+    // spawn loot on navigation connected to a player spawn, never outside it.
+    this.pickupNavigation ??= NavGrid.forMap(this.map);
+    const origin = this.map.spawnPoints[0]?.position;
+    const position = findPickupSpawnPosition(this.rng, blockers, playerPositions, 30,
+      candidate => !!origin && this.pickupNavigation!.isWalkable(candidate) && !!this.pickupNavigation!.findPath(origin, candidate));
     if (!position) return;
 
     this.spawnPickup(rollPickupContents(this.rng, this.allocatePickupId(), position));

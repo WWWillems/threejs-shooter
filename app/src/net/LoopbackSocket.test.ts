@@ -7,6 +7,7 @@ import {
 } from "@threejs-shooter/shared/room";
 import { NetworkClient } from "./NetworkClient";
 import { LOCAL_PLAYER_ID } from "./LoopbackSocket";
+import { LOCAL_ROOM_ID } from "../singlePlayer/LocalMatch";
 
 const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
@@ -14,6 +15,7 @@ const setup = () => {
   const clock = new PausableClock(() => 50_000);
   const transport = new LocalTransport();
   const room = new GameRoom(transport, {
+    id: LOCAL_ROOM_ID,
     map: generateMap(),
     clock: () => clock.now(),
     seed: 7,
@@ -23,12 +25,17 @@ const setup = () => {
 };
 
 describe("NetworkClient.connectLocal", () => {
+  it("offers the in-tab room as the only room", async () => {
+    const { net } = setup();
+    expect((await net.getRooms()).map((r) => r.id)).toEqual([LOCAL_ROOM_ID]);
+  });
+
   it("joins the in-tab room and receives the full sync as the local player", async () => {
     const { room, net } = setup();
     const state = vi.fn();
     net.on(GAME_EVENTS.GAME.STATE, state);
 
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     // The room answered synchronously; the client sees it one microtask later.
     expect(room.players.has(LOCAL_PLAYER_ID)).toBe(true);
     expect(state).not.toHaveBeenCalled();
@@ -43,7 +50,7 @@ describe("NetworkClient.connectLocal", () => {
 
   it("stamps intents from the room's clock, not wall time", () => {
     const { room, net, clock } = setup();
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     clock.pause();
     net.send(GAME_EVENTS.PLAYER.POSITION, {
       position: { x: 1, y: 0, z: 1 },
@@ -60,7 +67,7 @@ describe("NetworkClient.connectLocal", () => {
     const { room, net } = setup();
     const snapshots = vi.fn();
     net.on(GAME_EVENTS.WORLD.SNAPSHOT, snapshots);
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     room.tick(0.05, 50_050);
     room.tick(0.05, 50_100);
     await flush();
@@ -70,7 +77,7 @@ describe("NetworkClient.connectLocal", () => {
 
   it("leaves the room like a lobby quit and answers the leaderboard locally", async () => {
     const { room, net } = setup();
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     expect(Object.keys((await net.getLeaderboard()).players)).toEqual([
       LOCAL_PLAYER_ID,
     ]);

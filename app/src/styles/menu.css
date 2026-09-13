@@ -205,6 +205,13 @@
   color: var(--text-dim);
 }
 
+/* Status line under a list that is loading or came back empty (room list). */
+.menu-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 .menu-entry-cue {
   flex-shrink: 0;
   font-size: 20px;

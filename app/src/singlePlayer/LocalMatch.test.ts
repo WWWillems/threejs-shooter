@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAME_EVENTS, generateMap, type WorldSnapshot } from "@threejs-shooter/shared";
 import { NetworkClient } from "../net/NetworkClient";
 import { LOCAL_PLAYER_ID } from "../net/LoopbackSocket";
-import { LocalMatch } from "./LocalMatch";
+import { LOCAL_ROOM_ID, LocalMatch } from "./LocalMatch";
 
 const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
@@ -21,7 +21,7 @@ describe("LocalMatch", () => {
     const snapshots: WorldSnapshot[] = [];
     net.on(GAME_EVENTS.WORLD.SNAPSHOT, (snapshot) => snapshots.push(snapshot));
 
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     match.fillWithBots();
     expect(match.room.teamCounts()).toEqual({ blue: 5, red: 5 });
     expect(match.room.players.get(LOCAL_PLAYER_ID)?.bot).toBe(false);
@@ -46,7 +46,7 @@ describe("LocalMatch", () => {
     const match = new LocalMatch(generateMap(), 3);
     const net = new NetworkClient(null, "local://room");
     match.attach(net);
-    net.join("Solo");
+    net.join("Solo", LOCAL_ROOM_ID);
     match.fillWithBots();
     // Let the countdown pass so the bots are free to move.
     await vi.advanceTimersByTimeAsync(6_000);

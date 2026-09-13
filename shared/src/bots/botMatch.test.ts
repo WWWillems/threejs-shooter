@@ -84,7 +84,7 @@ describe("bot match through GameRoom + MemoryTransport", () => {
   it("balances around a human and leaves warmup once both teams have players", () => {
     const { room, transport, run, fill } = botMatch();
     const human = new MemoryClient("human", room, transport, () => 0).connect();
-    human.send(GAME_EVENTS.USER.JOINED, { name: "Me" });
+    human.send(GAME_EVENTS.USER.JOINED, { name: "Me", roomId: "test" });
     fill();
     expect(room.teamCounts()).toEqual({ blue: 5, red: 5 });
     expect(room.players.get("human")!.bot).toBe(false);

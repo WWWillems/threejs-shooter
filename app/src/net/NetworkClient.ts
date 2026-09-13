@@ -6,6 +6,8 @@ import {
   type ClientPayload,
   type LeaderboardResponse,
   type OutgoingPayload,
+  type RoomListResponse,
+  type RoomSummary,
   type ServerEventName,
   type ServerPayload,
   type Team,
@@ -40,7 +42,9 @@ const normalizeServerUrl = (serverUrl: string): string =>
 export interface Backend {
   socket: RawSocket;
   clock: () => number;
-  leaderboard: () => Promise<LeaderboardResponse>;
+  /** The rooms a player can join through this backend. */
+  rooms: () => Promise<RoomSummary[]>;
+  leaderboard: (roomId: string) => Promise<LeaderboardResponse>;
 }
 
 const EMPTY_LEADERBOARD: LeaderboardResponse = {
@@ -48,6 +52,11 @@ const EMPTY_LEADERBOARD: LeaderboardResponse = {
   teams: emptyTeamScores(),
   match: { phase: "warmup", phaseEndsAt: null, teamScores: emptyTeamScores() },
 };
+
+interface JoinRequest {
+  name: string;
+  roomId: string;
+}
 
 /**
  * The client's single door to the server: typed send/receive over the shared
@@ -57,7 +66,9 @@ const EMPTY_LEADERBOARD: LeaderboardResponse = {
  * with `useRemote` / `useLocal`, and nothing above this class can tell.
  */
 export class NetworkClient {
-  private joined: { name: string } | null = null;
+  private joined: JoinRequest | null = null;
+  /** The room of our last join, kept for the leaderboard until the next join. */
+  private roomId: string | null = null;
   private _selfId: string | null = null;
   private _selfTeam: Team | null = null;
   private readonly serverUrl: string;
@@ -139,6 +150,7 @@ export class NetworkClient {
     this.use({
       socket: new LoopbackSocket(room, transport),
       clock,
+      rooms: async () => [room.summary()],
       leaderboard: async () => room.leaderboardResponse(),
     });
   }
@@ -173,12 +185,33 @@ export class NetworkClient {
   }
 
   /**
-   * Join the game. The server answers with `game:state` (team and spawn in
-   * our own entry) or `user:join-rejected`.
+   * Join room `roomId`. The server answers with `game:state` (team and spawn
+   * in our own entry) or `user:join-rejected`.
    */
-  join(name: string): void {
-    this.joined = { name };
+  join(name: string, roomId: string): void {
+    this.joined = { name, roomId };
+    this.roomId = roomId;
     this.sendJoin();
+  }
+
+  /** The rooms the current backend offers; empty while detached. */
+  async getRooms(): Promise<RoomSummary[]> {
+    if (!this.backend) return [];
+    return this.backend.rooms();
+  }
+
+  /** The rooms on the remote server, fetched over HTTP without a socket. */
+  async fetchRemoteRooms(): Promise<RoomSummary[]> {
+    try {
+      const response = await fetch(`${this.serverUrl}/rooms`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch rooms: ${response.status}`);
+      }
+      return ((await response.json()) as RoomListResponse).rooms;
+    } catch (error) {
+      console.error("Error fetching rooms:", error);
+      return [];
+    }
   }
 
   /**
@@ -194,9 +227,10 @@ export class NetworkClient {
     this.send(GAME_EVENTS.USER.LEAVE, {});
   }
 
+  /** The board of the room we last joined; empty before any join. */
   async getLeaderboard(): Promise<LeaderboardResponse> {
-    if (!this.backend) return EMPTY_LEADERBOARD;
-    return this.backend.leaderboard();
+    if (!this.backend || this.roomId === null) return EMPTY_LEADERBOARD;
+    return this.backend.leaderboard(this.roomId);
   }
 
   private use(backend: Backend): void {
@@ -209,13 +243,16 @@ export class NetworkClient {
     return {
       socket,
       clock: Date.now,
-      leaderboard: () => this.fetchLeaderboard(),
+      rooms: () => this.fetchRemoteRooms(),
+      leaderboard: (roomId) => this.fetchLeaderboard(roomId),
     };
   }
 
-  private async fetchLeaderboard(): Promise<LeaderboardResponse> {
+  private async fetchLeaderboard(roomId: string): Promise<LeaderboardResponse> {
     try {
-      const response = await fetch(`${this.serverUrl}/leaderboard`);
+      const response = await fetch(
+        `${this.serverUrl}/leaderboard/${encodeURIComponent(roomId)}`,
+      );
       if (!response.ok) {
         throw new Error(`Failed to fetch leaderboard: ${response.status}`);
       }
@@ -228,6 +265,9 @@ export class NetworkClient {
 
   private sendJoin(): void {
     if (!this.joined) return;
-    this.send(GAME_EVENTS.USER.JOINED, { name: this.joined.name });
+    this.send(GAME_EVENTS.USER.JOINED, {
+      name: this.joined.name,
+      roomId: this.joined.roomId,
+    });
   }
 }
