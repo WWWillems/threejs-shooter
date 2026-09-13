@@ -203,13 +203,19 @@ microtask later so ordering matches a network. `NetworkClient` cannot tell
 the difference, so nothing above it changes.
 
 **Bot.** A player driven by code instead of a person, `shared/src/bots/`. A
-bot is a client in every way but the socket: it reads room state directly
-(`BotSenses`), decides (`BotBrain`), and acts only through `applyIntent`,
-stamped with the room clock, exactly like `MemoryClient`. Bots own their own
-movement and inventory like any client and the room owns every outcome for
-them like any client. Seated only by the room (`GameRoom.addBot`), never by a
-client intent, so the `bot: true` on their `PlayerSnapshot` and
-`LeaderboardEntry` can be trusted; UIs tag them with it.
+bot is a client in every way but the socket: it reads a copied
+**bot observation** from `GameRoom.botObservation()` through `BotSenses`,
+decides (`BotBrain`), and acts only through `applyIntent`, stamped with the
+room clock, exactly like `MemoryClient`. Bots own their own movement and
+inventory like any client and the room owns every outcome for them like any
+client. Seated only by the room (`GameRoom.addBot`), never by a client intent,
+so the `bot: true` on their `PlayerSnapshot` and `LeaderboardEntry` can be
+trusted; UIs tag them with it.
+
+**Bot observation.** The read-only snapshot seam between `GameRoom` and bot
+logic. It copies the players, pickups, crates, clouds, interactive props,
+spawn points and match phase a bot may inspect for one tick. Bot actions still
+enter the room through `applyIntent`; the observation grants no authority.
 
 **Bot driver.** `BotDriver`: owns the bots of one room. Sits between the room
 and its real transport as a tee (every outbound message still reaches the real

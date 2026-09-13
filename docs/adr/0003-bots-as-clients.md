@@ -92,10 +92,10 @@ Options considered for the offline room:
   per-tick occluder cache measure around 1 ms per 20 Hz tick in tests. If
   that ever hurts frame time, `LocalMatch` can move to a Web Worker: the
   loopback boundary is already message-shaped.
-- Bots read room state directly, so `BotSenses` is coupled to `GameRoom`'s
-  public maps (`players`, `pickups`, `crates`, `clouds`, `interactions`)
-  through the `BotWorld` interface. Widening what the room exposes to bots is
-  a deliberate act, not a side effect of a snapshot change.
+- Bots read a copied `GameRoom.botObservation()` snapshot, so `BotSenses` is
+  coupled to the room's deliberate bot observation seam rather than its live
+  maps. Widening what the room exposes to bots is a deliberate act, not a side
+  effect of a snapshot change.
 
 ## Out of scope
 

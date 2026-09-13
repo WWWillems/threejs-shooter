@@ -1,3 +1,4 @@
+import { BloodEffects } from './components/BloodEffects';
 import { setCharacterTeam } from './components/CharacterVisual';
 import "./style.css";
 import * as THREE from "three";
@@ -145,6 +146,13 @@ const interactions = new WorldInteractions(map, environmentBuilder, world, net, 
 controls.getInputManager().onInteract(()=>interactions.interact());
 remotePlayerManager.setConcealmentTest(position=>interactions.obscuresNameplate(position) || grenadeClouds.obscures(position));
 
+const bloodEffects = new BloodEffects(scene, net, () => {
+  const meshes = new Map<string, THREE.Object3D>();
+  if (net.selfId) meshes.set(net.selfId, player);
+  for (const [id, remote] of remotePlayerManager.getPlayers()) meshes.set(id, remote.mesh);
+  return meshes;
+});
+
 // Initialize the game loop
 const gameLoop = new GameLoop(
   scene,
@@ -159,6 +167,7 @@ const gameLoop = new GameLoop(
   () => gameScene.render(),
   dt => {
     cityAtmosphere.update(dt);
+    bloodEffects.update(dt);
     interactions.update(dt);
     grenadeClouds.update(dt);
     flashOverlay.update(dt);

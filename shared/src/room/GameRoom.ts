@@ -78,6 +78,7 @@ import {
   type WeaponEvent,
 } from "@threejs-shooter/shared";
 import type { RoomTransport } from "./transport";
+import type { BotObservation } from "./botObservation";
 import { InteractiveWorld, interactionBoxes } from "@threejs-shooter/shared";
 import {
   planChangesGeometry,
@@ -227,6 +228,55 @@ export class GameRoom {
     const counts: TeamCounts = { blue: 0, red: 0 };
     for (const player of this.players.values()) counts[player.team] += 1;
     return counts;
+  }
+
+  /**
+   * Snapshot the state bots may observe for the next think.
+   *
+   * Bots are clients in authority terms, but they do not wait for a
+   * serialized snapshot over a transport. This is their read-only seam:
+   * every value is copied, and bot actions still return through applyIntent.
+   */
+  botObservation(): BotObservation {
+    return {
+      players: new Map(
+        [...this.players.values()].map((player) => [player.id, this.snapshotPlayer(player)] as const)
+      ),
+      pickups: new Map(
+        [...this.pickups.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } },
+        ] as const)
+      ),
+      crates: new Map(
+        [...this.crates.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } },
+        ] as const)
+      ),
+      clouds: new Map(
+        [...this.clouds.values()].map((cloud) => [
+          cloud.id,
+          { ...cloud, position: { ...cloud.position } },
+        ] as const)
+      ),
+      interactions: {
+        specs: new Map(
+          [...this.interactions.specs].map(([id, spec]) => [
+            id,
+            { ...spec, position: { ...spec.position } },
+          ] as const)
+        ),
+        states: new Map(
+          [...this.interactions.states].map(([id, state]) => [id, { ...state }] as const)
+        ),
+      },
+      spawnPoints: this.map.spawnPoints.map((point) => ({
+        ...point,
+        position: { ...point.position },
+      })),
+      match: { phase: this.match.phase },
+    };
   }
 
   /** A transport-level connection was established; the player has not joined yet. */
@@ -1166,22 +1216,37 @@ export class GameRoom {
   }
 
   private snapshotPlayers(): PlayerSnapshot[] {
-    return [...this.players.values()].map(
-      ({ id, userId, name, team, bot, status, hp, armor, position, rotation, positionAt, pose }) => ({
-        pose,
-        id,
-        userId,
-        name,
-        team,
-        bot,
-        status,
-        hp,
-        armor: armor ?? 0,
-        position,
-        rotation,
-        positionAt,
-      })
-    );
+    return [...this.players.values()].map((player) => this.snapshotPlayer(player));
+  }
+
+  private snapshotPlayer({
+    id,
+    userId,
+    name,
+    team,
+    bot,
+    status,
+    hp,
+    armor,
+    position,
+    rotation,
+    positionAt,
+    pose,
+  }: ServerPlayer): PlayerSnapshot {
+    return {
+      pose: pose ? { ...pose } : undefined,
+      id,
+      userId,
+      name,
+      team,
+      bot,
+      status,
+      hp,
+      armor: armor ?? 0,
+      position: position ? { ...position } : undefined,
+      rotation,
+      positionAt,
+    };
   }
 }
 

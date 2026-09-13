@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   GAME_EVENTS,
+  PLAYER_MAX_HP,
   PLAYER_SIZE,
   aabbFromCenterSize,
   aabbIntersects,
@@ -45,6 +46,31 @@ function botMatch(seed = 7, perTeam = 5) {
 const playerBoxAt = (p: { x: number; y: number; z: number }) => aabbFromCenterSize(p, PLAYER_SIZE);
 
 describe("bot match through GameRoom + MemoryTransport", () => {
+  it("gives bots a copied observation instead of live room state", () => {
+    const { room, fill } = botMatch();
+    fill();
+
+    const observation = room.botObservation();
+    const id = room.players.keys().next().value as string;
+    const observedPlayer = observation.players.get(id)!;
+    const observedState = [...observation.interactions.states.values()][0];
+
+    expect(observation.players).not.toBe(room.players);
+    expect(observedPlayer).not.toBe(room.players.get(id));
+    expect(observation.crates).not.toBe(room.crates);
+    expect(observation.interactions.states).not.toBe(room.interactions.states);
+
+    room.players.get(id)!.hp = 0;
+    room.players.get(id)!.position!.x += 100;
+    if (observedState) room.interactions.states.get(observedState.id)!.open = 1;
+
+    expect(observedPlayer.hp).toBe(PLAYER_MAX_HP);
+    expect(observedPlayer.position!.x).not.toBe(room.players.get(id)!.position!.x);
+    if (observedState) {
+      expect(observedState.open).not.toBe(room.interactions.states.get(observedState.id)!.open);
+    }
+  });
+
   it("fills to 5v5 with room-side bots flagged as such", () => {
     const { room, driver, fill } = botMatch();
     fill();

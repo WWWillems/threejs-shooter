@@ -29,8 +29,9 @@ import {
   type Rng,
   type WeaponId,
 } from "../sim";
+import type { BotObservation } from "../room/botObservation";
 import type { BotProfile } from "./BotProfile";
-import type { BotSenses, BotView, BotWorld, SeenEnemy } from "./BotSenses";
+import type { BotSenses, BotView, SeenEnemy } from "./BotSenses";
 
 /**
  * How a bot talks to the room: the `MemoryClient` shape. `send` stamps the
@@ -103,7 +104,7 @@ export class BotBrain {
   /** The gate we asked to open and are waiting at, if any. */
   private waitingGate: { id: string; since: number } | null = null;
   /** The room state of the tick in progress, for helpers that run from `steer`. */
-  private world: BotWorld | null = null;
+  private world: BotObservation | null = null;
 
   constructor(
     readonly client: BotClient,
@@ -193,7 +194,7 @@ export class BotBrain {
   // ---- Ticking -----------------------------------------------------------
 
   /** Advance one room tick. `now` is the room clock in ms. */
-  tick(world: BotWorld, dt: number, now: number): void {
+  tick(world: BotObservation, dt: number, now: number): void {
     this.world = world;
     const self = world.players.get(this.id);
     if (!self) return;
@@ -263,7 +264,7 @@ export class BotBrain {
    * sight, smoke between us and them while retreating or when shot from
    * somewhere unseen.
    */
-  private considerGrenade(view: BotView, world: BotWorld, now: number): void {
+  private considerGrenade(view: BotView, world: BotObservation, now: number): void {
     if (!this.position || !this.inventory.canThrow(now)) return;
     if (!GRENADE_KINDS.some((kind) => this.inventory.throwables[kind] > 0)) return;
     const target = this.target;
@@ -313,7 +314,7 @@ export class BotBrain {
   }
 
   /** Smoke generators nearby are worth a pull when we are in a fight or leaving one. */
-  private considerProps(view: BotView, world: BotWorld): void {
+  private considerProps(view: BotView, world: BotObservation): void {
     if (!this.position) return;
     const underFire = view.enemies.length > 0 || this.state === "retreat";
     if (!underFire) return;
@@ -341,7 +342,7 @@ export class BotBrain {
 
   // ---- Thinking ----------------------------------------------------------
 
-  private think(world: BotWorld, now: number): void {
+  private think(world: BotObservation, now: number): void {
     const view = this.senses.look(world, this.id, this.profile.viewDistance);
     if (!view) return;
 
@@ -451,7 +452,7 @@ export class BotBrain {
     }
   }
 
-  private enter(state: BotState, view: BotView, world: BotWorld): void {
+  private enter(state: BotState, view: BotView, world: BotObservation): void {
     this.state = state;
     this.path = null;
     this.destination = null;
@@ -460,7 +461,7 @@ export class BotBrain {
   }
 
   /** Decide where to go this think for the current state and keep a path to it. */
-  private pursue(view: BotView, world: BotWorld, now: number): void {
+  private pursue(view: BotView, world: BotObservation, now: number): void {
     switch (this.state) {
       case "dead":
         return;
@@ -565,10 +566,10 @@ export class BotBrain {
     return out;
   }
 
-  private pickPatrolPoint(view: BotView, world: BotWorld): Vec3 | null {
+  private pickPatrolPoint(view: BotView, world: BotObservation): Vec3 | null {
     // Push towards the other side, with some spread so five bots take five routes.
     const enemyTeam = view.self.team === "blue" ? "red" : "blue";
-    const points = spawnPointsFor(enemyTeam, world.map.spawnPoints);
+    const points = spawnPointsFor(enemyTeam, world.spawnPoints);
     const roll = this.rng.next();
     if (roll < 0.5 && points.length > 0) {
       const spawn = points[this.rng.int(points.length)].position;
@@ -590,8 +591,8 @@ export class BotBrain {
     return cell ? this.nav.toWorld(cell, position.y) : null;
   }
 
-  private ownSpawn(view: BotView, world: BotWorld): Vec3 | null {
-    const points = spawnPointsFor(view.self.team, world.map.spawnPoints);
+  private ownSpawn(view: BotView, world: BotObservation): Vec3 | null {
+    const points = spawnPointsFor(view.self.team, world.spawnPoints);
     return points.length > 0 ? points[this.rng.int(points.length)].position : null;
   }
 
@@ -667,7 +668,7 @@ export class BotBrain {
     }
   }
 
-  private face(world: BotWorld): void {
+  private face(world: BotObservation): void {
     if (!this.position) return;
     if (!this.target && this.lastAttackerId) {
       // Shot from somewhere we cannot see: turn to look that way.
@@ -691,7 +692,7 @@ export class BotBrain {
     }
   }
 
-  private fight(world: BotWorld, now: number): void {
+  private fight(world: BotObservation, now: number): void {
     if (!this.position || !this.target) return;
     const enemy = world.players.get(this.target.player.id);
     if (!enemy || enemy.status !== "alive" || !enemy.position) return;
@@ -731,7 +732,7 @@ export class BotBrain {
   }
 
   /** A living teammate stands between the barrel and the target: hold fire. */
-  private teammateInLine(world: BotWorld, from: Vec3, to: Vec3): boolean {
+  private teammateInLine(world: BotObservation, from: Vec3, to: Vec3): boolean {
     const self = world.players.get(this.id);
     if (!self) return false;
     for (const other of world.players.values()) {

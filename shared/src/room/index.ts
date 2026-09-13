@@ -6,6 +6,7 @@
  * the sim from `@threejs-shooter/shared` without a cycle.
  */
 export { GameRoom, type GameRoomOptions } from "./GameRoom";
+export type { BotInteractionObservation, BotObservation } from "./botObservation";
 export type { RoomTransport } from "./transport";
 export { startTickLoop, type TickLoop } from "./tickLoop";
 export { PausableClock } from "./PausableClock";

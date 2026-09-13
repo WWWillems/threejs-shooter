@@ -8,7 +8,16 @@ import type {
 import type { GameRoom } from "../room/GameRoom";
 import type { RoomTransport } from "../room/transport";
 import type { Tickable } from "../room/tickLoop";
-import { CLOUD_EFFECTS, NavGrid, Rng, aabbFromCenterSize, crateBox, interactionBoxes } from "../sim";
+import type { BotObservation } from "../room/botObservation";
+import {
+  CLOUD_EFFECTS,
+  NavGrid,
+  Rng,
+  aabbFromCenterSize,
+  crateBox,
+  interactionBoxes,
+  type CrateSpec,
+} from "../sim";
 import { BotBrain, type BotClient } from "./BotBrain";
 import { BOT_NAMES, DEFAULT_BOT_PROFILE, type BotProfile } from "./BotProfile";
 import { BotSenses } from "./BotSenses";
@@ -39,6 +48,7 @@ export class BotDriver implements RoomTransport {
   private clock: () => number = Date.now;
   private nav: NavGrid | null = null;
   private senses: BotSenses | null = null;
+  private mapCrates: readonly CrateSpec[] = [];
   private readonly rng: Rng;
   private readonly profile: BotProfile;
   private readonly names: string[];
@@ -63,8 +73,9 @@ export class BotDriver implements RoomTransport {
     this.clock = clock;
     this.nav = NavGrid.forMap(room.map);
     this.senses = new BotSenses(room.map);
-    for (const crate of room.map.crates) this.markedCrates.add(crate.id);
-    this.syncDynamic();
+    this.mapCrates = room.map.crates;
+    for (const crate of this.mapCrates) this.markedCrates.add(crate.id);
+    this.syncDynamic(room.botObservation());
   }
 
   get ids(): string[] {
@@ -94,7 +105,7 @@ export class BotDriver implements RoomTransport {
     const brain = new BotBrain(client, this.profile, senses, nav, new Rng(this.rng.int(0x7fffffff)));
     this.bots.set(id, brain);
     // The room announced the seat before the brain existed; seed it from room state.
-    const me = room.players.get(id);
+    const me = room.botObservation().players.get(id);
     if (me?.position) brain.position = { ...me.position };
     if (me) brain.rotation = me.rotation;
     return id;
@@ -126,9 +137,10 @@ export class BotDriver implements RoomTransport {
   /** Advance every bot by one room tick. Call before `room.tick`. */
   tick(dt: number, now: number = this.clock()): void {
     const { room, senses } = this.bound();
-    this.syncDynamic();
+    const observation = room.botObservation();
+    this.syncDynamic(observation);
     senses.beginFrame();
-    for (const brain of this.bots.values()) brain.tick(room, dt, now);
+    for (const brain of this.bots.values()) brain.tick(observation, dt, now);
   }
 
   /** Bots then room, as one `Tickable` for the tick loop. */
@@ -169,10 +181,10 @@ export class BotDriver implements RoomTransport {
   }
 
   /** Re-mark crates that died or came back and gates that opened or closed. */
-  private syncDynamic(): void {
-    const { room, nav } = this.bound();
-    for (const crate of room.map.crates) {
-      const alive = room.crates.has(crate.id);
+  private syncDynamic(observation: BotObservation): void {
+    const { nav } = this.bound();
+    for (const crate of this.mapCrates) {
+      const alive = observation.crates.has(crate.id);
       const marked = this.markedCrates.has(crate.id);
       if (alive && !marked) {
         nav.setDynamic(crate.id, [crateBox(crate)]);
@@ -182,8 +194,8 @@ export class BotDriver implements RoomTransport {
         this.markedCrates.delete(crate.id);
       }
     }
-    for (const state of room.interactions.states.values()) {
-      const prop = room.interactions.specs.get(state.id);
+    for (const state of observation.interactions.states.values()) {
+      const prop = observation.interactions.specs.get(state.id);
       if (!prop) continue;
       // Gates slide up; barrels and stacks vanish at 0 HP. Either changes the walkable set.
       const key = prop.type === "fence-gate" ? Math.round(state.open * 4) / 4 : state.hp > 0 ? 1 : 0;
@@ -193,7 +205,7 @@ export class BotDriver implements RoomTransport {
     }
     // Nobody walks into gas or fire on purpose: harmful clouds are ground to route around.
     const harmful = new Set<string>();
-    for (const cloud of room.clouds.values()) {
+    for (const cloud of observation.clouds.values()) {
       if (cloud.kind === "smoke" || cloud.remaining <= 0) continue;
       harmful.add(cloud.id);
       if (this.markedClouds.has(cloud.id)) continue;

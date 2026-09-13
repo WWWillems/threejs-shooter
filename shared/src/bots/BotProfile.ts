@@ -47,6 +47,20 @@ export const DEFAULT_BOT_PROFILE: BotProfile = {
   wanderChance: 0.25,
 };
 
+/** A forgiving profile for the offline match, where bots should teach rather than dominate. */
+export const SINGLE_PLAYER_BOT_PROFILE: BotProfile = {
+  ...DEFAULT_BOT_PROFILE,
+  thinkHz: 6,
+  aimErrorDeg: 24,
+  reactionMs: 900,
+  minShotIntervalMs: 350,
+  viewDistance: 22,
+  engageRange: 9,
+  grenadeChance: 0.005,
+  lootDetour: 10,
+  respawnDelayMs: 2500,
+};
+
 /** Noir names for the bots; the driver deals them out in seeded order. */
 export const BOT_NAMES: readonly string[] = [
   "Vesper",

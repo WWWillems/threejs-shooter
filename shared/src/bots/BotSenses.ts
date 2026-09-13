@@ -1,4 +1,5 @@
 import type { PickupSpec, PlayerSnapshot, Vec3 } from "../types";
+import type { BotObservation } from "../room/botObservation";
 import {
   cloudObscures,
   crateBox,
@@ -7,50 +8,31 @@ import {
   smokeObscures,
   solidColliders,
   sweepSegmentRotatedAABB,
-  type Cloud,
   type Collider,
-  type CrateSpec,
-  type InteractiveWorld,
   type MapLayout,
-  type MatchState,
 } from "../sim";
 
-/**
- * What a bot may look at: the room's live state, read directly. Bots are
- * clients in every way except this one: they do not wait for snapshots. The
- * room satisfies this structurally, so no adapter is needed.
- */
-export interface BotWorld {
-  readonly players: ReadonlyMap<string, PlayerSnapshot>;
-  readonly pickups: ReadonlyMap<string, { readonly spec: PickupSpec }>;
-  readonly crates: ReadonlyMap<string, { readonly spec: CrateSpec }>;
-  readonly clouds: ReadonlyMap<string, Cloud>;
-  readonly interactions: InteractiveWorld;
-  readonly map: MapLayout;
-  readonly match: MatchState;
-}
-
 export interface SeenEnemy {
-  player: PlayerSnapshot;
+  player: Readonly<PlayerSnapshot>;
   position: Vec3;
   distance: number;
 }
 
 export interface SeenPickup {
-  spec: PickupSpec;
+  spec: Readonly<PickupSpec>;
   distance: number;
 }
 
 /** Everything one think of the brain is based on. */
 export interface BotView {
-  self: PlayerSnapshot;
+  self: Readonly<PlayerSnapshot>;
   position: Vec3;
   /** Living enemies with a clear line of sight, nearest first. */
   enemies: SeenEnemy[];
   /** Pickups lying around, nearest first. */
   pickups: SeenPickup[];
   /** Living teammates, excluding ourselves. */
-  teammates: PlayerSnapshot[];
+  teammates: Readonly<PlayerSnapshot>[];
 }
 
 /** Eye height above the player centre for line-of-sight checks. */
@@ -76,7 +58,7 @@ export class BotSenses {
   }
 
   /** What blocks a bullet or a look right now. Cached until `beginFrame`. */
-  occluders(world: BotWorld): Collider<unknown>[] {
+  occluders(world: BotObservation): Collider<unknown>[] {
     if (this.frameOccluders) return this.frameOccluders;
     const dynamic: Collider<unknown>[] = [];
     for (const crate of world.crates.values()) dynamic.push({ box: crateBox(crate.spec), tag: crate.spec.id });
@@ -90,7 +72,7 @@ export class BotSenses {
   }
 
   /** True when nothing solid and no smoke lies between `from` and `to`. */
-  canSee(world: BotWorld, from: Vec3, to: Vec3, occluders = this.occluders(world)): boolean {
+  canSee(world: BotObservation, from: Vec3, to: Vec3, occluders = this.occluders(world)): boolean {
     for (const collider of occluders) {
       if (sweepSegmentRotatedAABB(from, to, collider.box, collider.yaw ?? 0) !== null) return false;
     }
@@ -105,7 +87,7 @@ export class BotSenses {
   }
 
   /** Build the view for `selfId`; null if the bot is not in the room or has no position. */
-  look(world: BotWorld, selfId: string, viewDistance: number): BotView | null {
+  look(world: BotObservation, selfId: string, viewDistance: number): BotView | null {
     const self = world.players.get(selfId);
     if (!self || !self.position) return null;
     const position = self.position;

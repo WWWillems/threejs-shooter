@@ -1,6 +1,10 @@
 import { profiling, recordSimulation } from '../core/FrameStats';
 import { TICK_RATE, type MapLayout } from "@threejs-shooter/shared";
-import { BOT_FILL_PER_TEAM, BotDriver } from "@threejs-shooter/shared/bots";
+import {
+  BOT_FILL_PER_TEAM,
+  BotDriver,
+  SINGLE_PLAYER_BOT_PROFILE,
+} from "@threejs-shooter/shared/bots";
 import {
   GameRoom,
   LocalTransport,
@@ -29,7 +33,10 @@ export class LocalMatch {
     this.transport = new LocalTransport();
     const now = () => this.clock.now();
     // The driver tees room output to the bots and hands the rest to the loopback.
-    this.bots = new BotDriver(this.transport, { seed });
+    this.bots = new BotDriver(this.transport, {
+      profile: SINGLE_PLAYER_BOT_PROFILE,
+      seed,
+    });
     this.room = new GameRoom(this.bots, { map, clock: now, seed });
     this.bots.bind(this.room, now);
     const simulation = this.bots.tickable(this.room);
