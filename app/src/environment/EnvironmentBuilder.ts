@@ -42,6 +42,7 @@ interface WallBay {
 
 /** Alternating brick/fence bays that fill `length` exactly, brick on both ends. */
 function layoutBays(length: number): WallBay[] {
+  if (length < FENCE_BAY_LENGTH + 4) return [{ kind: "brick", length }];
   const fenceBays = Math.max(
     1,
     Math.floor(length / (TARGET_BRICK_BAY_LENGTH + FENCE_BAY_LENGTH))
@@ -130,6 +131,7 @@ export class EnvironmentBuilder {
   private placeBuildings(): void {
     for (const spec of this.map.buildings) {
       const building = new Building(spec.type, toVector3(spec.position), this.scene);
+      building.getObject3D().userData.staticScenery = true;
       building.getObject3D().rotation.y = spec.rotation;
       building.getObject3D().scale.setScalar(spec.scale);
     }

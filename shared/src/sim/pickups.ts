@@ -98,7 +98,8 @@ export function findPickupSpawnPosition(
   rng: Rng,
   blockers: AABB[],
   playerPositions: Vec3[],
-  attempts = 30
+  attempts = 30,
+  allowed: (position: Vec3) => boolean = () => true
 ): Vec3 | null {
   const half = GROUND_SIZE / 2 - 2;
   for (let i = 0; i < attempts; i++) {
@@ -114,6 +115,7 @@ export function findPickupSpawnPosition(
     const footprint = aabbFromCenterSize(candidate, PICKUP_FOOTPRINT);
     if (blockers.some((b) => aabbIntersects(footprint, b))) continue;
 
+    if (!allowed(candidate)) continue;
     return candidate;
   }
   return null;

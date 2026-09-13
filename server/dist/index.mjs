@@ -182,12 +182,12 @@ function sweepSegmentRotatedAABB(from, to, box, yaw) {
   );
 }
 
-var __defProp$5 = Object.defineProperty;
-var __defNormalProp$5 = (obj, key, value) => key in obj ? __defProp$5(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$5 = (obj, key, value) => __defNormalProp$5(obj, key + "" , value);
+var __defProp$7 = Object.defineProperty;
+var __defNormalProp$7 = (obj, key, value) => key in obj ? __defProp$7(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$7 = (obj, key, value) => __defNormalProp$7(obj, key + "" , value);
 class Rng {
   constructor(seed) {
-    __publicField$5(this, "state");
+    __publicField$7(this, "state");
     this.state = seed >>> 0;
   }
   /** Uniform float in [0, 1). */
@@ -471,9 +471,9 @@ function pickSpawnPoint(occupied, points = SPAWN_POINTS) {
   return best;
 }
 
-var __defProp$4 = Object.defineProperty;
-var __defNormalProp$4 = (obj, key, value) => key in obj ? __defProp$4(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$4 = (obj, key, value) => __defNormalProp$4(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$6 = Object.defineProperty;
+var __defNormalProp$6 = (obj, key, value) => key in obj ? __defProp$6(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$6 = (obj, key, value) => __defNormalProp$6(obj, typeof key !== "symbol" ? key + "" : key, value);
 const MAP_SEED = 20240913;
 const GROUND_SIZE = 76;
 const WALL_HEIGHT = 2.5;
@@ -524,15 +524,15 @@ function generateMap(seed = MAP_SEED) {
 const mirrored = (p) => vec3(-p.x || 0, p.y, -p.z || 0);
 class ArenaBuilder {
   constructor(rng) {
-    __publicField$4(this, "rng", rng);
-    __publicField$4(this, "buildings", []);
-    __publicField$4(this, "cars", []);
-    __publicField$4(this, "streetLights", []);
-    __publicField$4(this, "crates", []);
-    __publicField$4(this, "cones", []);
-    __publicField$4(this, "trees", []);
-    __publicField$4(this, "bushes", []);
-    __publicField$4(this, "props", []);
+    __publicField$6(this, "rng", rng);
+    __publicField$6(this, "buildings", []);
+    __publicField$6(this, "cars", []);
+    __publicField$6(this, "streetLights", []);
+    __publicField$6(this, "crates", []);
+    __publicField$6(this, "cones", []);
+    __publicField$6(this, "trees", []);
+    __publicField$6(this, "bushes", []);
+    __publicField$6(this, "props", []);
   }
   building(type, id, x, z, rotation = 0) {
     this.both(
@@ -867,9 +867,9 @@ function movementOnlyColliders(map) {
   ];
 }
 
-var __defProp$3 = Object.defineProperty;
-var __defNormalProp$3 = (obj, key, value) => key in obj ? __defProp$3(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$3 = (obj, key, value) => __defNormalProp$3(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$5 = Object.defineProperty;
+var __defNormalProp$5 = (obj, key, value) => key in obj ? __defProp$5(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$5 = (obj, key, value) => __defNormalProp$5(obj, typeof key !== "symbol" ? key + "" : key, value);
 const interactionHp = (type) => type === "explosive-barrel" ? 45 : type === "tire-stack" ? 120 : type === "cover-panel" ? 80 : 1;
 function initialInteractions(props) {
   return props.filter((p) => isDynamicProp(p.type)).map((p) => ({ id: p.id, hp: interactionHp(p.type), open: 0, targetOpen: false, active: 0, cooldown: 0 }));
@@ -886,8 +886,8 @@ function interactionBoxes(prop, state) {
 const interactionDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 class InteractiveWorld {
   constructor(props) {
-    __publicField$3(this, "specs");
-    __publicField$3(this, "states", /* @__PURE__ */ new Map());
+    __publicField$5(this, "specs");
+    __publicField$5(this, "states", /* @__PURE__ */ new Map());
     this.specs = new Map(props.filter((p) => isDynamicProp(p.type)).map((p) => [p.id, p]));
     this.reset();
   }
@@ -1678,7 +1678,7 @@ function rollCrateDrop(rng, id, position) {
     amount: WEAPONS[weaponId].ammoPickup
   };
 }
-function findPickupSpawnPosition(rng, blockers, playerPositions, attempts = 30) {
+function findPickupSpawnPosition(rng, blockers, playerPositions, attempts = 30, allowed = () => true) {
   const half = GROUND_SIZE / 2 - 2;
   for (let i = 0; i < attempts; i++) {
     const candidate = vec3(rng.range(-half, half), PICKUP_HEIGHT, rng.range(-half, half));
@@ -1690,23 +1690,344 @@ function findPickupSpawnPosition(rng, blockers, playerPositions, attempts = 30) 
     if (tooClose) continue;
     const footprint = aabbFromCenterSize(candidate, PICKUP_FOOTPRINT);
     if (blockers.some((b) => aabbIntersects(footprint, b))) continue;
+    if (!allowed(candidate)) continue;
     return candidate;
   }
   return null;
 }
 
-PLAYER_SIZE.y - 0.05;
+var __defProp$4 = Object.defineProperty;
+var __defNormalProp$4 = (obj, key, value) => key in obj ? __defProp$4(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$4 = (obj, key, value) => __defNormalProp$4(obj, typeof key !== "symbol" ? key + "" : key, value);
+const NAV_CELL_SIZE = 0.5;
+const BODY_MIN_Y = 0.05;
+const BODY_MAX_Y = PLAYER_SIZE.y - 0.05;
+const NEAREST_SEARCH_CELLS = 8;
+class NavGrid {
+  constructor(minX, minZ, maxX, maxZ, cellSize = NAV_CELL_SIZE) {
+    __publicField$4(this, "width");
+    __publicField$4(this, "depth");
+    __publicField$4(this, "cellSize");
+    __publicField$4(this, "originX");
+    __publicField$4(this, "originZ");
+    /** 1 where static geometry blocks. */
+    __publicField$4(this, "staticBlocked");
+    /** How many dynamic boxes cover each cell. */
+    __publicField$4(this, "dynamicCount");
+    /** Which cells each dynamic id currently marks, to unmark on change. */
+    __publicField$4(this, "dynamicCells", /* @__PURE__ */ new Map());
+    this.cellSize = cellSize;
+    this.originX = minX;
+    this.originZ = minZ;
+    this.width = Math.max(1, Math.ceil((maxX - minX) / cellSize));
+    this.depth = Math.max(1, Math.ceil((maxZ - minZ) / cellSize));
+    this.staticBlocked = new Uint8Array(this.width * this.depth);
+    this.dynamicCount = new Uint16Array(this.width * this.depth);
+  }
+  /**
+   * The grid for a map: static geometry and movement-only obstacles baked
+   * in, every crate and interactive prop marked as dynamic entries keyed by
+   * their ids so the owner can re-mark them as the room reports changes.
+   */
+  static forMap(map) {
+    const half = GROUND_SIZE / 2;
+    let minX = -half;
+    let minZ = -half;
+    let maxX = half;
+    let maxZ = half;
+    if (map.walls.length > 0) {
+      minX = Math.min(...map.walls.map((w) => w.box.min.x));
+      minZ = Math.min(...map.walls.map((w) => w.box.min.z));
+      maxX = Math.max(...map.walls.map((w) => w.box.max.x));
+      maxZ = Math.max(...map.walls.map((w) => w.box.max.z));
+    }
+    const grid = new NavGrid(minX, minZ, maxX, maxZ);
+    for (const collider of solidColliders(map)) grid.markStatic(collider.box);
+    for (const obstacle of movementOnlyColliders(map)) grid.markStatic(obstacle.box);
+    for (const crate of map.crates) grid.setDynamic(crate.id, [crateBox(crate)]);
+    const props = new Map(map.props.map((p) => [p.id, p]));
+    for (const state of initialInteractions(map.props)) {
+      const prop = props.get(state.id);
+      if (prop) grid.setDynamic(state.id, interactionBoxes(prop, state));
+    }
+    return grid;
+  }
+  // ---- Marking -----------------------------------------------------------
+  markStatic(box) {
+    this.forEachCoveredCell(box, (index) => {
+      this.staticBlocked[index] = 1;
+    });
+  }
+  /**
+   * Replace the boxes marked under `id`. An empty list unmarks it (a
+   * destroyed crate, a lifted gate).
+   */
+  setDynamic(id, boxes) {
+    this.clearDynamic(id);
+    const cells = [];
+    for (const box of boxes) {
+      this.forEachCoveredCell(box, (index) => {
+        this.dynamicCount[index] += 1;
+        cells.push(index);
+      });
+    }
+    if (cells.length > 0) this.dynamicCells.set(id, cells);
+  }
+  clearDynamic(id) {
+    const cells = this.dynamicCells.get(id);
+    if (!cells) return;
+    for (const index of cells) this.dynamicCount[index] -= 1;
+    this.dynamicCells.delete(id);
+  }
+  forEachCoveredCell(box, visit) {
+    if (box.max.y <= BODY_MIN_Y || box.min.y >= BODY_MAX_Y) return;
+    const inflate = PLAYER_SIZE.x / 2 + 1e-3;
+    const minX = box.min.x - inflate;
+    const maxX = box.max.x + inflate;
+    const minZ = box.min.z - inflate;
+    const maxZ = box.max.z + inflate;
+    const cx0 = Math.max(0, Math.floor((minX - this.originX) / this.cellSize));
+    const cx1 = Math.min(this.width - 1, Math.floor((maxX - this.originX) / this.cellSize));
+    const cz0 = Math.max(0, Math.floor((minZ - this.originZ) / this.cellSize));
+    const cz1 = Math.min(this.depth - 1, Math.floor((maxZ - this.originZ) / this.cellSize));
+    for (let cz = cz0; cz <= cz1; cz++) {
+      const cellMinZ = this.originZ + cz * this.cellSize;
+      if (cellMinZ >= maxZ || cellMinZ + this.cellSize <= minZ) continue;
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const cellMinX = this.originX + cx * this.cellSize;
+        if (cellMinX >= maxX || cellMinX + this.cellSize <= minX) continue;
+        visit(cz * this.width + cx);
+      }
+    }
+  }
+  // ---- Queries -----------------------------------------------------------
+  inBounds(cx, cz) {
+    return cx >= 0 && cz >= 0 && cx < this.width && cz < this.depth;
+  }
+  isBlocked(cx, cz) {
+    if (!this.inBounds(cx, cz)) return true;
+    const index = cz * this.width + cx;
+    return this.staticBlocked[index] === 1 || this.dynamicCount[index] > 0;
+  }
+  toCell(position) {
+    return {
+      cx: Math.floor((position.x - this.originX) / this.cellSize),
+      cz: Math.floor((position.z - this.originZ) / this.cellSize)
+    };
+  }
+  /** Centre of a cell at foot level (y = 0). */
+  toWorld(cell, y = 0) {
+    return vec3(
+      this.originX + (cell.cx + 0.5) * this.cellSize,
+      y,
+      this.originZ + (cell.cz + 0.5) * this.cellSize
+    );
+  }
+  isWalkable(position) {
+    const { cx, cz } = this.toCell(position);
+    return !this.isBlocked(cx, cz);
+  }
+  /** The closest unblocked cell to `position`, searching outward in rings. Null if none nearby. */
+  nearestWalkable(position) {
+    const start = this.toCell(position);
+    if (!this.isBlocked(start.cx, start.cz)) return start;
+    for (let r = 1; r <= NEAREST_SEARCH_CELLS; r++) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const cx = start.cx + dx;
+          const cz = start.cz + dz;
+          if (this.isBlocked(cx, cz)) continue;
+          const centre = this.toWorld({ cx, cz });
+          const distance = Math.hypot(centre.x - position.x, centre.z - position.z);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = { cx, cz };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  /**
+   * Whether a player can walk straight from `a` to `b`: every cell the
+   * segment passes through is free.
+   */
+  hasLineOfWalk(a, b) {
+    const distance = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(distance / (this.cellSize / 2)));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const { cx, cz } = this.toCell(vec3(a.x + (b.x - a.x) * t, 0, a.z + (b.z - a.z) * t));
+      if (this.isBlocked(cx, cz)) return false;
+    }
+    return true;
+  }
+  /** A uniformly random walkable point, or null if the grid is fully blocked. */
+  randomWalkable(rng) {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const cx = rng.int(this.width);
+      const cz = rng.int(this.depth);
+      if (!this.isBlocked(cx, cz)) return this.toWorld({ cx, cz });
+    }
+    return null;
+  }
+  /** A random walkable point within `radius` metres of `centre`, or null after a few misses. */
+  randomWalkableNear(centre, radius, rng) {
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const angle = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * radius;
+      const point = vec3(centre.x + Math.cos(angle) * r, 0, centre.z + Math.sin(angle) * r);
+      const cell = this.toCell(point);
+      if (!this.isBlocked(cell.cx, cell.cz)) return this.toWorld(cell);
+    }
+    return null;
+  }
+  // ---- Pathfinding -------------------------------------------------------
+  /**
+   * A* from `from` to `to` over cell centres, 8-connected (no cutting a
+   * blocked corner), then string-pulled so the result is the short list of
+   * waypoints a bot steers through. The first waypoint is the first turn,
+   * not `from`; the last is `to` snapped to its nearest walkable cell. Null
+   * when no route exists.
+   */
+  findPath(from, to) {
+    const start = this.nearestWalkable(from);
+    const goal = this.nearestWalkable(to);
+    if (!start || !goal) return null;
+    if (start.cx === goal.cx && start.cz === goal.cz) return [this.toWorld(goal, from.y)];
+    const size = this.width * this.depth;
+    const startIndex = start.cz * this.width + start.cx;
+    const goalIndex = goal.cz * this.width + goal.cx;
+    const gScore = new Float32Array(size).fill(Infinity);
+    const cameFrom = new Int32Array(size).fill(-1);
+    const closed = new Uint8Array(size);
+    const open = new MinHeap();
+    gScore[startIndex] = 0;
+    open.push(startIndex, this.heuristic(start, goal));
+    while (open.size > 0) {
+      const current = open.pop();
+      if (current === goalIndex) break;
+      if (closed[current]) continue;
+      closed[current] = 1;
+      const cx = current % this.width;
+      const cz = (current - cx) / this.width;
+      for (const [dx, dz, cost] of NEIGHBOURS) {
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (this.isBlocked(nx, nz)) continue;
+        if (dx !== 0 && dz !== 0 && (this.isBlocked(cx + dx, cz) || this.isBlocked(cx, cz + dz))) continue;
+        const next = nz * this.width + nx;
+        if (closed[next]) continue;
+        const tentative = gScore[current] + cost;
+        if (tentative >= gScore[next]) continue;
+        gScore[next] = tentative;
+        cameFrom[next] = current;
+        open.push(next, tentative + this.heuristic({ cx: nx, cz: nz }, goal));
+      }
+    }
+    if (cameFrom[goalIndex] < 0) return null;
+    const cells = [];
+    for (let index = goalIndex; index >= 0; index = cameFrom[index]) {
+      cells.push({ cx: index % this.width, cz: Math.floor(index / this.width) });
+      if (index === startIndex) break;
+    }
+    cells.reverse();
+    return this.stringPull(cells, from.y);
+  }
+  heuristic(a, b) {
+    const dx = Math.abs(a.cx - b.cx);
+    const dz = Math.abs(a.cz - b.cz);
+    return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+  }
+  /** Greedily skip every waypoint reachable in a straight walk from the previous one. */
+  stringPull(cells, y) {
+    const points = cells.map((cell) => this.toWorld(cell, y));
+    const pulled = [];
+    let anchor = 0;
+    while (anchor < points.length - 1) {
+      let farthest = anchor + 1;
+      for (let candidate = points.length - 1; candidate > anchor + 1; candidate--) {
+        if (this.hasLineOfWalk(points[anchor], points[candidate])) {
+          farthest = candidate;
+          break;
+        }
+      }
+      pulled.push(points[farthest]);
+      anchor = farthest;
+    }
+    return pulled;
+  }
+}
+const NEIGHBOURS = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, Math.SQRT2],
+  [1, -1, Math.SQRT2],
+  [-1, 1, Math.SQRT2],
+  [-1, -1, Math.SQRT2]
+];
+class MinHeap {
+  constructor() {
+    __publicField$4(this, "items", []);
+    __publicField$4(this, "priorities", []);
+  }
+  get size() {
+    return this.items.length;
+  }
+  push(item, priority) {
+    this.items.push(item);
+    this.priorities.push(priority);
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const parent = i - 1 >> 1;
+      if (this.priorities[parent] <= this.priorities[i]) break;
+      this.swap(i, parent);
+      i = parent;
+    }
+  }
+  pop() {
+    const top = this.items[0];
+    const lastItem = this.items.pop();
+    const lastPriority = this.priorities.pop();
+    if (this.items.length > 0) {
+      this.items[0] = lastItem;
+      this.priorities[0] = lastPriority;
+      let i = 0;
+      for (; ; ) {
+        const left = 2 * i + 1;
+        const right = left + 1;
+        let smallest = i;
+        if (left < this.items.length && this.priorities[left] < this.priorities[smallest]) smallest = left;
+        if (right < this.items.length && this.priorities[right] < this.priorities[smallest]) smallest = right;
+        if (smallest === i) break;
+        this.swap(i, smallest);
+        i = smallest;
+      }
+    }
+    return top;
+  }
+  swap(a, b) {
+    [this.items[a], this.items[b]] = [this.items[b], this.items[a]];
+    [this.priorities[a], this.priorities[b]] = [this.priorities[b], this.priorities[a]];
+  }
+}
 
-var __defProp$2 = Object.defineProperty;
-var __defNormalProp$2 = (obj, key, value) => key in obj ? __defProp$2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$2 = (obj, key, value) => __defNormalProp$2(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$3 = Object.defineProperty;
+var __defNormalProp$3 = (obj, key, value) => key in obj ? __defProp$3(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$3 = (obj, key, value) => __defNormalProp$3(obj, typeof key !== "symbol" ? key + "" : key, value);
 class WorkingCombatState {
   constructor(world) {
-    __publicField$2(this, "world", world);
-    __publicField$2(this, "players");
-    __publicField$2(this, "crates");
-    __publicField$2(this, "interactions");
-    __publicField$2(this, "operations", []);
+    __publicField$3(this, "world", world);
+    __publicField$3(this, "players");
+    __publicField$3(this, "crates");
+    __publicField$3(this, "interactions");
+    __publicField$3(this, "operations", []);
     this.players = new Map(
       world.players.map((player) => [
         player.id,
@@ -2023,9 +2344,9 @@ function interactionCenter(spec) {
   return { ...spec.position, y: spec.position.y + 0.5 };
 }
 
-var __defProp$1 = Object.defineProperty;
-var __defNormalProp$1 = (obj, key, value) => key in obj ? __defProp$1(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$1 = (obj, key, value) => __defNormalProp$1(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$2 = Object.defineProperty;
+var __defNormalProp$2 = (obj, key, value) => key in obj ? __defProp$2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$2 = (obj, key, value) => __defNormalProp$2(obj, typeof key !== "symbol" ? key + "" : key, value);
 const KILL_SCORE = 100;
 const CAR_CONTACT_DPS = 20;
 const FIRE_RATE_TOLERANCE = 0.85;
@@ -2033,45 +2354,52 @@ const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
 const CLOCK_OFFSET_SMOOTHING = 0.1;
 const POSITION_STAMP_SLACK_MS = 1e3 / TICK_RATE;
+const DEFAULT_ROOM_ID = "room";
+const DEFAULT_ROOM_NAME = "Deathmatch";
 class GameRoom {
   constructor(transport, options = {}) {
-    __publicField$1(this, "transport", transport);
+    __publicField$2(this, "transport", transport);
+    __publicField$2(this, "id");
+    __publicField$2(this, "name");
+    __publicField$2(this, "pickupNavigation");
     /** Last known state of every player who has joined, keyed by player id. */
-    __publicField$1(this, "players", /* @__PURE__ */ new Map());
+    __publicField$2(this, "players", /* @__PURE__ */ new Map());
     /** This round's per-player rows; zeroed on every round reset. */
-    __publicField$1(this, "leaderBoard", {});
+    __publicField$2(this, "leaderBoard", {});
     /**
      * Kills per team this round. Kept apart from the per-player rows so a
      * leaver's kills stay on the board until the reset.
      */
-    __publicField$1(this, "teamScores", emptyTeamScores());
+    __publicField$2(this, "teamScores", emptyTeamScores());
     /** Where the round loop stands. Advanced once per tick by `stepMatch`. */
-    __publicField$1(this, "match", initialMatchState());
-    __publicField$1(this, "map");
-    __publicField$1(this, "interactions");
+    __publicField$2(this, "match", initialMatchState());
+    __publicField$2(this, "map");
+    __publicField$2(this, "interactions");
     /** Bullets in flight. */
-    __publicField$1(this, "projectiles", []);
+    __publicField$2(this, "projectiles", []);
     /** Grenades in flight or resting, keyed by grenade id. */
-    __publicField$1(this, "grenades", /* @__PURE__ */ new Map());
+    __publicField$2(this, "grenades", /* @__PURE__ */ new Map());
     /** Smoke and gas clouds left by grenades, keyed by cloud id. */
-    __publicField$1(this, "clouds", /* @__PURE__ */ new Map());
+    __publicField$2(this, "clouds", /* @__PURE__ */ new Map());
     /** Surviving crates keyed by crate id. */
-    __publicField$1(this, "crates", /* @__PURE__ */ new Map());
+    __publicField$2(this, "crates", /* @__PURE__ */ new Map());
     /** Pickups lying in the world keyed by pickup id. */
-    __publicField$1(this, "pickups", /* @__PURE__ */ new Map());
-    __publicField$1(this, "clock");
-    __publicField$1(this, "rng");
-    __publicField$1(this, "matchRules");
+    __publicField$2(this, "pickups", /* @__PURE__ */ new Map());
+    __publicField$2(this, "clock");
+    __publicField$2(this, "rng");
+    __publicField$2(this, "matchRules");
     /** Shared solid geometry; crates and players are added per query. */
-    __publicField$1(this, "staticColliders");
-    __publicField$1(this, "tickCount", 0);
-    __publicField$1(this, "nextProjectileId", 1);
-    __publicField$1(this, "nextBotId", 1);
-    __publicField$1(this, "nextPickupId", 1);
-    __publicField$1(this, "nextGrenadeId", 1);
-    __publicField$1(this, "nextChatMessageId", 1);
+    __publicField$2(this, "staticColliders");
+    __publicField$2(this, "tickCount", 0);
+    __publicField$2(this, "nextProjectileId", 1);
+    __publicField$2(this, "nextBotId", 1);
+    __publicField$2(this, "nextPickupId", 1);
+    __publicField$2(this, "nextGrenadeId", 1);
+    __publicField$2(this, "nextChatMessageId", 1);
     /** Seconds until the next random pickup spawn. */
-    __publicField$1(this, "pickupSpawnIn");
+    __publicField$2(this, "pickupSpawnIn");
+    this.id = options.id ?? DEFAULT_ROOM_ID;
+    this.name = options.name ?? DEFAULT_ROOM_NAME;
     this.clock = options.clock ?? Date.now;
     this.rng = new Rng(options.seed ?? Date.now() & 4294967295);
     this.map = options.map ?? generateMap();
@@ -2089,11 +2417,69 @@ class GameRoom {
       match: this.snapshotMatch()
     };
   }
+  /** One entry of `GET /rooms`: enough for a client to pick this room. */
+  summary() {
+    return {
+      id: this.id,
+      name: this.name,
+      players: this.teamCounts(),
+      teamSize: MAX_TEAM_SIZE,
+      phase: this.match.phase
+    };
+  }
   /** How many joined players each team has right now. */
   teamCounts() {
     const counts = { blue: 0, red: 0 };
     for (const player of this.players.values()) counts[player.team] += 1;
     return counts;
+  }
+  /**
+   * Snapshot the state bots may observe for the next think.
+   *
+   * Bots are clients in authority terms, but they do not wait for a
+   * serialized snapshot over a transport. This is their read-only seam:
+   * every value is copied, and bot actions still return through applyIntent.
+   */
+  botObservation() {
+    return {
+      players: new Map(
+        [...this.players.values()].map((player) => [player.id, this.snapshotPlayer(player)])
+      ),
+      pickups: new Map(
+        [...this.pickups.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } }
+        ])
+      ),
+      crates: new Map(
+        [...this.crates.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } }
+        ])
+      ),
+      clouds: new Map(
+        [...this.clouds.values()].map((cloud) => [
+          cloud.id,
+          { ...cloud, position: { ...cloud.position } }
+        ])
+      ),
+      interactions: {
+        specs: new Map(
+          [...this.interactions.specs].map(([id, spec]) => [
+            id,
+            { ...spec, position: { ...spec.position } }
+          ])
+        ),
+        states: new Map(
+          [...this.interactions.states].map(([id, state]) => [id, { ...state }])
+        )
+      },
+      spawnPoints: this.map.spawnPoints.map((point) => ({
+        ...point,
+        position: { ...point.position }
+      })),
+      match: { phase: this.match.phase }
+    };
   }
   /** A transport-level connection was established; the player has not joined yet. */
   connect(playerId) {
@@ -2654,7 +3040,15 @@ class GameRoom {
     for (const player of this.players.values()) {
       if (player.position) playerPositions.push(player.position);
     }
-    const position = findPickupSpawnPosition(this.rng, blockers, playerPositions);
+    this.pickupNavigation ?? (this.pickupNavigation = NavGrid.forMap(this.map));
+    const origin = this.map.spawnPoints[0]?.position;
+    const position = findPickupSpawnPosition(
+      this.rng,
+      blockers,
+      playerPositions,
+      30,
+      (candidate) => !!origin && this.pickupNavigation.isWalkable(candidate) && !!this.pickupNavigation.findPath(origin, candidate)
+    );
     if (!position) return;
     this.spawnPickup(rollPickupContents(this.rng, this.allocatePickupId(), position));
   }
@@ -2914,22 +3308,36 @@ class GameRoom {
     return colliders;
   }
   snapshotPlayers() {
-    return [...this.players.values()].map(
-      ({ id, userId, name, team, bot, status, hp, armor, position, rotation, positionAt, pose }) => ({
-        pose,
-        id,
-        userId,
-        name,
-        team,
-        bot,
-        status,
-        hp,
-        armor: armor ?? 0,
-        position,
-        rotation,
-        positionAt
-      })
-    );
+    return [...this.players.values()].map((player) => this.snapshotPlayer(player));
+  }
+  snapshotPlayer({
+    id,
+    userId,
+    name,
+    team,
+    bot,
+    status,
+    hp,
+    armor,
+    position,
+    rotation,
+    positionAt,
+    pose
+  }) {
+    return {
+      pose: pose ? { ...pose } : void 0,
+      id,
+      userId,
+      name,
+      team,
+      bot,
+      status,
+      hp,
+      armor: armor ?? 0,
+      position: position ? { ...position } : void 0,
+      rotation,
+      positionAt
+    };
   }
 }
 function cloudDamageSource(kind) {
@@ -2944,6 +3352,32 @@ function cloudDamageSource(kind) {
       const unhandled = kind;
       throw new Error(`Unhandled cloud kind: ${String(unhandled)}`);
     }
+  }
+}
+
+var __defProp$1 = Object.defineProperty;
+var __defNormalProp$1 = (obj, key, value) => key in obj ? __defProp$1(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$1 = (obj, key, value) => __defNormalProp$1(obj, key + "" , value);
+class RoomRegistry {
+  constructor(rooms = []) {
+    __publicField$1(this, "rooms", /* @__PURE__ */ new Map());
+    for (const room of rooms) this.add(room);
+  }
+  add(room) {
+    if (this.rooms.has(room.id)) {
+      throw new Error(`Duplicate room id: ${room.id}`);
+    }
+    this.rooms.set(room.id, room);
+    return this;
+  }
+  get(id) {
+    return this.rooms.get(id);
+  }
+  all() {
+    return [...this.rooms.values()];
+  }
+  list() {
+    return { rooms: this.all().map((room) => room.summary()) };
   }
 }
 
@@ -3002,10 +3436,11 @@ function loadServerLevel(levelId = process.env.LEVEL_ID ?? "default") {
 
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField = (obj, key, value) => __defNormalProp(obj, key + "" , value);
+var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 class SocketIOTransport {
-  constructor(io) {
+  constructor(io, roomId) {
     __publicField(this, "io", io);
+    __publicField(this, "roomId", roomId);
   }
   send(playerId, event, payload) {
     const args = [payload];
@@ -3013,56 +3448,68 @@ class SocketIOTransport {
   }
   broadcast(event, payload, exceptPlayerId) {
     const args = [payload];
-    const target = exceptPlayerId ? this.io.except(exceptPlayerId) : this.io;
+    const room = this.io.to(this.roomId);
+    const target = exceptPlayerId ? room.except(exceptPlayerId) : room;
     target.emit(event, ...args);
   }
 }
-function attachSocketIO(io, room) {
+const ROUTED_INTENTS = [
+  GAME_EVENTS.WORLD.INTERACT,
+  GAME_EVENTS.CHAT.MESSAGE,
+  GAME_EVENTS.PLAYER.POSITION,
+  GAME_EVENTS.PLAYER.RESPAWN,
+  GAME_EVENTS.WEAPON.SHOOT,
+  GAME_EVENTS.WEAPON.SWITCH,
+  GAME_EVENTS.PICKUP.CLAIM,
+  GAME_EVENTS.GRENADE.THROW
+];
+function attachSocketIO(io, registry) {
   io.on("connection", (socket) => {
     console.log("A user connected:", socket.id);
-    room.connect(socket.id);
-    socket.on(GAME_EVENTS.WORLD.INTERACT, (p) => room.applyIntent(socket.id, GAME_EVENTS.WORLD.INTERACT, p));
-    socket.on(
-      GAME_EVENTS.USER.JOINED,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.USER.JOINED, p)
-    );
-    socket.on(
-      GAME_EVENTS.USER.LEAVE,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.USER.LEAVE, p)
-    );
-    socket.on(
-      GAME_EVENTS.CHAT.MESSAGE,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.CHAT.MESSAGE, p)
-    );
-    socket.on(
-      GAME_EVENTS.PLAYER.POSITION,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.PLAYER.POSITION, p)
-    );
-    socket.on(
-      GAME_EVENTS.PLAYER.RESPAWN,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.PLAYER.RESPAWN, p)
-    );
-    socket.on(
-      GAME_EVENTS.WEAPON.SHOOT,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.WEAPON.SHOOT, p)
-    );
-    socket.on(
-      GAME_EVENTS.WEAPON.SWITCH,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.WEAPON.SWITCH, p)
-    );
-    socket.on(
-      GAME_EVENTS.PICKUP.CLAIM,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.PICKUP.CLAIM, p)
-    );
-    socket.on(
-      GAME_EVENTS.GRENADE.THROW,
-      (p) => room.applyIntent(socket.id, GAME_EVENTS.GRENADE.THROW, p)
-    );
+    let current = null;
+    const leaveCurrent = () => {
+      if (!current) return;
+      current.leave(socket.id);
+      socket.leave(current.id);
+      current = null;
+    };
+    const join = (payload) => {
+      const room = registry.get(payload?.roomId);
+      if (!room) {
+        socket.emit(GAME_EVENTS.USER.JOIN_REJECTED, { reason: "no-such-room" });
+        return;
+      }
+      if (current && current !== room) leaveCurrent();
+      if (current !== room) {
+        socket.join(room.id);
+        room.connect(socket.id);
+      }
+      room.applyIntent(socket.id, GAME_EVENTS.USER.JOINED, payload);
+      if (room.players.has(socket.id)) {
+        current = room;
+      } else {
+        socket.leave(room.id);
+        current = null;
+      }
+    };
+    socket.on(GAME_EVENTS.USER.JOINED, join);
+    socket.on(GAME_EVENTS.USER.LEAVE, (p) => {
+      current?.applyIntent(socket.id, GAME_EVENTS.USER.LEAVE, p);
+      leaveCurrent();
+    });
+    for (const event of ROUTED_INTENTS) routeIntent(socket, event, () => current);
     socket.on("disconnect", () => {
       console.log("User disconnected:", socket.id);
-      room.leave(socket.id);
+      leaveCurrent();
     });
   });
+}
+function routeIntent(socket, event, room) {
+  const listener = (payload) => room()?.applyIntent(socket.id, event, payload);
+  socket.on(
+    event,
+    listener
+  );
 }
 
 const app = express();
@@ -3087,17 +3534,32 @@ const io = new Server(server, {
   }
 });
 const PORT = process.env.PORT || 3e3;
-const room = new GameRoom(new SocketIOTransport(io), {
-  map: loadServerLevel()
-});
-attachSocketIO(io, room);
-startTickLoop(room, TICK_RATE);
+const ROOMS = [
+  { id: "deathmatch", name: "Deathmatch" }
+];
+const map = loadServerLevel();
+const registry = new RoomRegistry(
+  ROOMS.map(({ id, name }) => new GameRoom(new SocketIOTransport(io, id), { id, name, map }))
+);
+attachSocketIO(io, registry);
+for (const room of registry.all()) startTickLoop(room, TICK_RATE);
 server.listen(PORT, () => {
   console.log(`\u2705 Server listening on port ${PORT}`);
 });
 app.get("/", (_req, res) => {
   res.send("<h1>Hello world</h1>");
 });
-app.get("/leaderboard", (_req, res) => {
+app.get("/rooms", (_req, res) => {
+  res.json(registry.list());
+});
+app.get("/leaderboard/:roomId", (req, res) => {
+  const room = registry.get(req.params.roomId);
+  if (!room) {
+    res.status(404).json({ error: "no-such-room" });
+    return;
+  }
   res.json(room.leaderboardResponse());
+});
+app.get("/leaderboard", (_req, res) => {
+  res.json(registry.all()[0].leaderboardResponse());
 });
