@@ -50,7 +50,13 @@ export interface Backend {
 const EMPTY_LEADERBOARD: LeaderboardResponse = {
   players: {},
   teams: emptyTeamScores(),
-  match: { phase: "warmup", phaseEndsAt: null, teamScores: emptyTeamScores() },
+  match: {
+    mode: "deathmatch",
+    phase: "warmup",
+    phaseEndsAt: null,
+    teamScores: emptyTeamScores(),
+    objectiveScores: emptyTeamScores(),
+  },
 };
 
 interface JoinRequest {

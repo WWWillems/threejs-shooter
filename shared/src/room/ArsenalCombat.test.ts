@@ -6,7 +6,7 @@ function setup(walls:MapLayout["walls"]=[]) {
  const map={...generateMap(),props:[],walls,cars:[],crates:[],streetLights:[],trees:[],bushes:[],cones:[],buildings:[]};
  map.shop={...map.shop,position:{x:100,y:0,z:100}};
  const transport=new MemoryTransport();let now=1000;
- const room=new GameRoom(transport,{map,clock:()=>now,matchRules:{countdownMs:0,roundMs:100000,roundEndMs:100,killLimit:100}});
+ const room=new GameRoom(transport,{map,clock:()=>now,matchRules:{mode:'deathmatch',countdownMs:0,roundMs:100000,roundEndMs:100,scoreLimit:100}});
  const clients=['a','b','c','d'].map(id=>new MemoryClient(id,room,transport).connect().send(GAME_EVENTS.USER.JOINED,{name:id,roomId:'test'}));
  room.tick(.05,now);room.tick(.05,++now);
  const move=(i:number,x:number,z:number)=>clients[i].send(GAME_EVENTS.PLAYER.POSITION,{position:{x,y:1,z},rotation:0});
@@ -44,7 +44,7 @@ describe('special weapon combat',()=>{
   const map={...generateMap(),props:[],cars:[],crates:[],streetLights:[],trees:[],bushes:[],cones:[],buildings:[],walls:[{id:'wall',box:aabbFromCenterSize({x:0,y:2,z:-3},{x:10,y:4,z:.5})}]};
   map.shop={...map.shop,position:{x:100,y:0,z:100}};
   const transport=new MemoryTransport();let now=1000;
-  const room=new GameRoom(transport,{map,clock:()=>now,matchRules:{countdownMs:0,roundMs:100000,roundEndMs:100,killLimit:100}});
+  const room=new GameRoom(transport,{map,clock:()=>now,matchRules:{mode:'deathmatch',countdownMs:0,roundMs:100000,roundEndMs:100,scoreLimit:100}});
   const a=new MemoryClient('a',room,transport).connect().send(GAME_EVENTS.USER.JOINED,{name:'A',roomId:'test'});
   const b=new MemoryClient('b',room,transport).connect().send(GAME_EVENTS.USER.JOINED,{name:'B',roomId:'test'});
   room.tick(.05,now);room.tick(.05,++now);

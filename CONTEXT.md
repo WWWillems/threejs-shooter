@@ -102,9 +102,29 @@ and are not team kills.
 
 ## Match pacing
 
-One room, one **round** at a time, forever. The team with the most kills wins.
-`shared/src/sim/match.ts` owns the rules and the state machine; `GameRoom`
-steps it once per tick and carries out its transitions.
+One room, one **round** at a time, forever. `shared/src/sim/match.ts` owns
+the rules and the state machine; `GameRoom` steps it once per tick and
+carries out its transitions.
+
+**Mode.** `MatchMode = "deathmatch" | "money-run"`, `MatchRules.mode`: what
+a room's rounds are decided on, fixed for the life of the room
+(`GameRoomOptions.mode`, `matchRulesFor(mode)`). Every mode keeps the kill
+totals; the mode says which score wins. On every `match` block as
+`match.mode`, and on `RoomSummary.mode`.
+
+**Objective score.** `MatchInput.objectiveScores`, `match.objectiveScores`,
+`RoundResult.objectiveScores`: the per-team number the round is decided on.
+Kills in deathmatch (the same object as `teamScores`), banked money in Money
+Run. `GameRoom.objectiveScores()` picks it by mode; `stepMatch` only compares
+numbers.
+
+**Score limit.** `MatchRules.scoreLimit`: the objective score that ends the
+round early (30 kills in deathmatch), or `null` for a **timeboxed** mode
+that always plays out the clock (Money Run).
+
+**Round winner.** `roundWinner(objectiveScores, teamScores)`: the team ahead
+on the objective; on a tie the team ahead on kills (the **tiebreak**); else a
+draw. In deathmatch the two are the same, so it is just "more kills".
 
 **Phase.** Where the round loop stands, one of four:
 
@@ -113,9 +133,8 @@ steps it once per tick and carries out its transitions.
 - **countdown**: `COUNTDOWN_MS` (5 s) frozen at spawn. Position intents are
   ignored, combat is off. Entered from warmup the moment both teams have a
   player, and from round end.
-- **active**: the round proper, `ROUND_MS` (8 min) or until a team reaches the
-  **kill limit** (`KILL_LIMIT`, 30). A team emptying mid-round does not stop
-  it.
+- **active**: the round proper, `roundMs` (8 min) or until a team reaches the
+  mode's score limit. A team emptying mid-round does not stop it.
 - **round end**: `ROUND_END_MS` (8 s) of results. Combat is off (no shooting,
   throwing, claiming, damage, or pickup spawns); movement and respawning are
   allowed. Then countdown again, or warmup if a team is gone.
@@ -127,14 +146,15 @@ player stands alive with full HP on their spawn street, and each player gets a
 full sync. Teams are kept; a player's team changes only by leaving and
 re-joining.
 
-**Round result.** `{ winner: "blue" | "red" | "draw", teamScores }`, decided
-when the round ends: the team at the kill limit, otherwise the team with more
-kills at the buzzer, otherwise a draw. Travels on `match:phase` when entering
-round end, with the round's leaderboard rows, and in `game:state.match.result`
-so a late joiner sees the board.
+**Round result.** `{ winner: "blue" | "red" | "draw", teamScores,
+objectiveScores }`, decided when the round ends: the team at the score
+limit, otherwise `roundWinner` at the buzzer. Travels on `match:phase` when
+entering round end, with the round's leaderboard rows, and in
+`game:state.match.result` so a late joiner sees the board.
 
-**Match block.** `match: { phase, phaseEndsAt, teamScores }` on every
-snapshot, in `game:state` and in `/leaderboard`. `phaseEndsAt` is server time
+**Match block.** `match: { mode, phase, phaseEndsAt, teamScores,
+objectiveScores }` on every snapshot, in `game:state` and in
+`/leaderboard/:roomId`. `phaseEndsAt` is server time
 (`null` in warmup); the client's **round clock** is `phaseEndsAt - serverTime`,
 never a local timer. `match:phase` marks each transition for the UI moments
 (countdown numerals, GO, the board); a client that missed it heals from the

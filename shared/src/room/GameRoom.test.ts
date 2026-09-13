@@ -35,7 +35,8 @@ const ROOM = "test-room";
  * present (two ticks: warmup -> countdown -> active) and never ends on its own.
  */
 const OPEN_ENDED_RULES: MatchRules = {
-  killLimit: 1_000,
+  mode: "deathmatch",
+  scoreLimit: 1_000,
   roundMs: 60 * 60_000,
   roundEndMs: 2_000,
   countdownMs: 0,
@@ -43,7 +44,8 @@ const OPEN_ENDED_RULES: MatchRules = {
 
 /** Short rules for the match pacing tests themselves. */
 const SHORT_RULES: MatchRules = {
-  killLimit: 2,
+  mode: "deathmatch",
+  scoreLimit: 2,
   roundMs: 60_000, // a kill down range takes ~6 s of simulated time
 
   roundEndMs: 2_000,
@@ -363,7 +365,13 @@ describe("GameRoom", () => {
       expect(room.leaderboardResponse()).toEqual({
         players: room.leaderBoard,
         teams: { blue: 1, red: 0 },
-        match: { phase: "active", phaseEndsAt: room.match.phaseEndsAt, teamScores: { blue: 1, red: 0 } },
+        match: {
+          mode: "deathmatch",
+          phase: "active",
+          phaseEndsAt: room.match.phaseEndsAt,
+          teamScores: { blue: 1, red: 0 },
+          objectiveScores: { blue: 1, red: 0 },
+        },
       });
     });
 
@@ -1370,9 +1378,11 @@ describe("GameRoom", () => {
       expect(alice.received(GAME_EVENTS.MATCH.PHASE)).toHaveLength(0);
       const [snapshot] = alice.received(GAME_EVENTS.WORLD.SNAPSHOT);
       expect(snapshot.payload.match).toEqual({
+        mode: "deathmatch",
         phase: "warmup",
         phaseEndsAt: null,
         teamScores: { blue: 0, red: 0 },
+        objectiveScores: { blue: 0, red: 0 },
       });
       const [state] = alice.received(GAME_EVENTS.GAME.STATE);
       expect(state.payload.match).toMatchObject({ phase: "warmup", result: null });
@@ -1384,9 +1394,11 @@ describe("GameRoom", () => {
       expect(room.match.phase).toBe("countdown");
       const [phase] = alice.received(GAME_EVENTS.MATCH.PHASE);
       expect(phase.payload).toEqual({
+        mode: "deathmatch",
         phase: "countdown",
         phaseEndsAt: now + SHORT_RULES.countdownMs,
         teamScores: { blue: 0, red: 0 },
+        objectiveScores: { blue: 0, red: 0 },
       });
     });
 
@@ -1484,7 +1496,7 @@ describe("GameRoom", () => {
     it("ends the round at the kill limit and publishes the result", () => {
       const { alice, bob } = activeRound();
 
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
 
       expect(room.match.phase).toBe("round-end");
       expect(room.teamScores).toEqual({ blue: 2, red: 0 });
@@ -1547,7 +1559,7 @@ describe("GameRoom", () => {
 
     it("dead players may still respawn during the results", () => {
       const { alice, bob } = activeRound();
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
       expect(room.players.get("bob")!.status).toBe("dead");
       bob.send(GAME_EVENTS.PLAYER.RESPAWN, {});
       expect(room.players.get("bob")!.status).toBe("alive");
@@ -1555,7 +1567,7 @@ describe("GameRoom", () => {
 
     it("loops into a fresh countdown after the results, or back to warmup if a team left", () => {
       const { alice, bob } = activeRound();
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
       now = room.match.phaseEndsAt!;
       transport.clear();
       runTicks(1);

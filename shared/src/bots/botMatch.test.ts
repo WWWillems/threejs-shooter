@@ -21,7 +21,7 @@ const level = JSON.parse(readFileSync(new URL("../../levels/default.json", impor
 const defaultMap: MapLayout = mapFromLevel(parseLevelDocument(level));
 
 const DT = 1 / 20;
-const RULES: MatchRules = { killLimit: 1_000, roundMs: 60 * 60_000, roundEndMs: 2_000, countdownMs: 1_000 };
+const RULES: MatchRules = { mode: "deathmatch", scoreLimit: 1_000, roundMs: 60 * 60_000, roundEndMs: 2_000, countdownMs: 1_000 };
 
 /** A room full of bots on the default level with a fixed seed, ticked by hand. */
 function botMatch(seed = 7, perTeam = 5) {

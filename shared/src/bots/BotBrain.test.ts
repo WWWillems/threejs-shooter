@@ -17,7 +17,7 @@ import { BotDriver } from "./BotDriver";
 import { DEFAULT_BOT_PROFILE, type BotProfile } from "./BotProfile";
 
 const DT = 1 / 20;
-const RULES: MatchRules = { killLimit: 1_000, roundMs: 60 * 60_000, roundEndMs: 2_000, countdownMs: 0 };
+const RULES: MatchRules = { mode: "deathmatch", scoreLimit: 1_000, roundMs: 60 * 60_000, roundEndMs: 2_000, countdownMs: 0 };
 
 /**
  * A walled 60 x 60 yard, empty but for what a test adds. Blue spawns on the

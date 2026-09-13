@@ -2,7 +2,7 @@ import type { WeaponId } from "./sim/weapons";
 import type { CloudSnapshot, GrenadeKind, GrenadeSnapshot } from "./sim/grenade";
 import type { InteractionState } from "./sim/interactions";
 import type { Team, TeamCounts, TeamScores } from "./sim/teams";
-import type { MatchPhase, RoundResult } from "./sim/match";
+import type { MatchMode, MatchPhase, RoundResult } from "./sim/match";
 
 /** Plain serializable 3D vector used by the socket protocol. */
 export interface Vec3 {
@@ -273,11 +273,15 @@ export interface PlayerSnapshot {
 
 /** Where the match stands; rides along in every snapshot and full sync. */
 export interface MatchSnapshot {
+  /** What this room's rounds are decided on. Fixed for the room. */
+  mode: MatchMode;
   phase: MatchPhase;
   /** Server clock at which the phase ends; `null` in warmup. */
   phaseEndsAt: number | null;
   /** Team kills this round. */
   teamScores: TeamScores;
+  /** The mode's objective score this round: kills in deathmatch, banked money in Money Run. */
+  objectiveScores: TeamScores;
 }
 
 /**
@@ -353,6 +357,7 @@ export interface RoomSummary {
   id: string;
   /** Human-readable, for the menu. */
   name: string;
+  mode: MatchMode;
   /** Joined players per team right now. */
   players: TeamCounts;
   /** Seats per team. */

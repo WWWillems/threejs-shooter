@@ -96,7 +96,14 @@ describe("NetworkClient", () => {
       ],
       crates: [],
       pickups: [],
-      match: { phase: "warmup", phaseEndsAt: null, teamScores: { blue: 0, red: 0 }, result: null },
+      match: {
+        mode: "deathmatch",
+        phase: "warmup",
+        phaseEndsAt: null,
+        teamScores: { blue: 0, red: 0 },
+        objectiveScores: { blue: 0, red: 0 },
+        result: null,
+      },
     });
     expect(net.selfId).toBe("me");
     expect(net.selfTeam).toBe("red");
@@ -148,7 +155,13 @@ describe("NetworkClient", () => {
       json: async () => ({
         players: {},
         teams: { blue: 0, red: 0 },
-        match: { phase: "warmup", phaseEndsAt: null, teamScores: { blue: 0, red: 0 } },
+        match: {
+          mode: "deathmatch",
+          phase: "warmup",
+          phaseEndsAt: null,
+          teamScores: { blue: 0, red: 0 },
+          objectiveScores: { blue: 0, red: 0 },
+        },
       }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -171,7 +184,7 @@ describe("NetworkClient", () => {
 
   it("lists the server's rooms over HTTP without needing a socket", async () => {
     const rooms = [
-      { id: "deathmatch", name: "Deathmatch", players: { blue: 1, red: 0 }, teamSize: 5, phase: "warmup" },
+      { id: "deathmatch", name: "Deathmatch", mode: "deathmatch", players: { blue: 1, red: 0 }, teamSize: 5, phase: "warmup" },
     ];
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ rooms }) });
     vi.stubGlobal("fetch", fetchMock);

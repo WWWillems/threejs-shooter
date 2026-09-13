@@ -41,7 +41,13 @@ const snapshot = (
   ),
   grenades,
   clouds: [],
-  match: { phase: "active", phaseEndsAt: null, teamScores: { blue: 0, red: 0 } },
+  match: {
+    mode: "deathmatch",
+    phase: "active",
+    phaseEndsAt: null,
+    teamScores: { blue: 0, red: 0 },
+    objectiveScores: { blue: 0, red: 0 },
+  },
 });
 
 describe("Replication", () => {

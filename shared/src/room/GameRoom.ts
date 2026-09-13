@@ -1,7 +1,6 @@
 import {
   CRATE_DROP_CHANCE,
   CRATE_MAX_HP,
-  DEFAULT_MATCH_RULES,
   GAME_EVENTS,
   CLOUD_EFFECTS,
   GRENADE,
@@ -31,6 +30,7 @@ import {
   isGrenadeKind,
   isWeaponId,
   isWithinPickupReach,
+  matchRulesFor,
   movementAllowed,
   pickSpawnPoint,
   pickTeam,
@@ -61,6 +61,7 @@ import {
   type Leaderboard,
   type LeaderboardResponse,
   type MapLayout,
+  type MatchMode,
   type MatchPhaseEvent,
   type MatchRules,
   type MatchSnapshot,
@@ -159,7 +160,9 @@ export interface GameRoomOptions {
   map?: MapLayout;
   /** Seed for the room's own randomness (pickup rolls). Injected for tests. */
   seed?: number;
-  /** Round length, kill limit and phase durations. Overridden in tests. */
+  /** What the room's rounds are decided on; picks the default `matchRules`. Deathmatch if absent. */
+  mode?: MatchMode;
+  /** Mode, round length, score limit and phase durations. Overrides `mode`; overridden in tests. */
   matchRules?: MatchRules;
 }
 
@@ -226,7 +229,7 @@ export class GameRoom {
     this.clock = options.clock ?? Date.now;
     this.rng = new Rng(options.seed ?? (Date.now() & 0xffffffff));
     this.map = options.map ?? generateMap();
-    this.matchRules = options.matchRules ?? DEFAULT_MATCH_RULES;
+    this.matchRules = options.matchRules ?? matchRulesFor(options.mode ?? "deathmatch");
     this.staticColliders = solidColliders(this.map);
     this.interactions = new InteractiveWorld(this.map.props);
     this.resetCrates();
@@ -247,6 +250,7 @@ export class GameRoom {
     return {
       id: this.id,
       name: this.name,
+      mode: this.matchRules.mode,
       players: this.teamCounts(),
       teamSize: MAX_TEAM_SIZE,
       phase: this.match.phase,
@@ -414,7 +418,12 @@ export class GameRoom {
   private stepMatch(now: number): void {
     const { state, transition } = stepMatch(
       this.match,
-      { now, teamCounts: this.teamCounts(), teamScores: this.teamScores },
+      {
+        now,
+        teamCounts: this.teamCounts(),
+        teamScores: this.teamScores,
+        objectiveScores: this.objectiveScores(),
+      },
       this.matchRules
     );
     this.match = state;
@@ -501,10 +510,28 @@ export class GameRoom {
 
   private snapshotMatch(): MatchSnapshot {
     return {
+      mode: this.matchRules.mode,
       phase: this.match.phase,
       phaseEndsAt: this.match.phaseEndsAt,
       teamScores: { ...this.teamScores },
+      objectiveScores: { ...this.objectiveScores() },
     };
+  }
+
+  /** What this room's rounds are decided on (see `MatchInput.objectiveScores`). */
+  private objectiveScores(): TeamScores {
+    switch (this.matchRules.mode) {
+      case "deathmatch":
+        return this.teamScores;
+      case "money-run":
+        // Banked money; nothing banks yet, so every Money Run round is a draw
+        // on kills until the bags arrive.
+        return emptyTeamScores();
+      default: {
+        const unhandled: never = this.matchRules.mode;
+        throw new Error(`Unhandled match mode: ${String(unhandled)}`);
+      }
+    }
   }
 
   // ---- intents -----------------------------------------------------------

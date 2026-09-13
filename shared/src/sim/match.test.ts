@@ -10,14 +10,15 @@ import {
 } from "./match";
 import type { TeamCounts, TeamScores } from "./teams";
 
-const rules: MatchRules = { killLimit: 3, roundMs: 10_000, roundEndMs: 2_000, countdownMs: 1_000 };
+const rules: MatchRules = { mode: "deathmatch", scoreLimit: 3, roundMs: 10_000, roundEndMs: 2_000, countdownMs: 1_000 };
 const both: TeamCounts = { blue: 1, red: 1 };
 const blueOnly: TeamCounts = { blue: 2, red: 0 };
 const nobody: TeamCounts = { blue: 0, red: 0 };
 const zero: TeamScores = { blue: 0, red: 0 };
 
+/** Deathmatch: the kills are the objective. */
 const step = (state: MatchState, now: number, teamCounts = both, teamScores = zero) =>
-  stepMatch(state, { now, teamCounts, teamScores }, rules);
+  stepMatch(state, { now, teamCounts, teamScores, objectiveScores: teamScores }, rules);
 
 /** Drive a fresh match into `active`, returning the state and the clock. */
 function activeMatch(): { state: MatchState; now: number } {
@@ -68,7 +69,11 @@ describe("stepMatch", () => {
     expect(step(state, now + 1, both, { blue: 2, red: 2 }).transition).toBeNull();
     const ended = step(state, now + 1, both, { blue: 2, red: 3 });
     expect(ended.transition).toEqual({ from: "active", to: "round-end", reset: false });
-    expect(ended.state.result).toEqual({ winner: "red", teamScores: { blue: 2, red: 3 } });
+    expect(ended.state.result).toEqual({
+      winner: "red",
+      teamScores: { blue: 2, red: 3 },
+      objectiveScores: { blue: 2, red: 3 },
+    });
     expect(ended.state.phaseEndsAt).toBe(now + 1 + rules.roundEndMs);
   });
 
@@ -112,11 +117,49 @@ describe("stepMatch", () => {
   });
 });
 
+describe("stepMatch in a timeboxed objective mode", () => {
+  const moneyRules: MatchRules = { ...rules, mode: "money-run", scoreLimit: null };
+  const stepMoney = (state: MatchState, now: number, objectiveScores: TeamScores, teamScores = zero) =>
+    stepMatch(state, { now, teamCounts: both, teamScores, objectiveScores }, moneyRules);
+
+  const active = () => {
+    let now = 1_000;
+    let { state } = stepMoney(initialMatchState(), now, zero);
+    now += moneyRules.countdownMs;
+    ({ state } = stepMoney(state, now, zero));
+    expect(state.phase).toBe("active");
+    return { state, now };
+  };
+
+  it("never ends early, however far ahead a team is", () => {
+    const { state, now } = active();
+    expect(stepMoney(state, now + 1, { blue: 100_000, red: 0 }).transition).toBeNull();
+  });
+
+  it("decides on the objective at the buzzer, not on kills", () => {
+    const { state, now } = active();
+    const ended = stepMoney(state, now + moneyRules.roundMs, { blue: 500, red: 1_000 }, { blue: 9, red: 1 });
+    expect(ended.state.result).toEqual({
+      winner: "red",
+      teamScores: { blue: 9, red: 1 },
+      objectiveScores: { blue: 500, red: 1_000 },
+    });
+  });
+
+  it("breaks an objective tie on kills, and only then calls a draw", () => {
+    const { state, now } = active();
+    const end = now + moneyRules.roundMs;
+    expect(stepMoney(state, end, { blue: 500, red: 500 }, { blue: 3, red: 7 }).state.result?.winner).toBe("red");
+    expect(stepMoney(state, end, { blue: 500, red: 500 }, { blue: 3, red: 3 }).state.result?.winner).toBe("draw");
+  });
+});
+
 describe("match helpers", () => {
   it("picks the winner or a draw", () => {
     expect(roundWinner({ blue: 4, red: 2 })).toBe("blue");
     expect(roundWinner({ blue: 1, red: 2 })).toBe("red");
     expect(roundWinner({ blue: 0, red: 0 })).toBe("draw");
+    expect(roundWinner({ blue: 0, red: 0 }, { blue: 1, red: 0 })).toBe("blue");
   });
 
   it("allows movement everywhere but the countdown and combat only in play", () => {

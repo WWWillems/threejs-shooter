@@ -9,7 +9,7 @@ function setup(props: PropSpec[]) {
     map.shop = { ...map.shop, position: { x: 100, y: 0, z: 100 } };
     const transport = new MemoryTransport();
     let now = 0;
-    const room = new GameRoom(transport, { map, clock: () => now, matchRules: { countdownMs: 0, roundMs: 100000, roundEndMs: 100, killLimit: 100 } });
+    const room = new GameRoom(transport, { map, clock: () => now, matchRules: { mode: "deathmatch", countdownMs: 0, roundMs: 100000, roundEndMs: 100, scoreLimit: 100 } });
     const alice = new MemoryClient('a', room, transport).connect(), bob = new MemoryClient('b', room, transport).connect();
     alice.send(GAME_EVENTS.USER.JOINED, { name: 'A', roomId: 'test' });
     bob.send(GAME_EVENTS.USER.JOINED, { name: 'B', roomId: 'test' });

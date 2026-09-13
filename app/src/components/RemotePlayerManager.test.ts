@@ -69,9 +69,11 @@ function worldSnapshot(
     grenades: [],
     clouds: [],
     match: {
+      mode: "deathmatch",
       phase: "active",
       phaseEndsAt: null,
       teamScores: { blue: 0, red: 0 },
+      objectiveScores: { blue: 0, red: 0 },
     },
   };
 }
