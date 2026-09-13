@@ -39,6 +39,9 @@ export class InputManager {
   private keyboardEnabled = true;
   private interactCallbacks: InputCallback[] = [];
   public onInteract(callback: InputCallback): void {this.interactCallbacks.push(callback);}
+  private dropMoneyCallbacks: InputCallback[] = [];
+  /** Register callback for the drop-money-bag key (B). Money Run only. */
+  public onDropMoney(callback: InputCallback): void {this.dropMoneyCallbacks.push(callback);}
   private mouseEnabled = true;
 
   constructor(private domElement: HTMLCanvasElement) {
@@ -109,6 +112,9 @@ export class InputManager {
       switch (event.code) {
         case "KeyV":
           if (!event.repeat) this.interactCallbacks.forEach(cb=>cb());
+          break;
+        case "KeyB":
+          if (!event.repeat) this.dropMoneyCallbacks.forEach(cb=>cb());
           break;
         case "KeyR":
           for (const callback of this.onReloadCallbacks) {

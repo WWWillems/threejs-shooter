@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { IsometricControls } from "./components/IsometricControls";
 import { HUD } from "./components/HUD";
 import { PickupManager } from "./components/PickupManager";
+import { MoneyRunRenderer } from "./components/MoneyRunRenderer";
 import { CrateSync } from "./components/CrateSync";
 import { FlashOverlay } from "./components/FlashOverlay";
 import { GrenadeClouds } from "./components/GrenadeClouds";
@@ -146,12 +147,19 @@ const interactions = new WorldInteractions(map, environmentBuilder, world, net, 
 controls.getInputManager().onInteract(()=>interactions.interact());
 remotePlayerManager.setConcealmentTest(position=>interactions.obscuresNameplate(position) || grenadeClouds.obscures(position));
 
-const bloodEffects = new BloodEffects(scene, net, () => {
+/** Every rendered player mesh by id, ourselves included. */
+const playerMeshes = () => {
   const meshes = new Map<string, THREE.Object3D>();
   if (net.selfId) meshes.set(net.selfId, player);
   for (const [id, remote] of remotePlayerManager.getPlayers()) meshes.set(id, remote.mesh);
   return meshes;
-});
+};
+const bloodEffects = new BloodEffects(scene, net, playerMeshes);
+
+// Money Run: bags and bank zones are server-owned; this renders them and
+// sends claim/drop intents. Idle in a deathmatch room (the server sends no money).
+const moneyRun = new MoneyRunRenderer(scene, net, player, controls.getPlayerController(), playerMeshes, hud);
+controls.getInputManager().onDropMoney(() => moneyRun.drop());
 
 // Initialize the game loop
 const gameLoop = new GameLoop(
@@ -168,6 +176,10 @@ const gameLoop = new GameLoop(
   dt => {
     cityAtmosphere.update(dt);
     bloodEffects.update(dt);
+    if (inWorld) {
+      moneyRun.update(dt);
+      hud.setCarrying(moneyRun.carrying());
+    }
     interactions.update(dt);
     grenadeClouds.update(dt);
     flashOverlay.update(dt);

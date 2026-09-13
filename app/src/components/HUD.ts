@@ -10,6 +10,7 @@ import {
   type DamageSource,
   type GrenadeKind,
   type LeaderboardEntry,
+  type MatchMode,
   type Team,
   type TeamScores,
 } from "@threejs-shooter/shared";
@@ -17,6 +18,7 @@ import { sfx } from "../audio/sfx";
 import { Chat } from "./Chat";
 import { GRENADE_LABELS, grenadeIcon } from "./grenadeIcons";
 import { renderTeamTable } from "./leaderboardTable";
+import { formatObjectiveScore } from "./scoreFormat";
 
 type LeaderboardPlayer = LeaderboardEntry;
 
@@ -58,7 +60,11 @@ export class HUD {
   private leaderboardElement: HTMLElement | null = null;
   private leaderboardVisible = false;
   private leaderboardData: LeaderboardPlayer[] = [];
+  /** What the chip and leaderboard header show: kills in deathmatch, banked money in Money Run. */
   private teamScores: TeamScores = emptyTeamScores();
+  private mode: MatchMode = "deathmatch";
+  private moneyCarryElement: HTMLElement | null = null;
+  private moneyCarryValueElement: HTMLElement | null = null;
   private leaderboardUpdateInterval: number | null = null;
   private teamScoreElements: Record<Team, HTMLElement | null> = { blue: null, red: null };
   private teamChipElements: Record<Team, HTMLElement | null> = { blue: null, red: null };
@@ -115,6 +121,8 @@ export class HUD {
     this.deathOverlay = document.getElementById("death-overlay");
     this.leaderboardElement = document.getElementById("leaderboard");
     this.teamChipElement = document.getElementById("team-score-chip");
+    this.moneyCarryElement = document.getElementById("money-carry");
+    this.moneyCarryValueElement = document.getElementById("money-carry-value");
     for (const team of TEAMS) {
       this.teamScoreElements[team] = document.getElementById(`leaderboard-team-score-${team}`);
       this.teamChipElements[team] = document.getElementById(`team-score-chip-${team}`);
@@ -202,8 +210,8 @@ export class HUD {
     this.net.on(GAME_EVENTS.COMBAT.KILL, ({ killerId, victimId, teamKill, teamScores, source }) => {
       if (killerId === this.net.selfId && !teamKill) sfx.play("kill");
       this.pushKillFeedRow(killerId, victimId, source, teamKill);
-      // The event carries the new totals; the fetch refreshes the per-player rows.
-      this.setTeamScores(teamScores);
+      // The event carries the new kill totals; the fetch refreshes the per-player rows.
+      if (this.mode === "deathmatch") this.setTeamScores(teamScores);
       this.fetchLeaderboardData();
     });
 
@@ -219,9 +227,10 @@ export class HUD {
     // The snapshot's totals are the truth between kills: a round reset zeroes
     // them without any kill event.
     this.net.on(GAME_EVENTS.WORLD.SNAPSHOT, ({ match, players }) => {
-      const { blue, red } = match.teamScores;
+      this.mode = match.mode;
+      const { blue, red } = match.objectiveScores;
       if (blue !== this.teamScores.blue || red !== this.teamScores.red) {
-        this.setTeamScores(match.teamScores);
+        this.setTeamScores(match.objectiveScores);
       }
       for (const player of players) this.playerInfo.set(player.id, { name: player.name, team: player.team });
     });
@@ -330,6 +339,13 @@ export class HUD {
         <span class="team-score-chip-separator">:</span>
         <span class="team-score-chip-value team-red" id="team-score-chip-red">0</span>
         <span class="team-score-chip-label team-red">Red</span>
+      </div>
+
+      <!-- Money Run: the bag we carry, shown only while we carry one -->
+      <div id="money-carry" class="money-carry" hidden>
+        <span class="money-carry-icon">💰</span>
+        <span class="money-carry-value" id="money-carry-value">$0</span>
+        <span class="money-carry-hint">bank it at your base · B drops</span>
       </div>
       
       <div class="ammo-display">
@@ -1449,7 +1465,8 @@ export class HUD {
     try {
       const data = await this.net.getLeaderboard();
       this.leaderboardData = Object.values(data.players);
-      this.setTeamScores(data.teams);
+      this.mode = data.match.mode;
+      this.setTeamScores(data.match.objectiveScores);
     } catch (error) {
       console.error("Error fetching leaderboard data:", error);
       this.leaderboardData = [];
@@ -1463,12 +1480,56 @@ export class HUD {
   private setTeamScores(scores: TeamScores): void {
     this.teamScores = { ...scores };
     for (const team of TEAMS) {
-      const value = String(scores[team]);
+      const value = formatObjectiveScore(this.mode, scores[team]);
       const chip = this.teamChipElements[team];
       if (chip) chip.textContent = value;
       const header = this.teamScoreElements[team];
       if (header) header.textContent = value;
     }
+  }
+
+  // ---- Money Run ----------------------------------------------------------
+
+  /** Show (or hide, with `null`) the bag the local player carries. */
+  public setCarrying(value: number | null): void {
+    if (!this.moneyCarryElement) return;
+    this.moneyCarryElement.hidden = value === null;
+    if (value !== null && this.moneyCarryValueElement) {
+      this.moneyCarryValueElement.textContent = formatObjectiveScore("money-run", value);
+    }
+  }
+
+  public showMoneySpawned(value: number): void {
+    this.showNotification(
+      "money",
+      `${formatObjectiveScore("money-run", value)} dropped mid-map`,
+      "Grab it and run it home.",
+      "💰",
+      4000
+    );
+  }
+
+  public showMoneyTaken(value: number): void {
+    this.showNotification(
+      "money",
+      `Carrying ${formatObjectiveScore("money-run", value)}`,
+      "Bank it in your team's circle. You drop it if you die. B drops it.",
+      "🏃",
+      4000
+    );
+  }
+
+  public showMoneyBanked(playerId: string, team: Team, value: number, banked: TeamScores): void {
+    const who = playerId === this.net.selfId ? "You" : this.playerInfo.get(playerId)?.name ?? "Someone";
+    if (playerId === this.net.selfId) sfx.play("kill");
+    this.setTeamScores(banked);
+    this.showNotification(
+      `money team-${team}`,
+      `${who} banked ${formatObjectiveScore("money-run", value)}`,
+      `${TEAM_LABEL[team]} now has ${formatObjectiveScore("money-run", banked[team])}.`,
+      team === "blue" ? "🔵" : "🔴",
+      3500
+    );
   }
 
   /** Tell the player which side they are on; called on every (re)join. */
