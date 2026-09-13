@@ -42,6 +42,23 @@ describe("LocalMatch", () => {
     expect(match.room.players.size).toBe(1);
   });
 
+  it("builds the offline room in the match mode the menu picked", async () => {
+    const match = new LocalMatch(generateMap(), 3, { mode: "money-run" });
+    const net = new NetworkClient(null, "local://room");
+    match.attach(net);
+    expect(match.room.summary().mode).toBe("money-run");
+    expect(match.room.money).not.toBeNull();
+
+    const states: unknown[] = [];
+    net.on(GAME_EVENTS.GAME.STATE, (state) => states.push(state.money));
+    net.join("Solo", LOCAL_ROOM_ID);
+    await flush();
+    expect(states[0]).toMatchObject({ bags: [], layout: { bankZones: { blue: { team: "blue" } } } });
+
+    match.dispose();
+    expect(new LocalMatch(generateMap(), 3).room.money).toBeNull();
+  });
+
   it("pausing halts the bots along with the room", async () => {
     const match = new LocalMatch(generateMap(), 3);
     const net = new NetworkClient(null, "local://room");

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   GAME_EVENTS,
+  MONEY_SPAWN_INTERVAL,
   PLAYER_MAX_HP,
   PLAYER_SIZE,
   aabbFromCenterSize,
@@ -23,13 +24,15 @@ const defaultMap: MapLayout = mapFromLevel(parseLevelDocument(level));
 const DT = 1 / 20;
 const RULES: MatchRules = { mode: "deathmatch", scoreLimit: 1_000, roundMs: 60 * 60_000, roundEndMs: 2_000, countdownMs: 1_000 };
 
+const MONEY_RULES: MatchRules = { ...RULES, mode: "money-run", scoreLimit: null };
+
 /** A room full of bots on the default level with a fixed seed, ticked by hand. */
-function botMatch(seed = 7, perTeam = 5) {
+function botMatch(seed = 7, perTeam = 5, matchRules = RULES) {
   let now = 1_000_000;
   const clock = () => now;
   const transport = new MemoryTransport();
   const driver = new BotDriver(transport, { seed });
-  const room = new GameRoom(driver, { map: defaultMap, clock, seed, matchRules: RULES });
+  const room = new GameRoom(driver, { map: defaultMap, clock, seed, matchRules });
   driver.bind(room, clock);
   const loop = driver.tickable(room);
   const run = (seconds: number, onTick?: () => void) => {
@@ -175,6 +178,26 @@ describe("bot match through GameRoom + MemoryTransport", () => {
       [...room.players.values()].map((p) => [p.id, p.position?.x, p.position?.z, p.hp, p.status]);
     expect(snapshot(a.room)).toEqual(snapshot(b.room));
     expect(a.transport.outbox.length).toBe(b.transport.outbox.length);
+  });
+
+  it("in Money Run, bots fetch bags, carry them home and bank them", () => {
+    const { room, driver, run, fill } = botMatch(5, 5, MONEY_RULES);
+    fill();
+    const states = new Set<string>();
+    let carriedSeen = 0;
+    run(MONEY_SPAWN_INTERVAL * 3 + 30, () => {
+      for (const id of driver.ids) states.add(driver.brain(id)!.state);
+      for (const bag of room.money!.bags.values()) if (bag.state.kind === "carried") carriedSeen += 1;
+    });
+    expect(states).toContain("fetch");
+    expect(states).toContain("carry");
+    expect(carriedSeen).toBeGreaterThan(0);
+    const { blue, red } = room.money!.banked;
+    expect(blue + red).toBeGreaterThan(0);
+    // The round is decided on money, and the leaderboard credits the bankers.
+    expect(room.leaderboardResponse().match.objectiveScores).toEqual({ blue, red });
+    const bankedByPlayers = Object.values(room.leaderBoard).reduce((sum, row) => sum + row.banked, 0);
+    expect(bankedByPlayers).toBe(blue + red);
   });
 
   it("removing bots empties the room and stops the tee", () => {

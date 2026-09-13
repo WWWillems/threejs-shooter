@@ -336,6 +336,7 @@ export class GameRoom {
         position: { ...point.position },
       })),
       match: { phase: this.match.phase },
+      money: this.money ? { layout: this.money.layout, bags: this.money.snapshot() } : null,
     };
   }
 

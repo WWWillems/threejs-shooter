@@ -18,12 +18,14 @@ import {
   combatAllowed,
   interactionBoxes,
   interactionDistance,
+  isWithinBagReach,
   movementAllowed,
   normalize,
   rotateY,
   spawnPointsFor,
   type GrenadeKind,
   type InteractionState,
+  type MoneyBagSnapshot,
   type NavGrid,
   type PropSpec,
   type Rng,
@@ -42,7 +44,20 @@ export interface BotClient {
   send<E extends ClientEventName>(event: E, payload: OutgoingPayload<E>): void;
 }
 
-export type BotState = "dead" | "wait" | "patrol" | "engage" | "retreat" | "loot";
+/**
+ * `fetch`, `carry` and `intercept` are Money Run only: walk to a loose bag
+ * and claim it, run the one we hold to our bank, chase an enemy carrier.
+ */
+export type BotState =
+  | "dead"
+  | "wait"
+  | "patrol"
+  | "engage"
+  | "retreat"
+  | "loot"
+  | "fetch"
+  | "carry"
+  | "intercept";
 
 /** Barrel offset ahead of the player centre. */
 const BARREL_FORWARD = 0.7;
@@ -66,6 +81,10 @@ const ROCKET_MIN_RANGE = 8;
 const TOPUP_FRACTION = 0.5;
 /** Wait for a gate this long before giving up on the route, ms. */
 const GATE_PATIENCE_MS = 3000;
+/** A loose bag further than this is somebody else's job, metres. */
+const FETCH_RANGE = 70;
+/** Chase an enemy carrier we know of within this range, metres. */
+const INTERCEPT_RANGE = 45;
 
 const flat = (v: Vec3): Vec3 => ({ x: v.x, y: 0, z: v.z });
 const dist2 = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -101,6 +120,8 @@ export class BotBrain {
   private lastAttackerId: string | null = null;
   private lastShotAt = -Infinity;
   private lootId: string | null = null;
+  /** The bag we are walking to in `fetch`. */
+  private fetchId: string | null = null;
   /** The gate we asked to open and are waiting at, if any. */
   private waitingGate: { id: string; since: number } | null = null;
   /** The room state of the tick in progress, for helpers that run from `steer`. */
@@ -168,6 +189,7 @@ export class BotBrain {
     this.destination = null;
     this.target = null;
     this.lootId = null;
+    this.fetchId = null;
   }
 
   private applyPickup(pickup: PickupSpec): void {
@@ -392,6 +414,9 @@ export class BotBrain {
       engage: 0,
       retreat: 0,
       loot: 0,
+      fetch: 0,
+      carry: 0,
+      intercept: 0,
     };
 
     if (this.target && view.enemies.length > 0) {
@@ -405,6 +430,18 @@ export class BotBrain {
     const want = this.wantedPickup(view);
     if (want) {
       scores.loot = want.spec.kind === "health" && low ? 1.2 : 0.55;
+    }
+
+    // Money Run: the bag is the objective. A carrier runs for the bank over
+    // everything (it still shoots on the way); a loose bag nearby beats
+    // patrolling and looting but not a firefight; a known enemy carrier is
+    // worth a chase until they come into view, when engage takes over.
+    if (this.world?.money) {
+      if (this.carriedBag(view.self.id)) scores.carry = 1.5;
+      const bag = this.nearestLooseBag(view.position);
+      if (bag) scores.fetch = Math.max(0.5, 0.95 - bag.distance / 150);
+      const carrier = this.enemyCarrier(view);
+      if (carrier) scores.intercept = 0.7;
     }
 
     const current = scores[this.state];
@@ -457,7 +494,48 @@ export class BotBrain {
     this.path = null;
     this.destination = null;
     this.lootId = state === "loot" ? this.wantedPickup(view)?.spec.id ?? null : null;
+    this.fetchId = state === "fetch" ? this.nearestLooseBag(view.position)?.bag.id ?? null : null;
     if (state === "patrol") this.destination = this.pickPatrolPoint(view, world);
+  }
+
+  // ---- Money Run ---------------------------------------------------------
+
+  /** The bag `playerId` carries, per the last observation. */
+  private carriedBag(playerId: string): MoneyBagSnapshot | null {
+    for (const bag of this.world?.money?.bags ?? []) {
+      if (bag.state.kind === "carried" && bag.state.carrierId === playerId) return bag;
+    }
+    return null;
+  }
+
+  /** The closest loose bag within `FETCH_RANGE` of `from`, if any. */
+  private nearestLooseBag(from: Vec3): { bag: MoneyBagSnapshot; position: Vec3; distance: number } | null {
+    let best: { bag: MoneyBagSnapshot; position: Vec3; distance: number } | null = null;
+    for (const bag of this.world?.money?.bags ?? []) {
+      if (bag.state.kind !== "loose") continue;
+      const distance = dist2(from, bag.state.position);
+      if (distance > FETCH_RANGE) continue;
+      if (!best || distance < best.distance) best = { bag, position: bag.state.position, distance };
+    }
+    return best;
+  }
+
+  /** A living enemy holding a bag within `INTERCEPT_RANGE`, nearest first. */
+  private enemyCarrier(view: BotView): PlayerSnapshot | null {
+    let best: { player: PlayerSnapshot; distance: number } | null = null;
+    for (const bag of this.world?.money?.bags ?? []) {
+      if (bag.state.kind !== "carried") continue;
+      const player = this.world?.players.get(bag.state.carrierId);
+      if (!player || player.team === view.self.team || player.status !== "alive" || !player.position) continue;
+      const distance = dist2(view.position, player.position);
+      if (distance > INTERCEPT_RANGE) continue;
+      if (!best || distance < best.distance) best = { player, distance };
+    }
+    return best?.player ?? null;
+  }
+
+  private ownBank(view: BotView): Vec3 | null {
+    return this.world?.money?.layout.bankZones[view.self.team].position ?? null;
   }
 
   /** Decide where to go this think for the current state and keep a path to it. */
@@ -511,9 +589,46 @@ export class BotBrain {
         }
         break;
       }
+      case "fetch": {
+        const bag = world.money?.bags.find((b) => b.id === this.fetchId);
+        if (!bag || bag.state.kind !== "loose") {
+          // Gone, or somebody got there first: look for another or move on.
+          const next = this.nearestLooseBag(view.position);
+          if (next) this.fetchId = next.bag.id;
+          else this.enter("patrol", view, world);
+          break;
+        }
+        this.destination = bag.state.position;
+        if (isWithinBagReach(view.position, bag.state.position)) {
+          this.client.send(GAME_EVENTS.MONEY.CLAIM, { bagId: bag.id });
+        }
+        break;
+      }
+      case "carry":
+        this.destination = this.ownBank(view);
+        if (!this.carriedBag(view.self.id)) this.enter("patrol", view, world);
+        break;
+      case "intercept": {
+        const carrier = this.enemyCarrier(view);
+        if (!carrier?.position) {
+          this.enter("patrol", view, world);
+          break;
+        }
+        this.destination = carrier.position;
+        break;
+      }
       default: {
         const unhandled: never = this.state;
         throw new Error(`Unhandled bot state: ${String(unhandled)}`);
+      }
+    }
+
+    // Grab a bag we happen to be standing next to, whatever we were doing.
+    if (world.money && !this.carriedBag(view.self.id)) {
+      for (const bag of world.money.bags) {
+        if (bag.state.kind === "loose" && isWithinBagReach(view.position, bag.state.position)) {
+          this.client.send(GAME_EVENTS.MONEY.CLAIM, { bagId: bag.id });
+        }
       }
     }
 

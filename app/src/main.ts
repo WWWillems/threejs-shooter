@@ -16,7 +16,9 @@ import { PauseMenu } from "./components/PauseMenu";
 import { RemotePlayerManager } from "./components/RemotePlayerManager";
 import { PlayerCollider } from "./components/PlayerCollider";
 import type { CollisionDetector } from "./components/CollisionInterface";
-import { GAME_EVENTS, TICK_RATE, type Team } from "@threejs-shooter/shared";
+import { GAME_EVENTS, MATCH_MODES, TICK_RATE, type MatchMode, type RoomSummary, type Team } from "@threejs-shooter/shared";
+import { BOT_FILL_PER_TEAM } from "@threejs-shooter/shared/bots";
+import { matchModeTitle } from "./components/scoreFormat";
 import { GameScene } from "./core/Scene";
 import { CityAtmosphere } from "./environment/CityAtmosphere";
 import { Ground } from "./core/Ground";
@@ -260,7 +262,7 @@ function reportPosition(dt: number): void {
  * this tab on the same shared map and loops the client into it; the room is
  * the same code the server runs, so everything downstream is unchanged.
  */
-const useBackend = (mode: GameMode) => {
+const useBackend = (mode: GameMode, matchMode: MatchMode) => {
   localMatch?.dispose();
   localMatch = null;
   switch (mode) {
@@ -268,7 +270,7 @@ const useBackend = (mode: GameMode) => {
       net.useRemote();
       break;
     case "single-player":
-      localMatch = new LocalMatch(map);
+      localMatch = new LocalMatch(map, undefined, { mode: matchMode });
       localMatch.attach(net);
       break;
     default: {
@@ -278,11 +280,26 @@ const useBackend = (mode: GameMode) => {
   }
 };
 
+/**
+ * The offline "rooms": one per match mode, so Single Player picks how the
+ * round is won the same way Multiplayer picks a server room. Nobody is in
+ * them yet; the bots fill in once the local room exists.
+ */
+const offlineRooms = (): RoomSummary[] =>
+  MATCH_MODES.map((mode) => ({
+    id: mode,
+    name: matchModeTitle(mode),
+    mode,
+    players: { blue: 0, red: 0 },
+    teamSize: BOT_FILL_PER_TEAM,
+    phase: "warmup",
+  }));
+
 // Create the main menu. Start Game sends the join intent; the player only
 // enters the world once the server has answered with a team and a spawn.
 const mainMenu = new MainMenu(document.body, {
-  fetchRooms: () => net.fetchRemoteRooms(),
-  onStart: ({ nickname, mode, roomId }) => {
+  fetchRooms: (mode) => (mode === "multiplayer" ? net.fetchRemoteRooms() : Promise.resolve(offlineRooms())),
+  onStart: ({ nickname, mode, roomId, matchMode }) => {
     sfx.unlock();
     sfx.setListener(camera, player);
     setGameUiVisible(true);
@@ -290,7 +307,7 @@ const mainMenu = new MainMenu(document.body, {
     playerSystem.setNickname(nickname);
     hud.updateNickname(nickname);
 
-    useBackend(mode);
+    useBackend(mode, matchMode);
     // NetworkClient re-joins automatically after a reconnect. Offline the
     // room is the one LocalMatch just built.
     net.join(nickname, roomId ?? LOCAL_ROOM_ID);

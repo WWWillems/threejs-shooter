@@ -7,7 +7,7 @@
  */
 export { DEFAULT_ROOM_ID, DEFAULT_ROOM_NAME, GameRoom, type GameRoomOptions } from "./GameRoom";
 export { RoomRegistry } from "./RoomRegistry";
-export type { BotInteractionObservation, BotObservation } from "./botObservation";
+export type { BotInteractionObservation, BotMoneyObservation, BotObservation } from "./botObservation";
 export type { RoomTransport } from "./transport";
 export { startTickLoop, type TickLoop } from "./tickLoop";
 export { PausableClock } from "./PausableClock";

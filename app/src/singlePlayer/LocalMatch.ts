@@ -1,5 +1,5 @@
 import { profiling, recordSimulation } from '../core/FrameStats';
-import { TICK_RATE, type MapLayout } from "@threejs-shooter/shared";
+import { TICK_RATE, type MapLayout, type MatchMode } from "@threejs-shooter/shared";
 import {
   BOT_FILL_PER_TEAM,
   BotDriver,
@@ -17,6 +17,11 @@ import type { NetworkClient } from "../net/NetworkClient";
 /** The id of the offline room; the local client joins it by this name. */
 export const LOCAL_ROOM_ID = "local";
 
+export interface LocalMatchOptions {
+  /** How the offline round is won. Deathmatch unless the menu says otherwise. */
+  mode?: MatchMode;
+}
+
 /**
  * A single player match: the authoritative `GameRoom` running in this tab,
  * ticked at `TICK_RATE` on a pausable clock, with the local client attached
@@ -31,7 +36,7 @@ export class LocalMatch {
   readonly clock: PausableClock;
   private readonly loop: TickLoop;
 
-  constructor(map: MapLayout, seed: number = Date.now() & 0xffffffff) {
+  constructor(map: MapLayout, seed: number = Date.now() & 0xffffffff, options: LocalMatchOptions = {}) {
     this.clock = new PausableClock();
     this.transport = new LocalTransport();
     const now = () => this.clock.now();
@@ -43,6 +48,7 @@ export class LocalMatch {
     this.room = new GameRoom(this.bots, {
       id: LOCAL_ROOM_ID,
       name: "Single Player",
+      mode: options.mode ?? "deathmatch",
       map,
       clock: now,
       seed,
