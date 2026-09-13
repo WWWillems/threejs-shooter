@@ -2,7 +2,7 @@ import express from "express";
 import * as http from "http";
 import { Server as SocketIO } from "socket.io";
 import cors from "cors";
-import { TICK_RATE } from "@threejs-shooter/shared";
+import { TICK_RATE, type MatchMode } from "@threejs-shooter/shared";
 import { GameRoom, RoomRegistry, startTickLoop } from "@threejs-shooter/shared/room";
 import { loadServerLevel } from "./levelLoader";
 import {
@@ -40,13 +40,14 @@ const io: GameServer = new SocketIO(server, {
 const PORT = process.env.PORT || 3000;
 
 /** The rooms this server runs. Each has its own transport and tick loop. */
-const ROOMS: { id: string; name: string }[] = [
-  { id: "deathmatch", name: "Deathmatch" },
+const ROOMS: { id: string; name: string; mode: MatchMode }[] = [
+  { id: "deathmatch", name: "Deathmatch", mode: "deathmatch" },
+  { id: "money-run", name: "Money Run", mode: "money-run" },
 ];
 
 const map = loadServerLevel();
 const registry = new RoomRegistry(
-  ROOMS.map(({ id, name }) => new GameRoom(new SocketIOTransport(io, id), { id, name, map })),
+  ROOMS.map(({ id, name, mode }) => new GameRoom(new SocketIOTransport(io, id), { id, name, mode, map })),
 );
 attachSocketIO(io, registry);
 for (const room of registry.all()) startTickLoop(room, TICK_RATE);

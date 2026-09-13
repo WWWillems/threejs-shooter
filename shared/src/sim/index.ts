@@ -13,6 +13,7 @@ export * from "./pickups";
 export * from "./grenade";
 export * from "./inventory";
 export * from "./navGrid";
+export * from "./moneyRun";
 
 export * from "./props";
 export * from "./interactions";

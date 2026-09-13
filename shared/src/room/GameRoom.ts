@@ -4,7 +4,9 @@ import {
   GAME_EVENTS,
   CLOUD_EFFECTS,
   GRENADE,
+  BANK_SCORE,
   MAX_TEAM_SIZE,
+  MoneyRun,
   PICKUP_LIFETIME,
   PICKUP_MAX_COUNT,
   PICKUP_SPAWN_INTERVAL,
@@ -20,6 +22,7 @@ import {
   cloudContains,
   combatAllowed,
   crateBox,
+  deriveMoneyRunLayout,
   emptyTeamScores,
   findPickupSpawnPosition,
   facingCenterYaw,
@@ -67,6 +70,11 @@ import {
   type MatchSnapshot,
   type MatchState,
   type MatchTransition,
+  type MoneyClaimEvent,
+  type MoneyDropReason,
+  type MoneyEvent,
+  type MoneyPlayer,
+  type MoneyRunState,
   type PickupClaimEvent,
   type PickupSpec,
   type PlayerPositionEvent,
@@ -94,6 +102,14 @@ import {
   type CombatResolutionPlan,
   type CombatWorldView,
 } from "./outcomeResolution";
+
+/** The slice of a player the money world reasons about. */
+const moneyPlayer = (player: PlayerSnapshot): MoneyPlayer => ({
+  id: player.id,
+  team: player.team,
+  alive: player.status === "alive",
+  position: player.position,
+});
 
 interface ServerPlayer extends PlayerSnapshot {
   /** Server clock (ms) of the last accepted shot. */
@@ -205,6 +221,8 @@ export class GameRoom {
   readonly crates = new Map<string, ServerCrate>();
   /** Pickups lying in the world keyed by pickup id. */
   readonly pickups = new Map<string, ServerPickup>();
+  /** The bags and banks; only a Money Run room has one. */
+  readonly money: MoneyRun | null;
 
   private readonly clock: () => number;
   private readonly rng: Rng;
@@ -232,8 +250,16 @@ export class GameRoom {
     this.matchRules = options.matchRules ?? matchRulesFor(options.mode ?? "deathmatch");
     this.staticColliders = solidColliders(this.map);
     this.interactions = new InteractiveWorld(this.map.props);
+    this.money = this.matchRules.mode === "money-run" ? this.createMoneyRun() : null;
     this.resetCrates();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+  }
+
+  /** The level's authored Money Run places, or ones derived from its spawns and nav grid. */
+  private createMoneyRun(): MoneyRun {
+    this.pickupNavigation ??= NavGrid.forMap(this.map);
+    const layout = this.map.moneyRun ?? deriveMoneyRunLayout(this.map, this.pickupNavigation);
+    return new MoneyRun(layout, this.rng);
   }
 
   /** What `GET /leaderboard` serves. */
@@ -327,6 +353,8 @@ export class GameRoom {
    * connection dropped. Remove them if they had joined.
    */
   leave(playerId: string): void {
+    const leaving = this.players.get(playerId);
+    if (leaving?.position) this.dropMoney(playerId, leaving.position, "leave");
     const wasPlaying = this.players.delete(playerId);
     delete this.leaderBoard[playerId];
 
@@ -381,6 +409,12 @@ export class GameRoom {
       case GAME_EVENTS.GRENADE.THROW:
         this.handleGrenadeThrow(playerId, payload as GrenadeThrowEvent);
         break;
+      case GAME_EVENTS.MONEY.CLAIM:
+        this.handleMoneyClaim(playerId, payload as MoneyClaimEvent);
+        break;
+      case GAME_EVENTS.MONEY.DROP:
+        this.handleMoneyDrop(playerId);
+        break;
       default: {
         const unhandled: never = event;
         throw new Error(`Unhandled intent: ${String(unhandled)}`);
@@ -400,6 +434,7 @@ export class GameRoom {
     this.stepClouds(dt);
     this.stepCarContact(dt);
     this.stepPickups(dt, now);
+    this.stepMoney(dt, now);
     this.stepMatch(now);
     this.transport.broadcast(GAME_EVENTS.WORLD.SNAPSHOT, {
       tick: this.tickCount,
@@ -409,7 +444,95 @@ export class GameRoom {
       clouds: this.snapshotClouds(),
       interactions: this.interactions.snapshot(),
       match: this.snapshotMatch(),
+      ...(this.money ? { money: this.money.snapshot() } : {}),
     });
+  }
+
+  // ---- money run ---------------------------------------------------------
+
+  /** Spawn, bank and expire bags for this tick, and tell everyone what happened. */
+  private stepMoney(dt: number, now: number): void {
+    if (!this.money) return;
+    const active = this.match.phase === "active";
+    const events = this.money.tick(dt, {
+      now,
+      active,
+      roundEndsAt: active ? this.match.phaseEndsAt : null,
+      players: [...this.players.values()].map(moneyPlayer),
+    });
+    for (const event of events) this.publishMoney(event);
+  }
+
+  private handleMoneyClaim(playerId: string, payload: MoneyClaimEvent): void {
+    if (!this.money || !combatAllowed(this.match.phase)) return;
+    const player = this.players.get(playerId);
+    if (!player || typeof payload?.bagId !== "string") return;
+    const event = this.money.claim(moneyPlayer(player), payload.bagId);
+    if (event) this.publishMoney(event);
+  }
+
+  private handleMoneyDrop(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (!player || player.status !== "alive" || !player.position) return;
+    this.dropMoney(playerId, player.position, "drop");
+  }
+
+  /** Whatever `playerId` carries falls where they are. No-op outside Money Run or empty-handed. */
+  private dropMoney(playerId: string, position: Vec3, reason: MoneyDropReason): void {
+    if (!this.money) return;
+    const event = this.money.drop(playerId, position, this.clock(), reason);
+    if (event) this.publishMoney(event);
+  }
+
+  /** Turn a money world event into its broadcast, and score the banker. */
+  private publishMoney(event: MoneyEvent): void {
+    switch (event.type) {
+      case "spawned":
+        this.transport.broadcast(GAME_EVENTS.MONEY.SPAWNED, { bag: event.bag });
+        break;
+      case "taken":
+        this.transport.broadcast(GAME_EVENTS.MONEY.TAKEN, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          value: event.value,
+        });
+        break;
+      case "dropped":
+        this.transport.broadcast(GAME_EVENTS.MONEY.DROPPED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          position: event.position,
+          reason: event.reason,
+        });
+        break;
+      case "banked": {
+        const row = this.leaderBoard[event.playerId];
+        if (row) {
+          row.banked += event.value;
+          row.score += BANK_SCORE;
+        }
+        this.transport.broadcast(GAME_EVENTS.MONEY.BANKED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          team: event.team,
+          value: event.value,
+          banked: event.banked,
+        });
+        break;
+      }
+      case "expired":
+        this.transport.broadcast(GAME_EVENTS.MONEY.EXPIRED, { bagId: event.bagId });
+        break;
+      default: {
+        const unhandled: never = event;
+        throw new Error(`Unhandled money event: ${String(unhandled)}`);
+      }
+    }
+  }
+
+  private moneyState(): MoneyRunState | undefined {
+    if (!this.money) return undefined;
+    return { layout: this.money.layout, bags: this.money.snapshot() };
   }
 
   // ---- match pacing ------------------------------------------------------
@@ -455,6 +578,7 @@ export class GameRoom {
       row.kills = 0;
       row.deaths = 0;
       row.score = 0;
+      row.banked = 0;
     }
 
     this.projectiles.length = 0;
@@ -462,6 +586,7 @@ export class GameRoom {
     this.clouds.clear();
     this.pickups.clear();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+    this.money?.reset();
     this.resetCrates();
 
     for (const player of this.players.values()) {
@@ -505,6 +630,7 @@ export class GameRoom {
       crates: this.snapshotCrates(),
       pickups: [...this.pickups.values()].map((p) => p.spec),
       match: { ...this.snapshotMatch(), result: this.match.result },
+      ...(this.money ? { money: this.moneyState() } : {}),
     };
   }
 
@@ -524,9 +650,7 @@ export class GameRoom {
       case "deathmatch":
         return this.teamScores;
       case "money-run":
-        // Banked money; nothing banks yet, so every Money Run round is a draw
-        // on kills until the bags arrive.
-        return emptyTeamScores();
+        return this.money!.banked;
       default: {
         const unhandled: never = this.matchRules.mode;
         throw new Error(`Unhandled match mode: ${String(unhandled)}`);
@@ -603,6 +727,7 @@ export class GameRoom {
       kills: 0,
       deaths: 0,
       score: 0,
+      banked: 0,
     };
 
     // Sync the joiner with everyone in the game, themselves included: their
@@ -1110,6 +1235,7 @@ export class GameRoom {
           const target = this.players.get(operation.victimId);
           if (!target) break;
           target.status = "dead";
+          if (target.position) this.dropMoney(target.id, target.position, "death");
           const killer = this.leaderBoard[operation.killerId];
           if (killer && operation.killerTeam) {
             const delta = operation.teamKill ? -1 : 1;

@@ -10,6 +10,7 @@ import { Rng } from "./rng";
 import { scale, vec3 } from "./vec3";
 import { propBoxes, isMovementOnlyProp, isDynamicProp, type PropSpec, type PropType } from "./props";
 import { SPAWN_POINTS, type SpawnPoint } from "./spawnPoints";
+import type { MoneyRunLayout } from "./moneyRun";
 
 /**
  * The map, generated deterministically from a seed so the server and every
@@ -110,6 +111,12 @@ export interface MapLayout {
   /** Where players (re)spawn; each point belongs to one team. */
   spawnPoints: SpawnPoint[];
   props: PropSpec[];
+  /**
+   * Money Run's spawns and bank zones, when the level authors them. Absent,
+   * the room derives them from the spawn points and the walkable ground
+   * (`deriveMoneyRunLayout`).
+   */
+  moneyRun?: MoneyRunLayout;
 }
 
 const PI = Math.PI;

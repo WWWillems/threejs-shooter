@@ -10,6 +10,13 @@ import type {
   GrenadeExplodedEvent,
   GrenadeThrowEvent,
   MatchPhaseEvent,
+  MoneyBankedEvent,
+  MoneyClaimEvent,
+  MoneyDropIntent,
+  MoneyDroppedEvent,
+  MoneyExpiredEvent,
+  MoneySpawnedEvent,
+  MoneyTakenEvent,
   PickupClaimEvent,
   PickupExpiredEvent,
   PickupSpec,
@@ -46,6 +53,8 @@ export interface ClientToServerEvents {
   [GAME_EVENTS.WEAPON.SWITCH]: (payload: WeaponEvent) => void;
   [GAME_EVENTS.PICKUP.CLAIM]: (payload: PickupClaimEvent) => void;
   [GAME_EVENTS.GRENADE.THROW]: (payload: GrenadeThrowEvent) => void;
+  [GAME_EVENTS.MONEY.CLAIM]: (payload: MoneyClaimEvent) => void;
+  [GAME_EVENTS.MONEY.DROP]: (payload: MoneyDropIntent) => void;
 }
 
 /** Events the server may send to a client, bound to their payload types. */
@@ -74,6 +83,11 @@ export interface ServerToClientEvents {
   [GAME_EVENTS.PICKUP.EXPIRED]: (payload: PickupExpiredEvent) => void;
   [GAME_EVENTS.GRENADE.THROW]: (payload: Stamped<GrenadeThrowEvent>) => void;
   [GAME_EVENTS.GRENADE.EXPLODED]: (payload: GrenadeExplodedEvent) => void;
+  [GAME_EVENTS.MONEY.SPAWNED]: (payload: MoneySpawnedEvent) => void;
+  [GAME_EVENTS.MONEY.TAKEN]: (payload: MoneyTakenEvent) => void;
+  [GAME_EVENTS.MONEY.DROPPED]: (payload: MoneyDroppedEvent) => void;
+  [GAME_EVENTS.MONEY.BANKED]: (payload: MoneyBankedEvent) => void;
+  [GAME_EVENTS.MONEY.EXPIRED]: (payload: MoneyExpiredEvent) => void;
 }
 
 export type ClientEventName = keyof ClientToServerEvents;
@@ -95,6 +109,8 @@ export const CLIENT_EVENT_NAMES = [
   GAME_EVENTS.WEAPON.SWITCH,
   GAME_EVENTS.PICKUP.CLAIM,
   GAME_EVENTS.GRENADE.THROW,
+  GAME_EVENTS.MONEY.CLAIM,
+  GAME_EVENTS.MONEY.DROP,
 ] as const satisfies readonly ClientEventName[];
 
 type ListedClientEvent = (typeof CLIENT_EVENT_NAMES)[number];

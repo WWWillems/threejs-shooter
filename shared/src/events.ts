@@ -74,4 +74,21 @@ export const GAME_EVENTS = {
     /** Server -> all: a pickup timed out. */
     EXPIRED: "pickup:expired",
   },
+  /** Money Run only. Bags are server-owned; see `shared/src/sim/moneyRun.ts`. */
+  MONEY: {
+    /** Server -> all: a bag appeared on a money spawn. */
+    SPAWNED: "money:spawned",
+    /** Client -> server: I'm within reach of this bag and want to carry it. */
+    CLAIM: "money:claim",
+    /** Server -> all: a player picked a bag up and now carries it. */
+    TAKEN: "money:taken",
+    /** Client -> server: put the bag I carry down here. */
+    DROP: "money:drop",
+    /** Server -> all: a carried bag is loose again (death, leave, or on request). */
+    DROPPED: "money:dropped",
+    /** Server -> all: a carrier reached their bank; the bag is gone and the team's total grew. */
+    BANKED: "money:banked",
+    /** Server -> all: a dropped bag lay around too long and vanished. */
+    EXPIRED: "money:expired",
+  },
 } as const;

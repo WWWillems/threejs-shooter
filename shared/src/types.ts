@@ -3,6 +3,7 @@ import type { CloudSnapshot, GrenadeKind, GrenadeSnapshot } from "./sim/grenade"
 import type { InteractionState } from "./sim/interactions";
 import type { Team, TeamCounts, TeamScores } from "./sim/teams";
 import type { MatchMode, MatchPhase, RoundResult } from "./sim/match";
+import type { MoneyBagSnapshot, MoneyDropReason, MoneyRunLayout } from "./sim/moneyRun";
 
 /** Plain serializable 3D vector used by the socket protocol. */
 export interface Vec3 {
@@ -245,6 +246,56 @@ export interface PickupExpiredEvent {
   pickupId: string;
 }
 
+// ---- Money Run -------------------------------------------------------------
+
+/** Client -> server: I'm within reach of this bag and want to carry it. */
+export interface MoneyClaimEvent extends BaseEvent {
+  bagId: string;
+}
+
+/** Client -> server: put the bag I carry down where I stand. No payload beyond the timestamp. */
+export type MoneyDropIntent = BaseEvent;
+
+/** Server -> all: a bag appeared. */
+export interface MoneySpawnedEvent {
+  bag: MoneyBagSnapshot;
+}
+
+/** Server -> all: `playerId` now carries `bagId`. */
+export interface MoneyTakenEvent {
+  bagId: string;
+  playerId: string;
+  value: number;
+}
+
+/** Server -> all: `playerId` no longer carries `bagId`; it lies at `position`. */
+export interface MoneyDroppedEvent {
+  bagId: string;
+  playerId: string;
+  position: Vec3;
+  reason: MoneyDropReason;
+}
+
+/** Server -> all: `playerId` banked `bagId` for `team`. `banked` is the new objective score. */
+export interface MoneyBankedEvent {
+  bagId: string;
+  playerId: string;
+  team: Team;
+  value: number;
+  banked: TeamScores;
+}
+
+/** Server -> all: a dropped bag is gone. */
+export interface MoneyExpiredEvent {
+  bagId: string;
+}
+
+/** The money world as a joiner needs it: where things are and what is in play. */
+export interface MoneyRunState {
+  layout: MoneyRunLayout;
+  bags: MoneyBagSnapshot[];
+}
+
 /** Last known state of one player, as tracked by the server. */
 export interface PlayerSnapshot {
   pose?: PlayerPose;
@@ -308,6 +359,8 @@ export interface GameStateEvent {
   pickups: PickupSpec[];
   /** `result` is set while the match is in `round-end`, so a late joiner sees the board. */
   match: MatchSnapshot & { result: RoundResult | null };
+  /** Money Run rooms only: the mode's places and the bags in play. */
+  money?: MoneyRunState;
 }
 
 /** Server tick rate in Hz; one WorldSnapshot is broadcast per tick. */
@@ -325,6 +378,8 @@ export interface WorldSnapshot {
   /** Smoke and gas clouds still lingering. */
   clouds: CloudSnapshot[];
   match: MatchSnapshot;
+  /** Money Run rooms only: every bag, loose or carried. */
+  money?: MoneyBagSnapshot[];
 }
 
 /** One row of the HTTP `/leaderboard` response. */
@@ -338,6 +393,8 @@ export interface LeaderboardEntry {
   kills: number;
   deaths: number;
   score: number;
+  /** Money this player banked this round. Zero outside Money Run. */
+  banked: number;
 }
 
 export type Leaderboard = Record<string, LeaderboardEntry>;
