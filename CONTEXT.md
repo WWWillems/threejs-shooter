@@ -11,18 +11,21 @@ _outcome_. Rationale and rejected alternatives in
 
 **Intent.** A client-to-server message asking for something that affects other
 players or the world: `user:joined`, `user:leave`, `weapon:shoot`,
-`grenade:throw`, `pickup:claim`, `player:respawn`. The server may drop an
+`grenade:throw`, `pickup:claim`, `money:claim`, `money:drop`,
+`player:respawn`. The server may drop an
 intent (fire-rate violation, throw cooldown, out of reach, already dead, room
 full). Nothing changes in the world until the server says so.
 
 **Outcome event.** A discrete server-to-client message stating that something
 happened: `game:state`, `user:join-rejected`, `combat:hit`, `combat:kill`,
 `player:respawn`, `crate:damaged`, `crate:destroyed`, `pickup:spawned`,
-`pickup:taken`, `pickup:expired`, `grenade:exploded`, `match:phase`. Clients
+`pickup:taken`, `pickup:expired`, `grenade:exploded`, `money:spawned`,
+`money:taken`, `money:dropped`, `money:banked`, `money:expired`,
+`match:phase`. Clients
 apply outcomes without question, including to the local player (HP, death,
 team, spawn position).
 
-**Full sync.** `game:state { selfId, players, crates, pickups, match }`: the
+**Full sync.** `game:state { selfId, players, crates, pickups, match, money }`: the
 authoritative state of the whole world, sent to one player. A joiner gets one
 as the answer to `user:joined`; every player gets one on each round reset.
 Client renderers treat it as "whatever the server lists is what exists": missing
@@ -67,7 +70,7 @@ single player room's id is `local`.
 **Room registry.** `RoomRegistry` (`shared/src/room/RoomRegistry.ts`): the
 server's rooms keyed by id. The socket.io adapter routes each `user:joined`
 by its `roomId`; `GET /rooms` serves `registry.list()`, a `RoomSummary`
-(`{ id, name, players, teamSize, phase }`) per room, and
+(`{ id, name, mode, players, teamSize, phase }`) per room, and
 `GET /leaderboard/:roomId` one room's board. Discovery is HTTP only; no room
 knows about the others.
 
@@ -160,13 +163,78 @@ never a local timer. `match:phase` marks each transition for the UI moments
 (countdown numerals, GO, the board); a client that missed it heals from the
 next snapshot.
 
+## Money Run
+
+The objective mode ([ADR 0005](docs/adr/0005-money-run.md)): bags of money
+appear mid-map on a cadence, a carrier walks one home to bank it, the team
+with the most money banked at the buzzer wins. `shared/src/sim/moneyRun.ts`
+owns the rules; `GameRoom.money` (a `MoneyRun`, `null` in deathmatch) runs
+them once per tick and broadcasts what happened. Kills still count and break
+ties.
+
+**Money bag.** `MoneyBag { id, value, state }`, server-owned. Worth 250, 500
+or 1000 (`MONEY_BAG_VALUES`, weighted), doubled when spawned in the
+**late round** (last `MONEY_LATE_ROUND_MS`, 2 min). One bag per player.
+
+**Bag state.** `loose { position, expiresAt }` or `carried { carrierId }`.
+A carried bag has no position of its own: it is wherever its carrier is,
+which is why `PlayerSnapshot` never mentions it and the HUD looks it up by
+`carrierId`. A bag exists until it is banked or expires; `money` on every
+snapshot and `money.bags` in `game:state` list the ones that do.
+
+**Money spawn.** `MoneySpawn { id, position }`, a place a bag can appear.
+Every `MONEY_SPAWN_INTERVAL` (60 s) of active round one free spawn gets a
+bag (`money:spawned`). A spawn is not free while its last bag lies there
+**untouched**; when every spawn is occupied the beat is skipped, so bags never
+pile up. Untouched bags wait forever; only dropped bags expire.
+
+**Bank zone.** `BankZone { team, position, radius }`, one per team. A living
+carrier whose position is within `radius` (XZ, `BANK_ZONE_RADIUS` 3 m) of
+their own team's zone banks on the next tick: the bag is gone, its value goes
+on `money.banked[team]` (the mode's objective score), the banker earns
+`BANK_SCORE` (250) on the board and `LeaderboardEntry.banked` grows by the
+value. The enemy's zone does nothing for you.
+
+**Money Run layout.** `MoneyRunLayout { spawns, bankZones }`: the mode's
+places on a map. `MapLayout.moneyRun` when the level authors them (the
+optional `moneyRun` block in `LevelDocument`, validated: at least one spawn,
+exactly one zone per team); otherwise `deriveMoneyRunLayout(map, nav)`: each
+team's bank at the walkable centre of its spawn zone, spawns on walkable
+ground along the bank-to-bank line, reachable from both banks, at least 12 m
+from either and 5 m apart. Derived on load, never baked, so a level that is
+still moving (Riverton) keeps a sensible layout without maintenance.
+
+**Claim.** `money:claim { bagId }`, an intent the client sends when it stands
+within `MONEY_BAG_REACH` (the pickup reach) of a loose bag. Granted when the
+bag is loose and in reach, the player is alive, carries nothing and the round
+is active; either team may take any bag. Answered with `money:taken` to
+everyone.
+
+**Drop.** The carrier's bag falls where they stand and starts its
+`MONEY_BAG_LIFETIME` (45 s). Three reasons, one code path (`GameRoom.dropMoney`):
+`death` (the kill resolver), `leave` (`GameRoom.leave`), and `drop`, the
+`money:drop` intent (B on the client). `money:dropped { reason }` tells
+everyone where it lies; `money:expired` when nobody picks it up in time.
+
+**Objective score in Money Run.** `money.banked`, dollars per team; the
+HUD's team chip, the board and `/leaderboard/:roomId` format it as money
+(`formatObjectiveScore`). The score limit is `null`: the round always plays
+out the clock.
+
+**Money Run bot states.** `fetch`: walk to the nearest loose bag within
+`FETCH_RANGE` (70 m) and claim it on arrival; falls back to patrol if it is
+gone or taken. `carry`: walk the carried bag to the team's own bank. Scores
+high enough that only being shot at (`engage`) beats it. `intercept`: chase
+the nearest visible enemy carrier within `INTERCEPT_RANGE` (45 m). All three
+read `BotObservation.money` and act only through `money:claim` and movement.
+
 ## Time
 
 **Tick.** One step of the server simulation. `TICK_RATE` is 20 Hz
 (`shared/src/types.ts`). All server physics (projectiles, grenades, car
 contact) advance per tick with a fixed `dt`, independent of wall-clock jitter.
 
-**Snapshot.** `world:snapshot { tick, serverTime, players, grenades, clouds, match }`,
+**Snapshot.** `world:snapshot { tick, serverTime, players, grenades, clouds, match, money? }`,
 broadcast once per tick. Carries continuous state only; discrete happenings go
 through outcome events. Snapshots are full, not delta-compressed.
 
@@ -197,12 +265,13 @@ adding it here and nowhere else.
 no Three.js and no sockets. `vec3`, `aabb` (box + swept segment), `projectile`,
 `grenade`, `weapons` (the stat table), `pickups`, `mapLayout` (the deterministic
 map both ends build from a seed), `spawnPoints`, `teams`, `match` (the round
-loop), `inventory`, `navGrid`, `rng`. The room runs it for real; the client
+loop), `moneyRun` (the bags), `inventory`, `navGrid`, `rng`. The room runs it for real; the client
 runs parts of it for cosmetics and for building the same map.
 
 **GameRoom.** `shared/src/room/GameRoom.ts`: the whole game state (players,
 teams, projectiles, grenades, crates, pickups, leaderboard, team scores, match
-phase) plus `join`, `leave`, `applyIntent`, `addBot`, `tick`. Pure TypeScript;
+phase, the money world in Money Run) plus `join`, `leave`, `applyIntent`,
+`addBot`, `tick`. Pure TypeScript;
 talks outward only through a `RoomTransport` port. It lives in `shared` so the
 same class runs on the server (one instance) and inside the browser for single
 player. Imported as `@threejs-shooter/shared/room`, a subpath, so it can
@@ -258,7 +327,8 @@ trusted; UIs tag them with it.
 
 **Bot observation.** The read-only snapshot seam between `GameRoom` and bot
 logic. It copies the players, pickups, crates, clouds, interactive props,
-spawn points and match phase a bot may inspect for one tick. Bot actions still
+spawn points, match phase and (in Money Run) the money layout and bags a bot
+may inspect for one tick. Bot actions still
 enter the room through `applyIntent`; the observation grants no authority.
 
 **Bot driver.** `BotDriver`: owns the bots of one room. Sits between the room
@@ -268,7 +338,8 @@ transport; the ones for a bot reach its brain too), seats bots with
 nav grid as crates die, gates move and gas or fire spreads.
 
 **Bot brain.** A utility-scored state machine: `wait`, `patrol`, `engage`,
-`retreat`, `loot`, `dead`. Every state gets a score each think; the current
+`retreat`, `loot`, `dead`, and in Money Run `fetch`, `carry`, `intercept`
+(below). Every state gets a score each think; the current
 one keeps its place unless a rival beats it by a margin (hysteresis). Thinks at
 `thinkHz`, steers along its path at `PLAYER_SPEED` every tick, respects the
 countdown freeze and `combatAllowed`. Uses the full toolkit: range-based
@@ -308,8 +379,9 @@ and Replication and are composed in by the bullet-stop check.
 
 **Renderer (client).** A client class whose only job is to mirror server state
 in the scene: `RemotePlayerManager`, `GrenadeRenderer`, `CrateSync`,
-`PickupManager` (for server-owned pickups), `MatchPhaseUi` (the round clock,
-countdown and round-end board). Renderers read from `Replication` or react to
+`PickupManager` (for server-owned pickups), `MoneyRunRenderer` (bags and bank
+rings), `MatchPhaseUi` (the round clock, countdown and round-end board).
+Renderers read from `Replication` or react to
 outcome events; they never decide anything.
 
 **Local player.** `PlayerController` + `WeaponSystem`. Owns movement and

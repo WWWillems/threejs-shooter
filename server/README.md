@@ -8,8 +8,8 @@ Express + socket.io game server. Part of the `threejs-shooter` monorepo; install
 npm run dev:server        # from the repo root (tsx watch ./src/index.ts)
 ```
 
-Listens on `PORT` (default `3000`). Runs the rooms listed in `ROOMS` (`src/index.ts`), each with
-its own tick loop. `GET /rooms` lists them; `GET /leaderboard/:roomId` returns one room's board
+Listens on `PORT` (default `3000`). Runs the rooms listed in `ROOMS` (`src/index.ts`), one
+deathmatch and one Money Run room (`docs/adr/0005-money-run.md`), each with its own tick loop. `GET /rooms` lists them; `GET /leaderboard/:roomId` returns one room's board
 (`GET /leaderboard` is the first room's, for older consumers). Clients name the room on
 `user:joined`. See `docs/adr/0004-rooms.md`.
 

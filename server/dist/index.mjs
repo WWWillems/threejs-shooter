@@ -77,6 +77,23 @@ const GAME_EVENTS = {
     TAKEN: "pickup:taken",
     /** Server -> all: a pickup timed out. */
     EXPIRED: "pickup:expired"
+  },
+  /** Money Run only. Bags are server-owned; see `shared/src/sim/moneyRun.ts`. */
+  MONEY: {
+    /** Server -> all: a bag appeared on a money spawn. */
+    SPAWNED: "money:spawned",
+    /** Client -> server: I'm within reach of this bag and want to carry it. */
+    CLAIM: "money:claim",
+    /** Server -> all: a player picked a bag up and now carries it. */
+    TAKEN: "money:taken",
+    /** Client -> server: put the bag I carry down here. */
+    DROP: "money:drop",
+    /** Server -> all: a carried bag is loose again (death, leave, or on request). */
+    DROPPED: "money:dropped",
+    /** Server -> all: a carrier reached their bank; the bag is gone and the team's total grew. */
+    BANKED: "money:banked",
+    /** Server -> all: a dropped bag lay around too long and vanished. */
+    EXPIRED: "money:expired"
   }
 };
 
@@ -182,12 +199,12 @@ function sweepSegmentRotatedAABB(from, to, box, yaw) {
   );
 }
 
-var __defProp$7 = Object.defineProperty;
-var __defNormalProp$7 = (obj, key, value) => key in obj ? __defProp$7(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$7 = (obj, key, value) => __defNormalProp$7(obj, key + "" , value);
+var __defProp$8 = Object.defineProperty;
+var __defNormalProp$8 = (obj, key, value) => key in obj ? __defProp$8(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$8 = (obj, key, value) => __defNormalProp$8(obj, key + "" , value);
 class Rng {
   constructor(seed) {
-    __publicField$7(this, "state");
+    __publicField$8(this, "state");
     this.state = seed >>> 0;
   }
   /** Uniform float in [0, 1). */
@@ -471,9 +488,9 @@ function pickSpawnPoint(occupied, points = SPAWN_POINTS) {
   return best;
 }
 
-var __defProp$6 = Object.defineProperty;
-var __defNormalProp$6 = (obj, key, value) => key in obj ? __defProp$6(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$6 = (obj, key, value) => __defNormalProp$6(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$7 = Object.defineProperty;
+var __defNormalProp$7 = (obj, key, value) => key in obj ? __defProp$7(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$7 = (obj, key, value) => __defNormalProp$7(obj, typeof key !== "symbol" ? key + "" : key, value);
 const MAP_SEED = 20240913;
 const GROUND_SIZE = 76;
 const WALL_HEIGHT = 2.5;
@@ -524,15 +541,15 @@ function generateMap(seed = MAP_SEED) {
 const mirrored = (p) => vec3(-p.x || 0, p.y, -p.z || 0);
 class ArenaBuilder {
   constructor(rng) {
-    __publicField$6(this, "rng", rng);
-    __publicField$6(this, "buildings", []);
-    __publicField$6(this, "cars", []);
-    __publicField$6(this, "streetLights", []);
-    __publicField$6(this, "crates", []);
-    __publicField$6(this, "cones", []);
-    __publicField$6(this, "trees", []);
-    __publicField$6(this, "bushes", []);
-    __publicField$6(this, "props", []);
+    __publicField$7(this, "rng", rng);
+    __publicField$7(this, "buildings", []);
+    __publicField$7(this, "cars", []);
+    __publicField$7(this, "streetLights", []);
+    __publicField$7(this, "crates", []);
+    __publicField$7(this, "cones", []);
+    __publicField$7(this, "trees", []);
+    __publicField$7(this, "bushes", []);
+    __publicField$7(this, "props", []);
   }
   building(type, id, x, z, rotation = 0) {
     this.both(
@@ -867,9 +884,9 @@ function movementOnlyColliders(map) {
   ];
 }
 
-var __defProp$5 = Object.defineProperty;
-var __defNormalProp$5 = (obj, key, value) => key in obj ? __defProp$5(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
-var __publicField$5 = (obj, key, value) => __defNormalProp$5(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __defProp$6 = Object.defineProperty;
+var __defNormalProp$6 = (obj, key, value) => key in obj ? __defProp$6(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$6 = (obj, key, value) => __defNormalProp$6(obj, typeof key !== "symbol" ? key + "" : key, value);
 const interactionHp = (type) => type === "explosive-barrel" ? 45 : type === "tire-stack" ? 120 : type === "cover-panel" ? 80 : 1;
 function initialInteractions(props) {
   return props.filter((p) => isDynamicProp(p.type)).map((p) => ({ id: p.id, hp: interactionHp(p.type), open: 0, targetOpen: false, active: 0, cooldown: 0 }));
@@ -886,8 +903,8 @@ function interactionBoxes(prop, state) {
 const interactionDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 class InteractiveWorld {
   constructor(props) {
-    __publicField$5(this, "specs");
-    __publicField$5(this, "states", /* @__PURE__ */ new Map());
+    __publicField$6(this, "specs");
+    __publicField$6(this, "states", /* @__PURE__ */ new Map());
     this.specs = new Map(props.filter((p) => isDynamicProp(p.type)).map((p) => [p.id, p]));
     this.reset();
   }
@@ -948,506 +965,6 @@ class InteractiveWorld {
     return false;
   }
 }
-
-const TEAMS = ["blue", "red"];
-const MAX_TEAM_SIZE = 5;
-MAX_TEAM_SIZE * TEAMS.length;
-const isTeam = (value) => value === "blue" || value === "red";
-const emptyTeamScores = () => ({ blue: 0, red: 0 });
-function pickTeam(counts) {
-  const blueOpen = counts.blue < MAX_TEAM_SIZE;
-  const redOpen = counts.red < MAX_TEAM_SIZE;
-  if (!blueOpen && !redOpen) return null;
-  if (!redOpen) return "blue";
-  if (!blueOpen) return "red";
-  return counts.red < counts.blue ? "red" : "blue";
-}
-
-const LEVEL_SCHEMA_VERSION = 2;
-const LEVEL_OBJECT_TYPES = [
-  "wall",
-  "shop",
-  "warehouse",
-  "tenement",
-  "car",
-  "street-light",
-  "crate",
-  "traffic-cone",
-  "tree",
-  "bush",
-  ...PROP_TYPES
-];
-const LEVEL_OBJECT_TYPE_SET = new Set(LEVEL_OBJECT_TYPES);
-const copyVec3 = (value) => ({
-  x: value.x,
-  y: value.y,
-  z: value.z
-});
-function asVec3(objectTransform) {
-  return copyVec3(objectTransform.position);
-}
-function uniformScale(objectTransform, path) {
-  const { x, y, z } = objectTransform.scale;
-  if (Math.abs(x - y) > 1e-4 || Math.abs(x - z) > 1e-4) {
-    throw new Error(`${path}.scale must be uniform`);
-  }
-  return x;
-}
-function mapFromLevel(level) {
-  const walls = [];
-  let shop;
-  const buildings = [];
-  const cars = [];
-  const streetLights = [];
-  const crates = [];
-  const cones = [];
-  const trees = [];
-  const bushes = [];
-  const props = [];
-  for (const object of level.objects) {
-    const objectTransform = object.transform;
-    const position = asVec3(objectTransform);
-    switch (object.type) {
-      case "tire-stack":
-      case "fire-barrel":
-      case "explosive-barrel":
-      case "smoke-zone":
-      case "alarm-zone":
-      case "warning-light":
-      case "cover-panel":
-      case "fence":
-      case "fence-gate":
-      case "trash-bag":
-      case "oil-barrel":
-      case "pawn-store":
-      case "bank":
-      case "stairs":
-      case "shipping-container":
-      case "sedan":
-      case "minivan":
-      case "minibus":
-      case "signpost":
-      case "tarp-crates":
-      case "roadblock":
-      case "concrete-wall":
-      case "graffiti-wall":
-      case "pallet":
-      case "forklift":
-        props.push({
-          id: object.id,
-          type: object.type,
-          position,
-          rotation: objectTransform.rotation.y,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
-        });
-        break;
-      case "wall":
-        walls.push({
-          id: object.id,
-          box: aabbFromCenterSize(position, copyVec3(objectTransform.scale))
-        });
-        break;
-      case "shop":
-        if (shop) throw new Error("A level can contain only one shop");
-        shop = {
-          id: object.id,
-          position,
-          size: {
-            x: SHOP_SIZE.x * objectTransform.scale.x,
-            y: SHOP_SIZE.y * objectTransform.scale.y,
-            z: SHOP_SIZE.z * objectTransform.scale.z
-          }
-        };
-        break;
-      case "warehouse":
-      case "tenement":
-        buildings.push({
-          id: object.id,
-          type: object.type,
-          position,
-          rotation: objectTransform.rotation.y,
-          scale: uniformScale(
-            objectTransform,
-            `objects.${object.id}.transform`
-          )
-        });
-        break;
-      case "car":
-        cars.push({
-          id: object.id,
-          position,
-          rotation: objectTransform.rotation.y,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
-          tiltZ: objectTransform.rotation.z
-        });
-        break;
-      case "street-light":
-        streetLights.push({
-          rotation: objectTransform.rotation.y,
-          id: object.id,
-          position,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
-        });
-        break;
-      case "crate":
-        crates.push({
-          id: object.id,
-          position,
-          size: uniformScale(objectTransform, `objects.${object.id}.transform`),
-          rotation: objectTransform.rotation.y
-        });
-        break;
-      case "traffic-cone":
-        cones.push({
-          id: object.id,
-          position,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
-          rotation: objectTransform.rotation.y
-        });
-        break;
-      case "tree":
-        trees.push({
-          id: object.id,
-          position,
-          rotation: objectTransform.rotation.y,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
-        });
-        break;
-      case "bush":
-        bushes.push({
-          id: object.id,
-          position,
-          rotation: objectTransform.rotation.y,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
-        });
-        break;
-      default: {
-        const unhandled = object.type;
-        throw new Error(`Unhandled level object type: ${String(unhandled)}`);
-      }
-    }
-  }
-  if (!shop) throw new Error("A level must contain one shop");
-  return {
-    seed: level.seed,
-    walls,
-    shop,
-    buildings,
-    cars,
-    streetLights,
-    crates,
-    cones,
-    trees,
-    bushes,
-    props,
-    spawnPoints: level.spawnPoints.map((spawn) => ({
-      position: copyVec3(spawn.position),
-      team: spawn.team
-    }))
-  };
-}
-function isRecord(value) {
-  return typeof value === "object" && value !== null;
-}
-function isFiniteNumber(value) {
-  return typeof value === "number" && Number.isFinite(value);
-}
-function validateVec3(value, path, diagnostics) {
-  if (!isRecord(value) || !isFiniteNumber(value.x) || !isFiniteNumber(value.y) || !isFiniteNumber(value.z)) {
-    diagnostics.push({
-      path,
-      message: "Expected a vector with finite x, y, and z values",
-      severity: "error"
-    });
-    return false;
-  }
-  return true;
-}
-function validateLevel(value) {
-  const diagnostics = [];
-  if (!isRecord(value)) {
-    return [{ path: "", message: "Expected a level object", severity: "error" }];
-  }
-  if (value.schemaVersion !== LEVEL_SCHEMA_VERSION) {
-    diagnostics.push({
-      path: "schemaVersion",
-      message: `Expected schema version ${LEVEL_SCHEMA_VERSION}`,
-      severity: "error"
-    });
-  }
-  if (typeof value.id !== "string" || value.id.trim() === "") {
-    diagnostics.push({
-      path: "id",
-      message: "Level ID must be a non-empty string",
-      severity: "error"
-    });
-  }
-  if (typeof value.name !== "string" || value.name.trim() === "") {
-    diagnostics.push({
-      path: "name",
-      message: "Level name must be a non-empty string",
-      severity: "error"
-    });
-  }
-  if (!isFiniteNumber(value.seed)) {
-    diagnostics.push({
-      path: "seed",
-      message: "Seed must be a finite number",
-      severity: "error"
-    });
-  }
-  if (!isFiniteNumber(value.groundSize) || value.groundSize <= 0) {
-    diagnostics.push({
-      path: "groundSize",
-      message: "Ground size must be a positive number",
-      severity: "error"
-    });
-  }
-  const objects = Array.isArray(value.objects) ? value.objects : [];
-  if (!Array.isArray(value.objects)) {
-    diagnostics.push({
-      path: "objects",
-      message: "Objects must be an array",
-      severity: "error"
-    });
-  }
-  const ids = /* @__PURE__ */ new Set();
-  let shopCount = 0;
-  let wallCount = 0;
-  objects.forEach((object, index) => {
-    const path = `objects[${index}]`;
-    if (!isRecord(object)) {
-      diagnostics.push({ path, message: "Expected an object record", severity: "error" });
-      return;
-    }
-    const id = object.id;
-    if (typeof id !== "string" || id.trim() === "") {
-      diagnostics.push({ path: `${path}.id`, message: "Object ID must be non-empty", severity: "error" });
-    } else if (ids.has(id)) {
-      diagnostics.push({ path: `${path}.id`, message: `Duplicate object ID "${id}"`, severity: "error" });
-    } else {
-      ids.add(id);
-    }
-    const type = object.type;
-    if (typeof type !== "string" || !LEVEL_OBJECT_TYPE_SET.has(type)) {
-      diagnostics.push({ path: `${path}.type`, message: "Unsupported object type", severity: "error" });
-      return;
-    }
-    if (type === "shop") shopCount += 1;
-    if (type === "wall") wallCount += 1;
-    const objectTransform = object.transform;
-    if (!isRecord(objectTransform) || !validateVec3(objectTransform.position, `${path}.transform.position`, diagnostics) || !validateVec3(objectTransform.rotation, `${path}.transform.rotation`, diagnostics) || !validateVec3(objectTransform.scale, `${path}.transform.scale`, diagnostics)) {
-      return;
-    }
-    if ((type === "trash-bag" || type === "oil-barrel" || type === "forklift" || type === "fence" || type === "fence-gate" || type === "tire-stack" || type === "fire-barrel" || type === "explosive-barrel" || type === "smoke-zone" || type === "alarm-zone" || type === "warning-light" || type === "cover-panel") && (Math.abs(objectTransform.rotation.x) > 1e-4 || Math.abs(objectTransform.rotation.z) > 1e-4)) {
-      diagnostics.push({
-        path: `${path}.transform.rotation`,
-        message: `${type} supports rotation around the Y axis only`,
-        severity: "error"
-      });
-    }
-    if ((type === "warehouse" || type === "tenement") && (Math.abs(objectTransform.rotation.x) > 1e-4 || Math.abs(objectTransform.rotation.z) > 1e-4)) {
-      diagnostics.push({
-        path: `${path}.transform.rotation`,
-        message: `${type} supports rotation around the Y axis only`,
-        severity: "error"
-      });
-    }
-    const position = objectTransform.position;
-    const scale = objectTransform.scale;
-    if (scale.x <= 0 || scale.y <= 0 || scale.z <= 0) {
-      diagnostics.push({
-        path: `${path}.transform.scale`,
-        message: "Scale values must be positive",
-        severity: "error"
-      });
-    }
-    if (isFiniteNumber(value.groundSize) && (Math.abs(position.x) > value.groundSize || Math.abs(position.z) > value.groundSize)) {
-      diagnostics.push({
-        path: `${path}.transform.position`,
-        message: "Object is outside the playable world bounds",
-        severity: "error"
-      });
-    }
-    if (type === "car" || type === "warehouse" || type === "tenement" || type === "street-light" || type === "crate" || type === "traffic-cone" || type === "tree" || type === "bush" || type === "trash-bag" || type === "oil-barrel" || type === "forklift" || type === "fence" || type === "fence-gate" || type === "tire-stack" || type === "fire-barrel" || type === "explosive-barrel" || type === "smoke-zone" || type === "alarm-zone" || type === "warning-light" || type === "cover-panel") {
-      if (Math.abs(scale.x - scale.y) > 1e-4 || Math.abs(scale.x - scale.z) > 1e-4) {
-        diagnostics.push({
-          path: `${path}.transform.scale`,
-          message: `${type} scale must be uniform`,
-          severity: "error"
-        });
-      }
-    }
-  });
-  if (wallCount < 4) {
-    diagnostics.push({
-      path: "objects",
-      message: "A playable level needs at least four boundary walls",
-      severity: "error"
-    });
-  }
-  if (shopCount !== 1) {
-    diagnostics.push({
-      path: "objects",
-      message: "A playable level needs exactly one shop",
-      severity: "error"
-    });
-  }
-  const spawns = Array.isArray(value.spawnPoints) ? value.spawnPoints : [];
-  if (!Array.isArray(value.spawnPoints)) {
-    diagnostics.push({
-      path: "spawnPoints",
-      message: "Spawn points must be an array",
-      severity: "error"
-    });
-  }
-  if (spawns.length === 0) {
-    diagnostics.push({
-      path: "spawnPoints",
-      message: "A playable level needs at least one spawn point",
-      severity: "error"
-    });
-  }
-  const spawnIds = /* @__PURE__ */ new Set();
-  const spawnsPerTeam = { blue: 0, red: 0 };
-  spawns.forEach((spawn, index) => {
-    const path = `spawnPoints[${index}]`;
-    if (!isRecord(spawn)) {
-      diagnostics.push({ path, message: "Expected a spawn point record", severity: "error" });
-      return;
-    }
-    if (typeof spawn.id !== "string" || spawn.id.trim() === "") {
-      diagnostics.push({ path: `${path}.id`, message: "Spawn ID must be non-empty", severity: "error" });
-    } else if (spawnIds.has(spawn.id)) {
-      diagnostics.push({ path: `${path}.id`, message: `Duplicate spawn ID "${spawn.id}"`, severity: "error" });
-    } else {
-      spawnIds.add(spawn.id);
-    }
-    if (!isTeam(spawn.team)) {
-      diagnostics.push({
-        path: `${path}.team`,
-        message: `Spawn team must be one of ${TEAMS.map((team) => `"${team}"`).join(", ")}`,
-        severity: "error"
-      });
-    } else {
-      spawnsPerTeam[spawn.team] += 1;
-    }
-    if (!validateVec3(spawn.position, `${path}.position`, diagnostics)) return;
-    if (isFiniteNumber(value.groundSize) && (Math.abs(spawn.position.x) > value.groundSize / 2 || Math.abs(spawn.position.z) > value.groundSize / 2)) {
-      diagnostics.push({
-        path: `${path}.position`,
-        message: "Spawn point is outside the playable ground",
-        severity: "error"
-      });
-    }
-  });
-  if (spawns.length > 0) {
-    for (const team of TEAMS) {
-      const count = spawnsPerTeam[team];
-      if (count === 0) {
-        diagnostics.push({
-          path: "spawnPoints",
-          message: `A playable level needs at least one ${team} spawn point`,
-          severity: "error"
-        });
-      } else if (count !== MAX_TEAM_SIZE) {
-        diagnostics.push({
-          path: "spawnPoints",
-          message: `Expected ${MAX_TEAM_SIZE} ${team} spawn points (one per player), found ${count}`,
-          severity: "warning"
-        });
-      }
-    }
-  }
-  if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return diagnostics;
-  try {
-    const level = value;
-    const map = mapFromLevel(level);
-    const colliders = [...solidColliders(map), ...movementOnlyColliders(map), ...initialInteractions(map.props).flatMap((s) => interactionBoxes(map.props.find((p) => p.id === s.id), s).map((box) => ({ box })))];
-    for (const spawn of level.spawnPoints) {
-      const playerBox = aabbFromCenterSize(spawn.position, PLAYER_SIZE);
-      if (colliders.some((collider) => aabbIntersects(playerBox, collider.box))) {
-        diagnostics.push({
-          path: `spawnPoints.${spawn.id}`,
-          message: "Spawn point overlaps gameplay collision",
-          severity: "error"
-        });
-      }
-    }
-  } catch (error) {
-    diagnostics.push({
-      path: "",
-      message: error instanceof Error ? error.message : "Level could not be compiled",
-      severity: "error"
-    });
-  }
-  return diagnostics;
-}
-function parseLevelDocument(input) {
-  const diagnostics = validateLevel(input);
-  const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
-  if (errors.length > 0) {
-    throw new Error(errors.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n"));
-  }
-  return input;
-}
-
-const DEFAULT_MATCH_RULES = {
-  killLimit: 30,
-  roundMs: 8 * 6e4,
-  roundEndMs: 8e3,
-  countdownMs: 5e3
-};
-const initialMatchState = () => ({
-  phase: "warmup",
-  phaseEndsAt: null,
-  result: null
-});
-const canPlayRound = (counts) => counts.blue > 0 && counts.red > 0;
-function roundWinner(scores) {
-  if (scores.blue === scores.red) return "draw";
-  return scores.blue > scores.red ? "blue" : "red";
-}
-const movementAllowed = (phase) => phase !== "countdown";
-const combatAllowed = (phase) => phase === "warmup" || phase === "active";
-function stepMatch(state, input, rules = DEFAULT_MATCH_RULES) {
-  const { now, teamCounts, teamScores } = input;
-  const playable = canPlayRound(teamCounts);
-  const expired = state.phaseEndsAt !== null && now >= state.phaseEndsAt;
-  const go = (to, phaseEndsAt, reset, result = null) => ({
-    state: { phase: to, phaseEndsAt, result },
-    transition: { from: state.phase, to, reset }
-  });
-  const stay = { state, transition: null };
-  switch (state.phase) {
-    case "warmup":
-      return playable ? go("countdown", now + rules.countdownMs, true) : stay;
-    case "countdown":
-      if (!playable) return go("warmup", null, false);
-      return expired ? go("active", now + rules.roundMs, false) : stay;
-    case "active": {
-      const limitReached = Math.max(teamScores.blue, teamScores.red) >= rules.killLimit;
-      if (!limitReached && !expired) return stay;
-      return go("round-end", now + rules.roundEndMs, false, {
-        winner: roundWinner(teamScores),
-        teamScores: { ...teamScores }
-      });
-    }
-    case "round-end":
-      if (!expired) return stay;
-      return playable ? go("countdown", now + rules.countdownMs, true) : go("warmup", null, true);
-    default: {
-      const unhandled = state.phase;
-      throw new Error(`Unhandled match phase: ${String(unhandled)}`);
-    }
-  }
-}
-
-const playerHitbox = (position, yaw) => ({
-  box: aabbFromCenterSize(position, PLAYER_SIZE),
-  yaw
-});
-const playerCollider = (position, yaw, tag) => ({ ...playerHitbox(position, yaw), tag });
 
 const GRENADE = {
   /** Velocity kept tangential to the surface after a bounce. */
@@ -1695,6 +1212,829 @@ function findPickupSpawnPosition(rng, blockers, playerPositions, attempts = 30, 
   }
   return null;
 }
+
+const TEAMS = ["blue", "red"];
+const MAX_TEAM_SIZE = 5;
+MAX_TEAM_SIZE * TEAMS.length;
+const isTeam = (value) => value === "blue" || value === "red";
+const emptyTeamScores = () => ({ blue: 0, red: 0 });
+function pickTeam(counts) {
+  const blueOpen = counts.blue < MAX_TEAM_SIZE;
+  const redOpen = counts.red < MAX_TEAM_SIZE;
+  if (!blueOpen && !redOpen) return null;
+  if (!redOpen) return "blue";
+  if (!blueOpen) return "red";
+  return counts.red < counts.blue ? "red" : "blue";
+}
+
+var __defProp$5 = Object.defineProperty;
+var __defNormalProp$5 = (obj, key, value) => key in obj ? __defProp$5(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __publicField$5 = (obj, key, value) => __defNormalProp$5(obj, typeof key !== "symbol" ? key + "" : key, value);
+const MONEY_SPAWN_INTERVAL = 60;
+const MONEY_BAG_LIFETIME = 45;
+const MONEY_LATE_ROUND_MS = 2 * 6e4;
+const MONEY_BAG_REACH = PICKUP_REACH;
+const MONEY_BAG_HEIGHT = 0.5;
+const BANK_ZONE_RADIUS = 3;
+const BANK_SCORE = 250;
+const MONEY_BAG_VALUES = [
+  { value: 250, weight: 0.5 },
+  { value: 500, weight: 0.35 },
+  { value: 1e3, weight: 0.15 }
+];
+function rollBagValue(rng, lateRound) {
+  const total = MONEY_BAG_VALUES.reduce((sum, entry) => sum + entry.weight, 0);
+  let roll = rng.next() * total;
+  let value = MONEY_BAG_VALUES[MONEY_BAG_VALUES.length - 1].value;
+  for (const entry of MONEY_BAG_VALUES) {
+    roll -= entry.weight;
+    if (roll < 0) {
+      value = entry.value;
+      break;
+    }
+  }
+  return lateRound ? value * 2 : value;
+}
+const distanceXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const inBankZone = (position, zone) => distanceXZ(position, zone.position) <= zone.radius;
+const isWithinBagReach = (playerPosition, bagPosition) => distanceXZ(playerPosition, bagPosition) <= MONEY_BAG_REACH;
+const isLateRound = (now, roundEndsAt) => roundEndsAt !== null && roundEndsAt - now <= MONEY_LATE_ROUND_MS;
+const centroid = (points) => {
+  const sum = points.reduce((acc, p) => vec3(acc.x + p.x, acc.y + p.y, acc.z + p.z), vec3(0, 0, 0));
+  const n = Math.max(1, points.length);
+  return vec3(sum.x / n, sum.y / n, sum.z / n);
+};
+const SPAWN_CANDIDATES = [
+  { along: 0.5, across: 0 },
+  { along: 0.5, across: 8 },
+  { along: 0.5, across: -8 },
+  { along: 0.35, across: 4 },
+  { along: 0.65, across: -4 },
+  { along: 0.35, across: -4 },
+  { along: 0.65, across: 4 }
+];
+const SPAWN_BANK_CLEARANCE = 12;
+const SPAWN_SPACING = 5;
+function deriveMoneyRunLayout(map, nav) {
+  const bankZones = {};
+  for (const team of TEAMS) {
+    const points = spawnPointsFor(team, map.spawnPoints).map((p) => p.position);
+    const centre = centroid(points);
+    const cell = nav.nearestWalkable(centre);
+    const position = cell ? nav.toWorld(cell, MONEY_BAG_HEIGHT) : vec3(centre.x, MONEY_BAG_HEIGHT, centre.z);
+    bankZones[team] = { team, position, radius: BANK_ZONE_RADIUS };
+  }
+  const blue = bankZones.blue.position;
+  const red = bankZones.red.position;
+  const dx = red.x - blue.x;
+  const dz = red.z - blue.z;
+  const length = Math.hypot(dx, dz) || 1;
+  const side = vec3(-dz / length, 0, dx / length);
+  const spawns = [];
+  for (const { along, across } of SPAWN_CANDIDATES) {
+    const guess = vec3(
+      blue.x + dx * along + side.x * across,
+      MONEY_BAG_HEIGHT,
+      blue.z + dz * along + side.z * across
+    );
+    const cell = nav.nearestWalkable(guess);
+    if (!cell) continue;
+    const position = nav.toWorld(cell, MONEY_BAG_HEIGHT);
+    if (distanceXZ(position, blue) < SPAWN_BANK_CLEARANCE) continue;
+    if (distanceXZ(position, red) < SPAWN_BANK_CLEARANCE) continue;
+    if (spawns.some((s) => distanceXZ(s.position, position) < SPAWN_SPACING)) continue;
+    if (!nav.findPath(blue, position) || !nav.findPath(red, position)) continue;
+    spawns.push({ id: `money-spawn-${spawns.length}`, position });
+  }
+  if (spawns.length === 0) {
+    const mid = vec3(blue.x + dx / 2, MONEY_BAG_HEIGHT, blue.z + dz / 2);
+    const cell = nav.nearestWalkable(mid);
+    spawns.push({ id: "money-spawn-0", position: cell ? nav.toWorld(cell, MONEY_BAG_HEIGHT) : mid });
+  }
+  return { spawns, bankZones };
+}
+class MoneyRun {
+  constructor(layout, rng) {
+    __publicField$5(this, "layout", layout);
+    __publicField$5(this, "rng", rng);
+    __publicField$5(this, "bags", /* @__PURE__ */ new Map());
+    /** Money banked per team this round: the mode's objective score. */
+    __publicField$5(this, "banked", emptyTeamScores());
+    __publicField$5(this, "nextBagId", 1);
+    /** Seconds until the next spawn attempt. */
+    __publicField$5(this, "spawnIn", MONEY_SPAWN_INTERVAL);
+    /** Spawns each holding a bag nobody has touched yet, by spawn id. */
+    __publicField$5(this, "untouched", /* @__PURE__ */ new Map());
+  }
+  /** A new round: no bags, nothing banked, the cadence starts over. */
+  reset() {
+    this.bags.clear();
+    this.untouched.clear();
+    this.banked.blue = 0;
+    this.banked.red = 0;
+    this.spawnIn = MONEY_SPAWN_INTERVAL;
+  }
+  /** The bag `playerId` carries, if any. */
+  carriedBy(playerId) {
+    for (const bag of this.bags.values()) {
+      if (bag.state.kind === "carried" && bag.state.carrierId === playerId) return bag;
+    }
+    return void 0;
+  }
+  snapshot() {
+    return [...this.bags.values()].map(cloneBag);
+  }
+  /** Advance by `dt` seconds: spawn on cadence, bank carriers in their zone, expire dropped bags. */
+  tick(dt, ctx) {
+    const events = [];
+    if (ctx.active) {
+      this.spawnIn -= dt;
+      if (this.spawnIn <= 0) {
+        this.spawnIn += MONEY_SPAWN_INTERVAL;
+        const spawned = this.spawn(ctx.now, ctx.roundEndsAt);
+        if (spawned) events.push(spawned);
+      }
+      for (const player of ctx.players) {
+        if (!player.alive || !player.position) continue;
+        const bag = this.carriedBy(player.id);
+        if (!bag) continue;
+        if (inBankZone(player.position, this.layout.bankZones[player.team])) {
+          events.push(this.bank(bag, player));
+        }
+      }
+    }
+    for (const bag of this.bags.values()) {
+      if (bag.state.kind === "loose" && bag.state.expiresAt !== null && ctx.now >= bag.state.expiresAt) {
+        this.bags.delete(bag.id);
+        events.push({ type: "expired", bagId: bag.id });
+      }
+    }
+    return events;
+  }
+  /**
+   * `player` wants bag `bagId`. Granted when the bag is loose and within
+   * reach, the player is alive and carrying nothing. Either team may take
+   * any loose bag.
+   */
+  claim(player, bagId) {
+    const bag = this.bags.get(bagId);
+    if (!bag || bag.state.kind !== "loose") return null;
+    if (!player.alive || !player.position) return null;
+    if (this.carriedBy(player.id)) return null;
+    if (!isWithinBagReach(player.position, bag.state.position)) return null;
+    this.forgetUntouched(bag.id);
+    bag.state = { kind: "carried", carrierId: player.id };
+    return { type: "taken", bagId: bag.id, playerId: player.id, value: bag.value };
+  }
+  /**
+   * The bag `playerId` carries (if any) falls to the ground at `position`
+   * and starts its lifetime. Death, leaving and the drop intent all land here.
+   */
+  drop(playerId, position, now, reason) {
+    const bag = this.carriedBy(playerId);
+    if (!bag) return null;
+    const resting = vec3(position.x, MONEY_BAG_HEIGHT, position.z);
+    bag.state = { kind: "loose", position: resting, expiresAt: now + MONEY_BAG_LIFETIME * 1e3 };
+    return { type: "dropped", bagId: bag.id, playerId, position: { ...resting }, reason };
+  }
+  /**
+   * Put a bag on a free spawn: one with no untouched bag on it. Skips the
+   * beat (returns null) when every spawn is still holding its last bag.
+   */
+  spawn(now, roundEndsAt) {
+    const free = this.layout.spawns.filter((s) => !this.untouched.has(s.id));
+    if (free.length === 0) return null;
+    const spawn = free[this.rng.int(free.length)];
+    const bag = {
+      id: `bag-${this.nextBagId++}`,
+      value: rollBagValue(this.rng, isLateRound(now, roundEndsAt)),
+      state: { kind: "loose", position: { ...spawn.position }, expiresAt: null }
+    };
+    this.bags.set(bag.id, bag);
+    this.untouched.set(spawn.id, bag.id);
+    return { type: "spawned", bag: cloneBag(bag) };
+  }
+  bank(bag, player) {
+    this.bags.delete(bag.id);
+    this.banked[player.team] += bag.value;
+    return {
+      type: "banked",
+      bagId: bag.id,
+      playerId: player.id,
+      team: player.team,
+      value: bag.value,
+      banked: { ...this.banked }
+    };
+  }
+  forgetUntouched(bagId) {
+    for (const [spawnId, id] of this.untouched) {
+      if (id === bagId) this.untouched.delete(spawnId);
+    }
+  }
+}
+const cloneBag = (bag) => ({
+  id: bag.id,
+  value: bag.value,
+  state: bag.state.kind === "loose" ? { kind: "loose", position: { ...bag.state.position }, expiresAt: bag.state.expiresAt } : { kind: "carried", carrierId: bag.state.carrierId }
+});
+
+const LEVEL_SCHEMA_VERSION = 2;
+const LEVEL_OBJECT_TYPES = [
+  "wall",
+  "shop",
+  "warehouse",
+  "tenement",
+  "car",
+  "street-light",
+  "crate",
+  "traffic-cone",
+  "tree",
+  "bush",
+  ...PROP_TYPES
+];
+const LEVEL_OBJECT_TYPE_SET = new Set(LEVEL_OBJECT_TYPES);
+const copyVec3 = (value) => ({
+  x: value.x,
+  y: value.y,
+  z: value.z
+});
+function asVec3(objectTransform) {
+  return copyVec3(objectTransform.position);
+}
+function uniformScale(objectTransform, path) {
+  const { x, y, z } = objectTransform.scale;
+  if (Math.abs(x - y) > 1e-4 || Math.abs(x - z) > 1e-4) {
+    throw new Error(`${path}.scale must be uniform`);
+  }
+  return x;
+}
+function mapFromLevel(level) {
+  const walls = [];
+  let shop;
+  const buildings = [];
+  const cars = [];
+  const streetLights = [];
+  const crates = [];
+  const cones = [];
+  const trees = [];
+  const bushes = [];
+  const props = [];
+  for (const object of level.objects) {
+    const objectTransform = object.transform;
+    const position = asVec3(objectTransform);
+    switch (object.type) {
+      case "tire-stack":
+      case "fire-barrel":
+      case "explosive-barrel":
+      case "smoke-zone":
+      case "alarm-zone":
+      case "warning-light":
+      case "cover-panel":
+      case "fence":
+      case "fence-gate":
+      case "trash-bag":
+      case "oil-barrel":
+      case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
+      case "forklift":
+        props.push({
+          id: object.id,
+          type: object.type,
+          position,
+          rotation: objectTransform.rotation.y,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
+        });
+        break;
+      case "wall":
+        walls.push({
+          id: object.id,
+          box: aabbFromCenterSize(position, copyVec3(objectTransform.scale))
+        });
+        break;
+      case "shop":
+        if (shop) throw new Error("A level can contain only one shop");
+        shop = {
+          id: object.id,
+          position,
+          size: {
+            x: SHOP_SIZE.x * objectTransform.scale.x,
+            y: SHOP_SIZE.y * objectTransform.scale.y,
+            z: SHOP_SIZE.z * objectTransform.scale.z
+          }
+        };
+        break;
+      case "warehouse":
+      case "tenement":
+        buildings.push({
+          id: object.id,
+          type: object.type,
+          position,
+          rotation: objectTransform.rotation.y,
+          scale: uniformScale(
+            objectTransform,
+            `objects.${object.id}.transform`
+          )
+        });
+        break;
+      case "car":
+        cars.push({
+          id: object.id,
+          position,
+          rotation: objectTransform.rotation.y,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
+          tiltZ: objectTransform.rotation.z
+        });
+        break;
+      case "street-light":
+        streetLights.push({
+          rotation: objectTransform.rotation.y,
+          id: object.id,
+          position,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
+        });
+        break;
+      case "crate":
+        crates.push({
+          id: object.id,
+          position,
+          size: uniformScale(objectTransform, `objects.${object.id}.transform`),
+          rotation: objectTransform.rotation.y
+        });
+        break;
+      case "traffic-cone":
+        cones.push({
+          id: object.id,
+          position,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
+          rotation: objectTransform.rotation.y
+        });
+        break;
+      case "tree":
+        trees.push({
+          id: object.id,
+          position,
+          rotation: objectTransform.rotation.y,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
+        });
+        break;
+      case "bush":
+        bushes.push({
+          id: object.id,
+          position,
+          rotation: objectTransform.rotation.y,
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`)
+        });
+        break;
+      default: {
+        const unhandled = object.type;
+        throw new Error(`Unhandled level object type: ${String(unhandled)}`);
+      }
+    }
+  }
+  if (!shop) throw new Error("A level must contain one shop");
+  const map = {
+    seed: level.seed,
+    walls,
+    shop,
+    buildings,
+    cars,
+    streetLights,
+    crates,
+    cones,
+    trees,
+    bushes,
+    props,
+    spawnPoints: level.spawnPoints.map((spawn) => ({
+      position: copyVec3(spawn.position),
+      team: spawn.team
+    }))
+  };
+  if (level.moneyRun) map.moneyRun = moneyRunFromLevel(level.moneyRun);
+  return map;
+}
+function moneyRunFromLevel(authored) {
+  const bankZones = {};
+  for (const zone of authored.bankZones) {
+    bankZones[zone.team] = {
+      team: zone.team,
+      position: copyVec3(zone.position),
+      radius: zone.radius ?? BANK_ZONE_RADIUS
+    };
+  }
+  return {
+    spawns: authored.spawns.map((spawn) => ({ id: spawn.id, position: copyVec3(spawn.position) })),
+    bankZones
+  };
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null;
+}
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function validateVec3(value, path, diagnostics) {
+  if (!isRecord(value) || !isFiniteNumber(value.x) || !isFiniteNumber(value.y) || !isFiniteNumber(value.z)) {
+    diagnostics.push({
+      path,
+      message: "Expected a vector with finite x, y, and z values",
+      severity: "error"
+    });
+    return false;
+  }
+  return true;
+}
+function validateLevel(value) {
+  const diagnostics = [];
+  if (!isRecord(value)) {
+    return [{ path: "", message: "Expected a level object", severity: "error" }];
+  }
+  if (value.schemaVersion !== LEVEL_SCHEMA_VERSION) {
+    diagnostics.push({
+      path: "schemaVersion",
+      message: `Expected schema version ${LEVEL_SCHEMA_VERSION}`,
+      severity: "error"
+    });
+  }
+  if (typeof value.id !== "string" || value.id.trim() === "") {
+    diagnostics.push({
+      path: "id",
+      message: "Level ID must be a non-empty string",
+      severity: "error"
+    });
+  }
+  if (typeof value.name !== "string" || value.name.trim() === "") {
+    diagnostics.push({
+      path: "name",
+      message: "Level name must be a non-empty string",
+      severity: "error"
+    });
+  }
+  if (!isFiniteNumber(value.seed)) {
+    diagnostics.push({
+      path: "seed",
+      message: "Seed must be a finite number",
+      severity: "error"
+    });
+  }
+  if (!isFiniteNumber(value.groundSize) || value.groundSize <= 0) {
+    diagnostics.push({
+      path: "groundSize",
+      message: "Ground size must be a positive number",
+      severity: "error"
+    });
+  }
+  const objects = Array.isArray(value.objects) ? value.objects : [];
+  if (!Array.isArray(value.objects)) {
+    diagnostics.push({
+      path: "objects",
+      message: "Objects must be an array",
+      severity: "error"
+    });
+  }
+  const ids = /* @__PURE__ */ new Set();
+  let shopCount = 0;
+  let wallCount = 0;
+  objects.forEach((object, index) => {
+    const path = `objects[${index}]`;
+    if (!isRecord(object)) {
+      diagnostics.push({ path, message: "Expected an object record", severity: "error" });
+      return;
+    }
+    const id = object.id;
+    if (typeof id !== "string" || id.trim() === "") {
+      diagnostics.push({ path: `${path}.id`, message: "Object ID must be non-empty", severity: "error" });
+    } else if (ids.has(id)) {
+      diagnostics.push({ path: `${path}.id`, message: `Duplicate object ID "${id}"`, severity: "error" });
+    } else {
+      ids.add(id);
+    }
+    const type = object.type;
+    if (typeof type !== "string" || !LEVEL_OBJECT_TYPE_SET.has(type)) {
+      diagnostics.push({ path: `${path}.type`, message: "Unsupported object type", severity: "error" });
+      return;
+    }
+    if (type === "shop") shopCount += 1;
+    if (type === "wall") wallCount += 1;
+    const objectTransform = object.transform;
+    if (!isRecord(objectTransform) || !validateVec3(objectTransform.position, `${path}.transform.position`, diagnostics) || !validateVec3(objectTransform.rotation, `${path}.transform.rotation`, diagnostics) || !validateVec3(objectTransform.scale, `${path}.transform.scale`, diagnostics)) {
+      return;
+    }
+    if ((type === "trash-bag" || type === "oil-barrel" || type === "forklift" || type === "fence" || type === "fence-gate" || type === "tire-stack" || type === "fire-barrel" || type === "explosive-barrel" || type === "smoke-zone" || type === "alarm-zone" || type === "warning-light" || type === "cover-panel") && (Math.abs(objectTransform.rotation.x) > 1e-4 || Math.abs(objectTransform.rotation.z) > 1e-4)) {
+      diagnostics.push({
+        path: `${path}.transform.rotation`,
+        message: `${type} supports rotation around the Y axis only`,
+        severity: "error"
+      });
+    }
+    if ((type === "warehouse" || type === "tenement") && (Math.abs(objectTransform.rotation.x) > 1e-4 || Math.abs(objectTransform.rotation.z) > 1e-4)) {
+      diagnostics.push({
+        path: `${path}.transform.rotation`,
+        message: `${type} supports rotation around the Y axis only`,
+        severity: "error"
+      });
+    }
+    const position = objectTransform.position;
+    const scale = objectTransform.scale;
+    if (scale.x <= 0 || scale.y <= 0 || scale.z <= 0) {
+      diagnostics.push({
+        path: `${path}.transform.scale`,
+        message: "Scale values must be positive",
+        severity: "error"
+      });
+    }
+    if (isFiniteNumber(value.groundSize) && (Math.abs(position.x) > value.groundSize || Math.abs(position.z) > value.groundSize)) {
+      diagnostics.push({
+        path: `${path}.transform.position`,
+        message: "Object is outside the playable world bounds",
+        severity: "error"
+      });
+    }
+    if (type === "car" || type === "warehouse" || type === "tenement" || type === "street-light" || type === "crate" || type === "traffic-cone" || type === "tree" || type === "bush" || type === "trash-bag" || type === "oil-barrel" || type === "forklift" || type === "fence" || type === "fence-gate" || type === "tire-stack" || type === "fire-barrel" || type === "explosive-barrel" || type === "smoke-zone" || type === "alarm-zone" || type === "warning-light" || type === "cover-panel") {
+      if (Math.abs(scale.x - scale.y) > 1e-4 || Math.abs(scale.x - scale.z) > 1e-4) {
+        diagnostics.push({
+          path: `${path}.transform.scale`,
+          message: `${type} scale must be uniform`,
+          severity: "error"
+        });
+      }
+    }
+  });
+  if (wallCount < 4) {
+    diagnostics.push({
+      path: "objects",
+      message: "A playable level needs at least four boundary walls",
+      severity: "error"
+    });
+  }
+  if (shopCount !== 1) {
+    diagnostics.push({
+      path: "objects",
+      message: "A playable level needs exactly one shop",
+      severity: "error"
+    });
+  }
+  const spawns = Array.isArray(value.spawnPoints) ? value.spawnPoints : [];
+  if (!Array.isArray(value.spawnPoints)) {
+    diagnostics.push({
+      path: "spawnPoints",
+      message: "Spawn points must be an array",
+      severity: "error"
+    });
+  }
+  if (spawns.length === 0) {
+    diagnostics.push({
+      path: "spawnPoints",
+      message: "A playable level needs at least one spawn point",
+      severity: "error"
+    });
+  }
+  const spawnIds = /* @__PURE__ */ new Set();
+  const spawnsPerTeam = { blue: 0, red: 0 };
+  spawns.forEach((spawn, index) => {
+    const path = `spawnPoints[${index}]`;
+    if (!isRecord(spawn)) {
+      diagnostics.push({ path, message: "Expected a spawn point record", severity: "error" });
+      return;
+    }
+    if (typeof spawn.id !== "string" || spawn.id.trim() === "") {
+      diagnostics.push({ path: `${path}.id`, message: "Spawn ID must be non-empty", severity: "error" });
+    } else if (spawnIds.has(spawn.id)) {
+      diagnostics.push({ path: `${path}.id`, message: `Duplicate spawn ID "${spawn.id}"`, severity: "error" });
+    } else {
+      spawnIds.add(spawn.id);
+    }
+    if (!isTeam(spawn.team)) {
+      diagnostics.push({
+        path: `${path}.team`,
+        message: `Spawn team must be one of ${TEAMS.map((team) => `"${team}"`).join(", ")}`,
+        severity: "error"
+      });
+    } else {
+      spawnsPerTeam[spawn.team] += 1;
+    }
+    if (!validateVec3(spawn.position, `${path}.position`, diagnostics)) return;
+    if (isFiniteNumber(value.groundSize) && (Math.abs(spawn.position.x) > value.groundSize / 2 || Math.abs(spawn.position.z) > value.groundSize / 2)) {
+      diagnostics.push({
+        path: `${path}.position`,
+        message: "Spawn point is outside the playable ground",
+        severity: "error"
+      });
+    }
+  });
+  if (spawns.length > 0) {
+    for (const team of TEAMS) {
+      const count = spawnsPerTeam[team];
+      if (count === 0) {
+        diagnostics.push({
+          path: "spawnPoints",
+          message: `A playable level needs at least one ${team} spawn point`,
+          severity: "error"
+        });
+      } else if (count !== MAX_TEAM_SIZE) {
+        diagnostics.push({
+          path: "spawnPoints",
+          message: `Expected ${MAX_TEAM_SIZE} ${team} spawn points (one per player), found ${count}`,
+          severity: "warning"
+        });
+      }
+    }
+  }
+  if (value.moneyRun !== void 0) validateMoneyRun(value.moneyRun, value.groundSize, diagnostics);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return diagnostics;
+  try {
+    const level = value;
+    const map = mapFromLevel(level);
+    const colliders = [...solidColliders(map), ...movementOnlyColliders(map), ...initialInteractions(map.props).flatMap((s) => interactionBoxes(map.props.find((p) => p.id === s.id), s).map((box) => ({ box })))];
+    for (const spawn of level.spawnPoints) {
+      const playerBox = aabbFromCenterSize(spawn.position, PLAYER_SIZE);
+      if (colliders.some((collider) => aabbIntersects(playerBox, collider.box))) {
+        diagnostics.push({
+          path: `spawnPoints.${spawn.id}`,
+          message: "Spawn point overlaps gameplay collision",
+          severity: "error"
+        });
+      }
+    }
+  } catch (error) {
+    diagnostics.push({
+      path: "",
+      message: error instanceof Error ? error.message : "Level could not be compiled",
+      severity: "error"
+    });
+  }
+  return diagnostics;
+}
+function validateMoneyRun(value, groundSize, diagnostics) {
+  if (!isRecord(value)) {
+    diagnostics.push({ path: "moneyRun", message: "Expected a Money Run record", severity: "error" });
+    return;
+  }
+  const onGround = (position) => !isFiniteNumber(groundSize) || Math.abs(position.x) <= groundSize / 2 && Math.abs(position.z) <= groundSize / 2;
+  const spawns = Array.isArray(value.spawns) ? value.spawns : [];
+  if (!Array.isArray(value.spawns) || spawns.length === 0) {
+    diagnostics.push({
+      path: "moneyRun.spawns",
+      message: "Money Run needs at least one money spawn",
+      severity: "error"
+    });
+  }
+  const spawnIds = /* @__PURE__ */ new Set();
+  spawns.forEach((spawn, index) => {
+    const path = `moneyRun.spawns[${index}]`;
+    if (!isRecord(spawn)) {
+      diagnostics.push({ path, message: "Expected a money spawn record", severity: "error" });
+      return;
+    }
+    if (typeof spawn.id !== "string" || spawn.id.trim() === "") {
+      diagnostics.push({ path: `${path}.id`, message: "Money spawn ID must be non-empty", severity: "error" });
+    } else if (spawnIds.has(spawn.id)) {
+      diagnostics.push({ path: `${path}.id`, message: `Duplicate money spawn ID "${spawn.id}"`, severity: "error" });
+    } else {
+      spawnIds.add(spawn.id);
+    }
+    if (validateVec3(spawn.position, `${path}.position`, diagnostics) && !onGround(spawn.position)) {
+      diagnostics.push({ path: `${path}.position`, message: "Money spawn is outside the playable ground", severity: "error" });
+    }
+  });
+  const zones = Array.isArray(value.bankZones) ? value.bankZones : [];
+  if (!Array.isArray(value.bankZones)) {
+    diagnostics.push({ path: "moneyRun.bankZones", message: "Bank zones must be an array", severity: "error" });
+  }
+  const zonesPerTeam = { blue: 0, red: 0 };
+  zones.forEach((zone, index) => {
+    const path = `moneyRun.bankZones[${index}]`;
+    if (!isRecord(zone)) {
+      diagnostics.push({ path, message: "Expected a bank zone record", severity: "error" });
+      return;
+    }
+    if (!isTeam(zone.team)) {
+      diagnostics.push({
+        path: `${path}.team`,
+        message: `Bank zone team must be one of ${TEAMS.map((team) => `"${team}"`).join(", ")}`,
+        severity: "error"
+      });
+    } else {
+      zonesPerTeam[zone.team] += 1;
+    }
+    if (zone.radius !== void 0 && (!isFiniteNumber(zone.radius) || zone.radius <= 0)) {
+      diagnostics.push({ path: `${path}.radius`, message: "Bank zone radius must be positive", severity: "error" });
+    }
+    if (validateVec3(zone.position, `${path}.position`, diagnostics) && !onGround(zone.position)) {
+      diagnostics.push({ path: `${path}.position`, message: "Bank zone is outside the playable ground", severity: "error" });
+    }
+  });
+  for (const team of TEAMS) {
+    if (zonesPerTeam[team] !== 1) {
+      diagnostics.push({
+        path: "moneyRun.bankZones",
+        message: `Money Run needs exactly one ${team} bank zone, found ${zonesPerTeam[team]}`,
+        severity: "error"
+      });
+    }
+  }
+}
+function parseLevelDocument(input) {
+  const diagnostics = validateLevel(input);
+  const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+  if (errors.length > 0) {
+    throw new Error(errors.map((diagnostic) => `${diagnostic.path}: ${diagnostic.message}`).join("\n"));
+  }
+  return input;
+}
+
+const DEATHMATCH_RULES = {
+  mode: "deathmatch",
+  scoreLimit: 30,
+  roundMs: 8 * 6e4,
+  roundEndMs: 8e3,
+  countdownMs: 5e3
+};
+const MONEY_RUN_RULES = {
+  mode: "money-run",
+  scoreLimit: null,
+  roundMs: 8 * 6e4,
+  roundEndMs: 8e3,
+  countdownMs: 5e3
+};
+const DEFAULT_MATCH_RULES = DEATHMATCH_RULES;
+function matchRulesFor(mode) {
+  switch (mode) {
+    case "deathmatch":
+      return DEATHMATCH_RULES;
+    case "money-run":
+      return MONEY_RUN_RULES;
+    default: {
+      const unhandled = mode;
+      throw new Error(`Unhandled match mode: ${String(unhandled)}`);
+    }
+  }
+}
+const initialMatchState = () => ({
+  phase: "warmup",
+  phaseEndsAt: null,
+  result: null
+});
+const canPlayRound = (counts) => counts.blue > 0 && counts.red > 0;
+function roundWinner(objectiveScores, teamScores = objectiveScores) {
+  const lead = leader(objectiveScores) ?? leader(teamScores);
+  return lead ?? "draw";
+}
+const leader = (scores) => {
+  if (scores.blue === scores.red) return null;
+  return scores.blue > scores.red ? "blue" : "red";
+};
+const movementAllowed = (phase) => phase !== "countdown";
+const combatAllowed = (phase) => phase === "warmup" || phase === "active";
+function stepMatch(state, input, rules = DEFAULT_MATCH_RULES) {
+  const { now, teamCounts, teamScores, objectiveScores } = input;
+  const playable = canPlayRound(teamCounts);
+  const expired = state.phaseEndsAt !== null && now >= state.phaseEndsAt;
+  const go = (to, phaseEndsAt, reset, result = null) => ({
+    state: { phase: to, phaseEndsAt, result },
+    transition: { from: state.phase, to, reset }
+  });
+  const stay = { state, transition: null };
+  switch (state.phase) {
+    case "warmup":
+      return playable ? go("countdown", now + rules.countdownMs, true) : stay;
+    case "countdown":
+      if (!playable) return go("warmup", null, false);
+      return expired ? go("active", now + rules.roundMs, false) : stay;
+    case "active": {
+      const limitReached = rules.scoreLimit !== null && Math.max(objectiveScores.blue, objectiveScores.red) >= rules.scoreLimit;
+      if (!limitReached && !expired) return stay;
+      return go("round-end", now + rules.roundEndMs, false, {
+        winner: roundWinner(objectiveScores, teamScores),
+        teamScores: { ...teamScores },
+        objectiveScores: { ...objectiveScores }
+      });
+    }
+    case "round-end":
+      if (!expired) return stay;
+      return playable ? go("countdown", now + rules.countdownMs, true) : go("warmup", null, true);
+    default: {
+      const unhandled = state.phase;
+      throw new Error(`Unhandled match phase: ${String(unhandled)}`);
+    }
+  }
+}
+
+const playerHitbox = (position, yaw) => ({
+  box: aabbFromCenterSize(position, PLAYER_SIZE),
+  yaw
+});
+const playerCollider = (position, yaw, tag) => ({ ...playerHitbox(position, yaw), tag });
 
 var __defProp$4 = Object.defineProperty;
 var __defNormalProp$4 = (obj, key, value) => key in obj ? __defProp$4(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
@@ -2347,6 +2687,12 @@ function interactionCenter(spec) {
 var __defProp$2 = Object.defineProperty;
 var __defNormalProp$2 = (obj, key, value) => key in obj ? __defProp$2(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField$2 = (obj, key, value) => __defNormalProp$2(obj, typeof key !== "symbol" ? key + "" : key, value);
+const moneyPlayer = (player) => ({
+  id: player.id,
+  team: player.team,
+  alive: player.status === "alive",
+  position: player.position
+});
 const KILL_SCORE = 100;
 const CAR_CONTACT_DPS = 20;
 const FIRE_RATE_TOLERANCE = 0.85;
@@ -2385,6 +2731,8 @@ class GameRoom {
     __publicField$2(this, "crates", /* @__PURE__ */ new Map());
     /** Pickups lying in the world keyed by pickup id. */
     __publicField$2(this, "pickups", /* @__PURE__ */ new Map());
+    /** The bags and banks; only a Money Run room has one. */
+    __publicField$2(this, "money");
     __publicField$2(this, "clock");
     __publicField$2(this, "rng");
     __publicField$2(this, "matchRules");
@@ -2403,11 +2751,18 @@ class GameRoom {
     this.clock = options.clock ?? Date.now;
     this.rng = new Rng(options.seed ?? Date.now() & 4294967295);
     this.map = options.map ?? generateMap();
-    this.matchRules = options.matchRules ?? DEFAULT_MATCH_RULES;
+    this.matchRules = options.matchRules ?? matchRulesFor(options.mode ?? "deathmatch");
     this.staticColliders = solidColliders(this.map);
     this.interactions = new InteractiveWorld(this.map.props);
+    this.money = this.matchRules.mode === "money-run" ? this.createMoneyRun() : null;
     this.resetCrates();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+  }
+  /** The level's authored Money Run places, or ones derived from its spawns and nav grid. */
+  createMoneyRun() {
+    this.pickupNavigation ?? (this.pickupNavigation = NavGrid.forMap(this.map));
+    const layout = this.map.moneyRun ?? deriveMoneyRunLayout(this.map, this.pickupNavigation);
+    return new MoneyRun(layout, this.rng);
   }
   /** What `GET /leaderboard` serves. */
   leaderboardResponse() {
@@ -2422,6 +2777,7 @@ class GameRoom {
     return {
       id: this.id,
       name: this.name,
+      mode: this.matchRules.mode,
       players: this.teamCounts(),
       teamSize: MAX_TEAM_SIZE,
       phase: this.match.phase
@@ -2478,7 +2834,8 @@ class GameRoom {
         ...point,
         position: { ...point.position }
       })),
-      match: { phase: this.match.phase }
+      match: { phase: this.match.phase },
+      money: this.money ? { layout: this.money.layout, bags: this.money.snapshot() } : null
     };
   }
   /** A transport-level connection was established; the player has not joined yet. */
@@ -2494,6 +2851,8 @@ class GameRoom {
    * connection dropped. Remove them if they had joined.
    */
   leave(playerId) {
+    const leaving = this.players.get(playerId);
+    if (leaving?.position) this.dropMoney(playerId, leaving.position, "leave");
     const wasPlaying = this.players.delete(playerId);
     delete this.leaderBoard[playerId];
     if (!wasPlaying) return;
@@ -2539,6 +2898,12 @@ class GameRoom {
       case GAME_EVENTS.GRENADE.THROW:
         this.handleGrenadeThrow(playerId, payload);
         break;
+      case GAME_EVENTS.MONEY.CLAIM:
+        this.handleMoneyClaim(playerId, payload);
+        break;
+      case GAME_EVENTS.MONEY.DROP:
+        this.handleMoneyDrop(playerId);
+        break;
       default: {
         const unhandled = event;
         throw new Error(`Unhandled intent: ${String(unhandled)}`);
@@ -2557,6 +2922,7 @@ class GameRoom {
     this.stepClouds(dt);
     this.stepCarContact(dt);
     this.stepPickups(dt, now);
+    this.stepMoney(dt, now);
     this.stepMatch(now);
     this.transport.broadcast(GAME_EVENTS.WORLD.SNAPSHOT, {
       tick: this.tickCount,
@@ -2565,15 +2931,101 @@ class GameRoom {
       grenades: this.snapshotGrenades(),
       clouds: this.snapshotClouds(),
       interactions: this.interactions.snapshot(),
-      match: this.snapshotMatch()
+      match: this.snapshotMatch(),
+      ...this.money ? { money: this.money.snapshot() } : {}
     });
+  }
+  // ---- money run ---------------------------------------------------------
+  /** Spawn, bank and expire bags for this tick, and tell everyone what happened. */
+  stepMoney(dt, now) {
+    if (!this.money) return;
+    const active = this.match.phase === "active";
+    const events = this.money.tick(dt, {
+      now,
+      active,
+      roundEndsAt: active ? this.match.phaseEndsAt : null,
+      players: [...this.players.values()].map(moneyPlayer)
+    });
+    for (const event of events) this.publishMoney(event);
+  }
+  handleMoneyClaim(playerId, payload) {
+    if (!this.money || !combatAllowed(this.match.phase)) return;
+    const player = this.players.get(playerId);
+    if (!player || typeof payload?.bagId !== "string") return;
+    const event = this.money.claim(moneyPlayer(player), payload.bagId);
+    if (event) this.publishMoney(event);
+  }
+  handleMoneyDrop(playerId) {
+    const player = this.players.get(playerId);
+    if (!player || player.status !== "alive" || !player.position) return;
+    this.dropMoney(playerId, player.position, "drop");
+  }
+  /** Whatever `playerId` carries falls where they are. No-op outside Money Run or empty-handed. */
+  dropMoney(playerId, position, reason) {
+    if (!this.money) return;
+    const event = this.money.drop(playerId, position, this.clock(), reason);
+    if (event) this.publishMoney(event);
+  }
+  /** Turn a money world event into its broadcast, and score the banker. */
+  publishMoney(event) {
+    switch (event.type) {
+      case "spawned":
+        this.transport.broadcast(GAME_EVENTS.MONEY.SPAWNED, { bag: event.bag });
+        break;
+      case "taken":
+        this.transport.broadcast(GAME_EVENTS.MONEY.TAKEN, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          value: event.value
+        });
+        break;
+      case "dropped":
+        this.transport.broadcast(GAME_EVENTS.MONEY.DROPPED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          position: event.position,
+          reason: event.reason
+        });
+        break;
+      case "banked": {
+        const row = this.leaderBoard[event.playerId];
+        if (row) {
+          row.banked += event.value;
+          row.score += BANK_SCORE;
+        }
+        this.transport.broadcast(GAME_EVENTS.MONEY.BANKED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          team: event.team,
+          value: event.value,
+          banked: event.banked
+        });
+        break;
+      }
+      case "expired":
+        this.transport.broadcast(GAME_EVENTS.MONEY.EXPIRED, { bagId: event.bagId });
+        break;
+      default: {
+        const unhandled = event;
+        throw new Error(`Unhandled money event: ${String(unhandled)}`);
+      }
+    }
+  }
+  moneyState() {
+    if (!this.money) return void 0;
+    return { layout: this.money.layout, bags: this.money.snapshot() };
   }
   // ---- match pacing ------------------------------------------------------
   /** Advance the round loop and carry out whatever transition it reports. */
   stepMatch(now) {
     const { state, transition } = stepMatch(
       this.match,
-      { now, teamCounts: this.teamCounts(), teamScores: this.teamScores },
+      {
+        now,
+        teamCounts: this.teamCounts(),
+        teamScores: this.teamScores,
+        objectiveScores: this.objectiveScores()
+      },
       this.matchRules
     );
     this.match = state;
@@ -2603,12 +3055,14 @@ class GameRoom {
       row.kills = 0;
       row.deaths = 0;
       row.score = 0;
+      row.banked = 0;
     }
     this.projectiles.length = 0;
     this.grenades.clear();
     this.clouds.clear();
     this.pickups.clear();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+    this.money?.reset();
     this.resetCrates();
     for (const player of this.players.values()) {
       this.placeAtSpawn(player);
@@ -2646,15 +3100,31 @@ class GameRoom {
       players: this.snapshotPlayers(),
       crates: this.snapshotCrates(),
       pickups: [...this.pickups.values()].map((p) => p.spec),
-      match: { ...this.snapshotMatch(), result: this.match.result }
+      match: { ...this.snapshotMatch(), result: this.match.result },
+      ...this.money ? { money: this.moneyState() } : {}
     };
   }
   snapshotMatch() {
     return {
+      mode: this.matchRules.mode,
       phase: this.match.phase,
       phaseEndsAt: this.match.phaseEndsAt,
-      teamScores: { ...this.teamScores }
+      teamScores: { ...this.teamScores },
+      objectiveScores: { ...this.objectiveScores() }
     };
+  }
+  /** What this room's rounds are decided on (see `MatchInput.objectiveScores`). */
+  objectiveScores() {
+    switch (this.matchRules.mode) {
+      case "deathmatch":
+        return this.teamScores;
+      case "money-run":
+        return this.money.banked;
+      default: {
+        const unhandled = this.matchRules.mode;
+        throw new Error(`Unhandled match mode: ${String(unhandled)}`);
+      }
+    }
   }
   // ---- intents -----------------------------------------------------------
   handleJoin(playerId, payload) {
@@ -2714,7 +3184,8 @@ class GameRoom {
       bot,
       kills: 0,
       deaths: 0,
-      score: 0
+      score: 0,
+      banked: 0
     };
     this.transport.send(playerId, GAME_EVENTS.GAME.STATE, this.gameStateFor(playerId));
     this.transport.broadcast(
@@ -3149,6 +3620,7 @@ class GameRoom {
           const target = this.players.get(operation.victimId);
           if (!target) break;
           target.status = "dead";
+          if (target.position) this.dropMoney(target.id, target.position, "death");
           const killer = this.leaderBoard[operation.killerId];
           if (killer && operation.killerTeam) {
             const delta = operation.teamKill ? -1 : 1;
@@ -3535,11 +4007,12 @@ const io = new Server(server, {
 });
 const PORT = process.env.PORT || 3e3;
 const ROOMS = [
-  { id: "deathmatch", name: "Deathmatch" }
+  { id: "deathmatch", name: "Deathmatch", mode: "deathmatch" },
+  { id: "money-run", name: "Money Run", mode: "money-run" }
 ];
 const map = loadServerLevel();
 const registry = new RoomRegistry(
-  ROOMS.map(({ id, name }) => new GameRoom(new SocketIOTransport(io, id), { id, name, map }))
+  ROOMS.map(({ id, name, mode }) => new GameRoom(new SocketIOTransport(io, id), { id, name, mode, map }))
 );
 attachSocketIO(io, registry);
 for (const room of registry.all()) startTickLoop(room, TICK_RATE);
