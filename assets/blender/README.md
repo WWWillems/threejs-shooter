@@ -147,6 +147,29 @@ Bones, hierarchy and clips come from `noir-character.glb`. The right hand follow
 original animation exactly, since the weapon muzzle depends on it; the shoulders,
 left arm and torso twist are Team A's own.
 
+### Team B sculpt (current)
+
+`scripts/team_b/` replaces `model-team-characters.py` with `TEAM='B'` and
+`refine-team-b-professional.py` (kept for history). It follows
+`mockup-001-player-team-B-t-pose.png`:
+
+    blender -b --python assets/blender/scripts/team_b/build.py -- --size 2048
+
+It imports the toolkit, bake and rig from `scripts/team_a/`, so changes to `sdf.py`,
+`meshing.py`, `raster.py`, `rig.py`, `build.py` or the shared constants and helpers in
+`shapes.py` affect both teams. Its own files are:
+
+- `clothes.py`: jacket and back emblem, hoodie, hood, bandana, trousers, boots.
+- `kit.py`: harness, chest rig, pouches, belt, thigh rigs, knee pads, red cloths.
+  Each is a list of layers (material, distance, seam); the nearest layer sets both
+  the relief and the paint.
+- `person.py`: head, mohawk and gloves. `materials.py`: leather, webbing, steel, cloth.
+- `skinning.py`: bone weights. The hip rag borrows the coat-tail bone `TailR`.
+- `build.py`: triangle budget and texel density per part (17.7k triangles in total).
+
+The build takes about 90 seconds and overwrites `noir-character-team-b.glb`, the
+`noir-team-b` texture set and `noir-team-b.blend`.
+
 ### Riverton district expansion
 
 `model-noir-district.py` builds `noir-district.blend` through Blender MCP and

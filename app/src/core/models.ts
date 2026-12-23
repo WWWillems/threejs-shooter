@@ -78,7 +78,7 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
     material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal,
       normalScale: new THREE.Vector2(.18, .18), roughnessMap: maps.roughness, aoMap: maps.ao,
       aoMapIntensity: .35, roughness: 1 });
-  } else if (slug === 'noir-team-a') {
+  } else if (slug === 'noir-team-a' || slug === 'noir-team-b') {
     // Unique (non-tiling) character atlas; ORM packs occlusion, roughness and metalness.
     const base = `/textures/${slug}/${slug}`;
     const map = loadColorTexture(`${base}_basecolor.jpg`);

@@ -250,4 +250,5 @@ def main():
     log('saved workshop')
 
 
-main()
+if __name__ == '__main__':      # team_b/build.py imports this module
+    main()

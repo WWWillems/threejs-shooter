@@ -240,7 +240,7 @@ def skin(v, tri, pid, names):
 
 
 # -------------------------------------------------------------------- export
-def export(path, base, v, tri, nrm, uv, joints, weights, material):
+def export(path, base, v, tri, nrm, uv, joints, weights, material, title='Team A character'):
     glb = Glb(base)
     bones = [glb.nodes[j]['name'] for j in glb.json['skins'][0]['joints']]
     lookup = np.array([bones.index(j) if j in bones else 255 for j in JOINTS])
@@ -285,7 +285,7 @@ def export(path, base, v, tri, nrm, uv, joints, weights, material):
         q = {'name': n['name'], 'translation': [round(float(c), 6) for c in t], 'rotation': [round(float(c), 7) for c in mat_to_quat(r)]}
         if 'children' in n: q['children'] = n['children']
         if 'mesh' in n:
-            q = {'name': 'Team A character', 'mesh': 0, 'skin': 0}
+            q = {'name': title, 'mesh': 0, 'skin': 0}
             mesh_node = mesh_node if mesh_node is not None else i
         nodes.append(q)
     assert sum('mesh' in n for n in nodes) == 1, 'base rig should have a single skinned mesh'
@@ -316,7 +316,7 @@ def export(path, base, v, tri, nrm, uv, joints, weights, material):
     print(f'right hand drift {worst * 1000:.2f} mm; {len(corner)} vertices, {len(tri)} triangles', flush=True)
 
     doc = {'asset': {'version': '2.0', 'generator': 'team_a/build.py'}, 'scene': 0, 'scenes': [{'nodes': glb.json['scenes'][0]['nodes']}],
-           'nodes': nodes, 'meshes': [{'name': 'Team A character', 'primitives': [prim]}],
+           'nodes': nodes, 'meshes': [{'name': title, 'primitives': [prim]}],
            'materials': [{'name': material, 'pbrMetallicRoughness': {'baseColorFactor': [.05, .045, .04, 1], 'metallicFactor': 0, 'roughnessFactor': .85}}],
            'skins': [{'joints': glb.json['skins'][0]['joints'], 'inverseBindMatrices': put(ibm, 5126, 'MAT4')}],
            'animations': clips, 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
@@ -348,9 +348,9 @@ def textured(material, folder, slug):
     nt.links.new(image('normal', True).outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], bsdf.inputs['Normal'])
 
 
-def save_workshop(blend, model, folder, slug):
+def save_workshop(blend, model, folder, slug, scene='Noir team workshop A'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.name = 'Noir team workshop A'
+    bpy.context.scene.name = scene
     bpy.context.scene.render.fps = FPS
     bpy.ops.import_scene.gltf(filepath=model)
     for m in bpy.data.materials:

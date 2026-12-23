@@ -620,8 +620,8 @@ interactive prop.
 ### Team silhouettes and district surroundings
 
 Blue uses the Team A reference silhouette (fedora, layered waistcoat, long split
-coat); red uses Team B (watch cap, short hooded jacket, vest/pouches, cargo pockets,
-kneepads, red scarf/armband). Team model changes are asynchronous and generation
+coat); red uses Team B (mohawk, short hooded jacket with a painted crown on the back,
+harness and pouches, thigh rigs, kneepads, red scarf/armband/hip rag). Team model changes are asynchronous and generation
 guarded so stale loads cannot replace the latest team. Gameplay hitboxes and all
 nine movement clips are preserved; shared geometry/materials and per-player rigs
 keep the browser cost bounded.

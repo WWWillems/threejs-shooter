@@ -1,0 +1,16 @@
+{
+  "slug": "noir-team-b",
+  "kind": "character-atlas",
+  "tileable": false,
+  "generator": "assets/blender/scripts/team_b/build.py",
+  "reference": "mockup-001-player-team-B-t-pose.png",
+  "model": "app/public/models/noir-character-team-b.glb",
+  "size": 2048,
+  "normal": "OpenGL (+Y up)",
+  "orm": {
+    "r": "ambient occlusion",
+    "g": "roughness",
+    "b": "metalness",
+    "size": 1024
+  }
+}
