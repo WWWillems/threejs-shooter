@@ -214,7 +214,7 @@ def bake(plist, field, v, tri, nrm, uv, pid):
         bad = (wn * sn[k]).sum(1) < .15
         wn[bad] = sn[k][bad]
         ao = field.occlusion(pos[k], sn[k])
-        albedo[k] = np.clip(c, 0, 1) * (.72 + .28 * ao)[:, None]
+        albedo[k] = np.clip(c, 0, 1) * (.82 + .18 * ao)[:, None]
         orm[k] = np.stack([ao, np.clip(rough, .08, 1), np.clip(metal, 0, 1)], 1)
         frame = np.stack([T[k], B[k], N[k]], 2)
         tn = np.linalg.solve(frame + np.eye(3) * 1e-7, wn[..., None])[..., 0]

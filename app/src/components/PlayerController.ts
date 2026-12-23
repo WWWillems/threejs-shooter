@@ -81,6 +81,7 @@ export class PlayerController {
   public applyServerArmor(value: number): void { this.armor = Math.max(0, Math.min(MAX_ARMOR, value)); }
   private isDead = false;
   private combatAllowed = true;
+  private movementAllowed = true;
 
   // Player dimensions
   private normalHeight: number;
@@ -253,7 +254,9 @@ export class PlayerController {
 
     // Roll where we are heading, or where we look when standing still
     const rollDirection = input.move.x || input.move.z ? input.move : facing;
-    if (time < this.dodgeBufferedUntil && !this.isCrouching && locomotion.tryRoll(rollDirection)) {
+    const wantsRoll =
+      this.movementAllowed && time < this.dodgeBufferedUntil && !this.isCrouching;
+    if (wantsRoll && locomotion.tryRoll(rollDirection)) {
       this.dodgeBufferedUntil = -Infinity;
       sfx.play("dodge");
     }
@@ -266,6 +269,7 @@ export class PlayerController {
 
   /** The direction the movement keys ask for, relative to the camera; unit length or zero. */
   private wantedDirection(): PlanarVector {
+    if (!this.movementAllowed) return { x: 0, z: 0 };
     const { inputManager } = this;
     const held = (code: string): number => (inputManager.isKeyPressed(code) ? 1 : 0);
     const right = held("KeyD") - held("KeyA");
@@ -509,6 +513,15 @@ export class PlayerController {
   public setCombatAllowed(allowed: boolean): void {
     this.combatAllowed = allowed;
     this.weaponSystem.setCombatAllowed(allowed);
+  }
+
+  /**
+   * Whether walking and rolling do anything right now. Off between rounds.
+   * The server pins positions from that moment, so any motion stops with it.
+   */
+  public setMovementAllowed(allowed: boolean): void {
+    if (!allowed && this.movementAllowed) this.halt();
+    this.movementAllowed = allowed;
   }
 
   /** Adopt an HP value the server reported (e.g. after a health pickup). */

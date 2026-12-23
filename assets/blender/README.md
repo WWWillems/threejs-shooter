@@ -125,6 +125,28 @@ Use `preview-refined-team-a.py` and `preview-team-b-professional.py` to review.
 Both exports retain nine clips and eighteen bones; A is 12,268 triangles and
 B is 14,903 triangles. The original base generator is not the final geometry.
 
+### Team A sculpt (current)
+
+`scripts/team_a/` replaces the earlier Team A generators
+(`model-team-characters.py` with `TEAM='A'` and `refine-team-a-character.py`, kept
+for history). It follows `mockup-001-player-team-A-t-pose.png` and needs no Blender UI:
+
+    blender -b --python assets/blender/scripts/team_a/build.py -- --size 2048
+
+- `shapes.py`: each garment/body part as a signed-distance sculpt plus its albedo,
+  roughness and metalness. Edit colours, proportions and triangle budgets here.
+- `build.py`: meshes and decimates the parts, unwraps one atlas and bakes the fine
+  sculpt (seams, stitching, knit, wear, occlusion) into it.
+- `rig.py`: skin weights, T-pose bind, arm/stance re-solve and the GLB writer.
+
+The build takes about 90 seconds and overwrites `noir-character-team-a.glb`, the
+`noir-team-a` texture set and `noir-team-a.blend`; manual edits to that workshop are
+lost on the next run. The GLB has 17.7k triangles in one primitive. The atlas is not
+tileable and packs occlusion/roughness/metalness into `noir-team-a_orm.jpg`.
+Bones, hierarchy and clips come from `noir-character.glb`. The right hand follows the
+original animation exactly, since the weapon muzzle depends on it; the shoulders,
+left arm and torso twist are Team A's own.
+
 ### Riverton district expansion
 
 `model-noir-district.py` builds `noir-district.blend` through Blender MCP and

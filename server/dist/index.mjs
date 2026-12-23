@@ -1994,7 +1994,7 @@ const leader = (scores) => {
   if (scores.blue === scores.red) return null;
   return scores.blue > scores.red ? "blue" : "red";
 };
-const movementAllowed = (phase) => phase !== "countdown";
+const movementAllowed = (phase) => phase === "warmup" || phase === "active";
 const combatAllowed = (phase) => phase === "warmup" || phase === "active";
 function stepMatch(state, input, rules = DEFAULT_MATCH_RULES) {
   const { now, teamCounts, teamScores, objectiveScores } = input;
@@ -3240,8 +3240,9 @@ class GameRoom {
   handlePosition(playerId, payload) {
     const player = this.players.get(playerId);
     if (!player || player.status === "dead") return;
-    if (!movementAllowed(this.match.phase)) return;
-    player.position = payload.position;
+    if (this.match.phase === "countdown") return;
+    const held = movementAllowed(this.match.phase) ? null : player.position;
+    player.position = held ? { x: held.x, y: payload.position.y, z: held.z } : payload.position;
     player.rotation = payload.rotation;
     player.positionAt = this.stampPosition(player, payload.timestamp);
     const pose = payload.pose;

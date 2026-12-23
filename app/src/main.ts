@@ -232,6 +232,7 @@ const matchPhaseUi = new MatchPhaseUi(document.body, net, {
     frozen = value;
     applyControlsState();
   },
+  setMovementAllowed: (allowed) => controls.getPlayerController().setMovementAllowed(allowed),
   setCombatAllowed: (allowed) => {
     combatAllowed = allowed;
     controls.getPlayerController().setCombatAllowed(allowed);

@@ -192,7 +192,7 @@ def skin(v, tri, pid, names):
         add(mask, bone + 'R', w * side); add(mask, bone + 'L', w * (1 - side))
     at = lambda *n: np.isin(part, [names.index(k) for k in n])
     side = smooth(-.025, .025, x)
-    torso = smooth(1.00, 1.17, y)
+    torso = smooth(1.02, 1.17, y)
 
     m = at('coat')
     # The sleeve takes over around the shoulder joint, but never the ribs below it.
@@ -202,9 +202,9 @@ def skin(v, tri, pid, names):
     hard = right.astype(float)
     sided(m, 'UpperArm', arm * (1 - elbow), hard); sided(m, 'Forearm', arm * elbow, hard)
     rest = 1 - arm
-    loose = smooth(1.02, .74, y)
-    back = smooth(-.04, .10, z)
-    leg, tail = loose * (1 - back) * .72, loose * back
+    loose = smooth(1.05, .82, y)
+    back = smooth(.0, .13, z)
+    leg, tail = loose * (1 - back) * .9, loose * back
     add(m, 'Spine', rest * torso)
     add(m, 'Hips', rest * (1 - torso) * (1 - leg - tail))
     sided(m, 'Thigh', rest * (1 - torso) * leg, side); sided(m, 'Tail', rest * (1 - torso) * tail, smooth(-.012, .012, x))
@@ -214,7 +214,7 @@ def skin(v, tri, pid, names):
     add(m, 'Hips', 1 - thigh)
     sided(m, 'Thigh', thigh * (1 - shin), side); sided(m, 'Shin', thigh * shin, side)
 
-    m = at('waistcoat', 'shirt')
+    m = at('waistcoat', 'shirt', 'shirt collar', 'tie')
     add(m, 'Spine', torso); add(m, 'Hips', 1 - torso)
     add(at('belt'), 'Hips', 1)
     m = at('head'); nod = smooth(1.49, 1.60, y)

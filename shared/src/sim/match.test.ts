@@ -162,9 +162,11 @@ describe("match helpers", () => {
     expect(roundWinner({ blue: 0, red: 0 }, { blue: 1, red: 0 })).toBe("blue");
   });
 
-  it("allows movement everywhere but the countdown and combat only in play", () => {
+  it("allows movement and combat only in play", () => {
+    expect(movementAllowed("warmup")).toBe(true);
+    expect(movementAllowed("active")).toBe(true);
+    expect(movementAllowed("round-end")).toBe(false);
     expect(movementAllowed("countdown")).toBe(false);
-    expect(movementAllowed("round-end")).toBe(true);
     expect(combatAllowed("warmup")).toBe(true);
     expect(combatAllowed("active")).toBe(true);
     expect(combatAllowed("round-end")).toBe(false);
