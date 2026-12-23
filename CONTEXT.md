@@ -276,11 +276,41 @@ weapon pickups. See "Out of scope" in ADR 0001.
 **Character presentation.** `CharacterAnimator` plays Blender-authored actions on
 an independently cloned skeleton. `CharacterVisual` places the skin under the
 existing controller mesh and translates movement into animation state. The
-`PlayerPose` carried with position snapshots describes crouch, grounded state
-and reload progress for remote presentation only; it does not change damage or
-collision authority. Death animates the skin, and respawn resets the mixer and
+`PlayerPose` carried with position snapshots describes crouch, grounded state,
+reload and dodge roll progress for remote presentation. `crouched` is the one
+field with a gameplay effect: it lowers the hitbox (see **Crouch**). The legs turn
+towards travel while the spine turns back onto the aim, and footsteps sound when
+the playing clip lands a foot. Death animates the skin, and respawn resets the mixer and
 controller dimensions. Held weapons follow `WeaponSocket`, with an off-hand IK
 constraint and an exact `Muzzle` marker for shot origin and flash placement.
+
+### Movement and gun handling
+
+**Locomotion.** `app/src/components/locomotion.ts`: the Local player's velocity.
+Input sets a target speed and velocity accelerates towards it. Sprint is a
+forward gait; sideways, backwards and while firing are slower.
+
+**Dodge roll.** Space. A 0.42 s burst along the movement direction with a cooldown,
+during which the player cannot shoot or throw. It changes position only: the
+hitbox stays that of a standing player.
+
+**Aim point.** What the crosshair is on (`aim.ts`). Over open ground it is a point
+at muzzle height, so shots fly level and carry on past the crosshair. Over a
+player, a crate or low cover it is a point on that thing.
+
+**Crouch.** C. Lowers the hitbox to `CROUCH_HITBOX_HEIGHT`, below a standing
+player's muzzle: level fire passes over, and a one-metre crate is real cover.
+
+**Weapon feel.** `weaponFeel.ts`: spread and camera kick, as opposed to the shared
+`WEAPONS` stats. The shooter applies spread before sending the shoot intent, so
+the direction in the intent is the direction fired; the crosshair shows the cone.
+
+**Fire schedule.** Shots are timed from when the previous one was due, not from
+the frame or packet it arrived in. The server accepts a shot up to
+`FIRE_JITTER_MS` early without letting the average rate rise.
+
+**Aim camera.** `CameraController.aimCamera`, the view without shake and recoil.
+Anything turning the mouse into a world position uses it.
 
 ### Interactive yard props
 

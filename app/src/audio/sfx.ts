@@ -67,17 +67,17 @@ class Sfx {
   /**
    * Play `kind`. With `worldPos` the voice is attenuated by distance from the listener
    * (skipped entirely when inaudible) and panned by screen position; without it, it plays
-   * at full gain, centred.
+   * at full gain, centred. `volume` scales the voice before attenuation.
    */
-  play(kind: SfxKind, worldPos?: THREE.Vector3): void {
+  play(kind: SfxKind, worldPos?: THREE.Vector3, volume = 1): void {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master || ctx.state !== "running") return;
 
-    let gain = 1;
+    let gain = volume;
     let pan = 0;
     if (worldPos && this.camera && this.listener) {
-      gain = attenuationGain(worldPos.distanceTo(this.listener.position));
+      gain *= attenuationGain(worldPos.distanceTo(this.listener.position));
       if (gain <= 0) return;
       pan = screenPan(worldPos, this.camera);
     }

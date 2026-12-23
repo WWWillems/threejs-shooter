@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { setCharacterCrouch, setCharacterDead } from "./CharacterVisual";
 import type { InputManager } from "./InputManager";
 import type { CollisionDetector } from "./CollisionInterface";
+import { GUN_HEIGHT, resolveAim, type AimPlayer, type AimResult } from "./aim";
+import { Locomotion, type LocomotionInput, type PlanarVector } from "./locomotion";
 import type { WorldColliders } from "../environment/WorldColliders";
 import { PlayerCollider } from "./PlayerCollider";
 import type { CameraController } from "./CameraController";
@@ -14,9 +16,11 @@ import {
   GRENADE_KINDS,
   GRENADE_LOADOUT,
   type GrenadeKind,
+  type PlayerPose,
   type Vec3,
 } from "@threejs-shooter/shared";
 import type { NetworkClient } from "../net/NetworkClient";
+import { lerpAngle } from "../net/Replication";
 import { sfx } from "../audio/sfx";
 
 /**
@@ -30,17 +34,6 @@ export class PlayerUtils {
   public static handlePlayerDeath(playerMesh: THREE.Object3D): void {
     setCharacterDead(playerMesh, true);
   }
-}
-
-/**
- * Player movement settings
- */
-interface PlayerMovementSettings {
-  speed: number;
-  crouchSpeed: number;
-  runSpeed: number;
-  jumpStrength: number;
-  gravity: number;
 }
 
 /**
@@ -72,22 +65,19 @@ const startingThrowables = (): Record<GrenadeKind, number> =>
 /** Armor cap, mirroring the server's clamp in `GameRoom.ts` (`Math.min(50, ...)`). */
 const MAX_ARMOR = 50;
 
+/** A dodge pressed this long before it is possible still happens. */
+const DODGE_BUFFER_MS = 120;
+/** How quickly the body comes round to the aim, per second. */
+const TURN_RATE = 28;
+
 /**
  * Controls player character state and movement
  */
 export class PlayerController {
-  // Player state
-  private moveForward = false;
-  private moveBackward = false;
-  private moveLeft = false;
-  private moveRight = false;
-  private canJump = false;
   private isCrouching = false;
-  private isRunning = false;
-
-  // Physics
-  private velocity = new THREE.Vector3();
-  private direction = new THREE.Vector3();
+  private readonly locomotion = new Locomotion();
+  /** A dodge pressed this recently (local clock, ms) still happens once it is possible. */
+  private dodgeBufferedUntil = -Infinity;
   private prevTime = performance.now();
 
   // Health system
@@ -100,28 +90,16 @@ export class PlayerController {
   private isDead = false;
   private combatAllowed = true;
 
-  // Movement settings
-  private speed: number;
-  private crouchSpeed: number;
-  private runSpeed: number;
-  private jumpStrength: number;
-  private gravity: number;
-
   // Player dimensions
   private normalHeight: number;
   private crouchHeight: number;
 
-  // Store a reference to the camera
-  private camera: THREE.Camera;
-  private readonly groundPlane = new THREE.Plane(
-    new THREE.Vector3(0, 1, 0),
-    0
-  );
-  /** Point on the ground under the crosshair; null before the first mouse move. */
-  private aimTarget: THREE.Vector3 | null = null;
+  private readonly raycaster = new THREE.Raycaster();
+  /** What the crosshair is on; null before the first update. */
+  private aim: AimResult | null = null;
   /** Local clock (ms) of the last grenade throw, for the client-side cooldown. */
   private lastGrenadeThrowAt = -Infinity;
-  /** Which throwable F throws next; C cycles through the kinds we carry. */
+  /** Which throwable F throws next; X cycles through the kinds we carry. */
   private grenadeKind: GrenadeKind = "frag";
   /** How many of each kind we carry. Client-trusted, like ammo; crates drop more. */
   private throwables: Record<GrenadeKind, number> = startingThrowables();
@@ -136,24 +114,13 @@ export class PlayerController {
     private cameraController: CameraController,
     private weaponSystem: WeaponSystem,
     private net: NetworkClient,
-    movementSettings?: Partial<PlayerMovementSettings>,
+    /** Everyone else the crosshair can be on. */
+    private readonly aimPlayers: () => Iterable<AimPlayer>,
     dimensions?: Partial<PlayerDimensions>
   ) {
-    // Set movement settings with defaults
-    // The player is roughly two world units tall, so these values represent
-    // human-scale movement in metres per second rather than arcade sprinting.
-    this.speed = movementSettings?.speed || 6.0;
-    this.crouchSpeed = movementSettings?.crouchSpeed || 3.5;
-    this.runSpeed = movementSettings?.runSpeed || 10.0;
-    this.jumpStrength = movementSettings?.jumpStrength || 5.0;
-    this.gravity = movementSettings?.gravity || 30.0;
-
     // Set player dimensions with defaults
     this.normalHeight = dimensions?.normalHeight || 2;
     this.crouchHeight = dimensions?.crouchHeight || 1;
-
-    // Get the camera from the CameraController
-    this.camera = this.cameraController.camera;
 
     // Store reference to this controller in player's userData
     this.player.userData.controller = this;
@@ -167,10 +134,10 @@ export class PlayerController {
    * HP, death and respawn are owned by the server; we apply what it tells us.
    */
   private setupNetworkListeners(): void {
-    this.net.on(GAME_EVENTS.COMBAT.HIT, ({ targetId, damage, hp, armor }) => {
+    this.net.on(GAME_EVENTS.COMBAT.HIT, ({ targetId, hp, armor }) => {
       if (targetId !== this.net.selfId) return;
       this.applyServerArmor(armor ?? 0);
-      this.applyServerHit(damage, hp);
+      this.applyServerHit(hp);
     });
 
     this.net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId, position, rotation, hp }) => {
@@ -183,12 +150,6 @@ export class PlayerController {
    * Setup event listeners for input controls
    */
   private setupInputCallbacks(): void {
-    // Mouse movement for rotation
-    this.inputManager.onMouseMove((mousePos) => {
-      this.updatePlayerRotation(mousePos);
-      this.weaponSystem.updateWeaponPosition(this.isCrouching);
-    });
-
     // Weapon controls
     this.inputManager.onShoot(() => {
       const weapon = this.weaponSystem.getCurrentWeapon();
@@ -199,7 +160,15 @@ export class PlayerController {
       ) {
         sfx.play("empty");
       }
-      this.weaponSystem.shoot(this.scene);
+      // The mouse may have moved since the last frame; shoot where it is now.
+      this.updateAim();
+      this.weaponSystem.pullTrigger(this.scene);
+    });
+    this.weaponSystem.onShot = (direction, kick) =>
+      this.cameraController.addKick(direction, kick);
+
+    this.inputManager.onDodge(() => {
+      this.dodgeBufferedUntil = performance.now() + DODGE_BUFFER_MS;
     });
 
     // Track mouse state for automatic weapons
@@ -236,39 +205,39 @@ export class PlayerController {
 
   /**
    * Update player state and position
+   * @param active False while input is taken away (chat, countdown): the player
+   *   stands still, but the camera, bullets and reload carry on.
    */
-  public update(): void {
-    // Keep the local clock fresh while the visual death animation continues in GameLoop.
-    if (this.isDead) { this.prevTime = performance.now(); return; }
-
+  public update(active = true): void {
     const time = performance.now();
-    const delta = Math.min((time - this.prevTime) / 1000, .05);
+    const delta = Math.min((time - this.prevTime) / 1000, 0.05);
+    this.prevTime = time;
 
-    // Check input state
-    this.moveForward = this.inputManager.isKeyPressed("KeyW");
-    this.moveBackward = this.inputManager.isKeyPressed("KeyS");
-    this.moveLeft = this.inputManager.isKeyPressed("KeyA");
-    this.moveRight = this.inputManager.isKeyPressed("KeyD");
+    if (active && !this.isDead) this.updateMovement(delta, time);
 
-    // Handle crouching
-    const wasCrouching = this.isCrouching;
-    this.isCrouching =
-      this.inputManager.isKeyPressed("ControlLeft") ||
-      this.inputManager.isKeyPressed("ControlRight");
-
-    // Handle running (only if not crouching)
-    this.isRunning =
-      !this.isCrouching &&
-      (this.inputManager.isKeyPressed("ShiftLeft") ||
-        this.inputManager.isKeyPressed("ShiftRight"));
-
-    // Handle jumping
-    if (this.canJump && this.inputManager.isKeyPressed("Space")) {
-      this.velocity.y = this.jumpStrength;
-      this.canJump = false;
+    // Check if reloading is complete
+    if (this.weaponSystem.isReloading() && this.weaponSystem.checkReloadProgress(time)) {
+      this.weaponSystem.completeReload();
     }
 
-    // Update crouching state if changed
+    this.cameraController.update(delta, this.cameraFocusY(), this.inputManager.getMousePosition());
+
+    // Aim after the camera moves so a stationary crosshair remains accurate
+    // while the player is moving.
+    if (active && !this.isDead) {
+      this.updateAim();
+      this.turnTowardsAim(delta);
+      this.weaponSystem.setStance(this.locomotion.speed, this.isCrouching);
+    }
+
+    this.weaponSystem.updateBullets(delta, this.bulletStops);
+  }
+
+  private updateMovement(delta: number, time: number): void {
+    const { inputManager, locomotion } = this;
+
+    const wasCrouching = this.isCrouching;
+    this.isCrouching = inputManager.isKeyPressed("KeyC") && !locomotion.isRolling;
     if (wasCrouching !== this.isCrouching) {
       if (this.isCrouching) {
         this.crouch();
@@ -277,179 +246,114 @@ export class PlayerController {
       }
     }
 
-    // Check if reloading is complete
-    if (this.weaponSystem.isReloading()) {
-      if (this.weaponSystem.checkReloadProgress(time)) {
-        this.weaponSystem.completeReload();
-      }
+    const facing = {
+      x: -Math.sin(this.player.rotation.y),
+      z: -Math.cos(this.player.rotation.y),
+    };
+    const input: LocomotionInput = {
+      move: this.wantedDirection(),
+      facing,
+      sprint: inputManager.isKeyPressed("ShiftLeft") || inputManager.isKeyPressed("ShiftRight"),
+      crouch: this.isCrouching,
+      firing: this.weaponSystem.isFiring(),
+    };
+
+    // Roll where we are heading, or where we look when standing still
+    const rollDirection = input.move.x || input.move.z ? input.move : facing;
+    if (time < this.dodgeBufferedUntil && !this.isCrouching && locomotion.tryRoll(rollDirection)) {
+      this.dodgeBufferedUntil = -Infinity;
+      sfx.play("dodge");
     }
 
-    // Update player rotation based on mouse position
-    this.updatePlayerRotation(this.inputManager.getMousePosition());
-
-    // Update weapon position
-    this.weaponSystem.updateWeaponPosition(this.isCrouching);
-
-    // Apply gravity
-    this.velocity.y -= this.gravity * delta;
-
-    // Direction calculation for movement
-    this.calculateMovementDirection();
-
-    // Apply movement speed based on state
-    this.applyMovement(delta);
-
-    // Update camera position to follow player
-    const cameraFocusY =
-      this.player.position.y +
-      (this.isCrouching ? (this.normalHeight - this.crouchHeight) / 2 : 0);
-    this.cameraController.updateCameraPosition(cameraFocusY);
-    // Recalculate after the camera moves so a stationary crosshair remains
-    // accurate while the player is moving.
-    this.camera.updateMatrixWorld();
-    this.updatePlayerRotation(this.inputManager.getMousePosition());
-
-    // Update bullets with collision detection
-    this.weaponSystem.updateBullets(delta, this.bulletStops);
-
-    this.prevTime = time;
+    const velocity = locomotion.step(delta, input);
+    this.weaponSystem.setRolling(locomotion.isRolling);
+    this.moveAlong("x", velocity.x * delta);
+    this.moveAlong("z", velocity.z * delta);
   }
 
-  /**
-   * Calculate movement direction based on input and camera angle
-   */
-  private calculateMovementDirection(): void {
-    this.direction.set(0, 0, 0);
+  /** The direction the movement keys ask for, relative to the camera; unit length or zero. */
+  private wantedDirection(): PlanarVector {
+    const { inputManager } = this;
+    const held = (code: string): number => (inputManager.isKeyPressed(code) ? 1 : 0);
+    const right = held("KeyD") - held("KeyA");
+    const up = held("KeyW") - held("KeyS");
+    if (right === 0 && up === 0) return { x: 0, z: 0 };
 
-    // Create vectors for camera-aligned movement
-    const cameraAngle = Math.PI / 4; // 45 degrees, matching the camera's angle
-
-    // Define movement directions based on camera perspective
-    const forwardDir = new THREE.Vector3(
-      -Math.sin(cameraAngle),
-      0,
-      -Math.cos(cameraAngle)
-    );
-
-    const rightDir = new THREE.Vector3(
-      Math.cos(cameraAngle),
-      0,
-      -Math.sin(cameraAngle)
-    );
-
-    // Apply movement based on camera-aligned directions
-    if (this.moveForward) {
-      this.direction.add(forwardDir);
-    }
-    if (this.moveBackward) {
-      this.direction.sub(forwardDir);
-    }
-    if (this.moveRight) {
-      this.direction.add(rightDir);
-    }
-    if (this.moveLeft) {
-      this.direction.sub(rightDir);
-    }
-
-    // Normalize direction if moving diagonally
-    if (this.direction.lengthSq() > 0) {
-      this.direction.normalize();
-    }
+    // Screen up is (-1, -1) and screen right is (1, -1) on the ground, for the camera's 45 degrees
+    const x = right - up;
+    const z = -right - up;
+    const length = Math.hypot(x, z);
+    return { x: x / length, z: z / length };
   }
 
-  /**
-   * Apply movement with collision detection
-   */
-  private applyMovement(delta: number): void {
-    // Apply movement speed based on state
-    let currentSpeed = this.speed;
-    if (this.isCrouching) {
-      currentSpeed = this.crouchSpeed;
-    } else if (this.isRunning) {
-      currentSpeed = this.runSpeed;
-    }
+  /** Move along one axis as far as the world allows; the other axis still slides. */
+  private moveAlong(axis: "x" | "z", distance: number): void {
+    if (distance === 0) return;
+    const { position } = this.player;
+    const start = position[axis];
+    const height = this.getPlayerHeight();
+    const probe = position.clone();
 
-    // Set velocity from direction
-    this.velocity.x = this.direction.x * currentSpeed;
-    this.velocity.z = this.direction.z * currentSpeed;
-
-    // Store original position for collision detection
-    const originalPosition = this.player.position.clone();
-
-    // Test X movement
-    const newPositionX = new THREE.Vector3(
-      originalPosition.x + this.velocity.x * delta,
-      originalPosition.y,
-      originalPosition.z
-    );
-
-    // Get current player height for collision detection
-    const playerHeight = this.isCrouching
-      ? this.crouchHeight
-      : this.normalHeight;
-
-    // Apply X movement only if there's no collision
-    if (!this.blockedAt(newPositionX, playerHeight)) {
-      this.player.position.x = newPositionX.x;
-    }
-
-    // Apply Y movement (gravity/jumping)
-    this.player.position.y += this.velocity.y * delta;
-
-    // Test Z movement
-    const newPositionZ = new THREE.Vector3(
-      this.player.position.x,
-      this.player.position.y,
-      originalPosition.z + this.velocity.z * delta
-    );
-
-    // Apply Z movement only if there's no collision
-    if (!this.blockedAt(newPositionZ, playerHeight)) {
-      this.player.position.z = newPositionZ.z;
-    }
-
-    // Simple ground collision detection
-    if (this.player.position.y < playerHeight / 2) {
-      // Player should not go below y=playerHeight/2 (half player height above ground)
-      this.velocity.y = 0;
-      this.player.position.y = playerHeight / 2;
-      this.canJump = true;
-    }
-  }
-
-  /**
-   * Update player rotation to face mouse position
-   */
-  private updatePlayerRotation(mousePosition: THREE.Vector2): void {
-    // Create raycaster for mouse position
-    const raycaster = new THREE.Raycaster();
-
-    // Use the camera directly instead of looking it up from the scene
-    raycaster.setFromCamera(mousePosition, this.camera);
-
-    // Find the point of intersection with the ground plane
-    const targetPoint = new THREE.Vector3();
-    if (!raycaster.ray.intersectPlane(this.groundPlane, targetPoint)) {
+    probe[axis] = start + distance;
+    if (!this.blockedAt(probe, height)) {
+      position[axis] = probe[axis];
       return;
     }
-    this.aimTarget = targetPoint.clone();
-    this.weaponSystem.setAimTarget(targetPoint);
 
-    // Calculate the direction the player should face
-    const direction = new THREE.Vector3()
-      .subVectors(targetPoint, this.player.position)
-      .setY(0) // Ensure we only rotate in the XZ plane
-      .normalize();
+    // Close the gap to whatever is in the way instead of stopping short of it
+    let clear = 0;
+    let blocked = 1;
+    for (let i = 0; i < 5; i++) {
+      const middle = (clear + blocked) / 2;
+      probe[axis] = start + distance * middle;
+      if (this.blockedAt(probe, height)) blocked = middle;
+      else clear = middle;
+    }
+    position[axis] = start + distance * clear;
+    this.locomotion.blocked(axis);
+  }
 
-    // Skip if the direction is too small (mouse is directly over player)
-    if (direction.lengthSq() < 0.001) return;
+  /** Height the camera centres on; does not dip when the player crouches. */
+  private cameraFocusY(): number {
+    return (
+      this.player.position.y +
+      (this.isCrouching ? (this.normalHeight - this.crouchHeight) / 2 : 0)
+    );
+  }
 
-    // Calculate the angle to rotate the player
-    const angle = Math.atan2(direction.x, direction.z);
+  /**
+   * Work out what the crosshair is on. Uses the camera without shake and recoil,
+   * so neither moves the player's aim.
+   */
+  private updateAim(): void {
+    this.raycaster.setFromCamera(
+      this.inputManager.getMousePosition(),
+      this.cameraController.aimCamera
+    );
+    const { origin, direction } = this.raycaster.ray;
+    const aim = resolveAim({
+      origin,
+      direction,
+      gunHeight: this.isCrouching ? GUN_HEIGHT.crouched : GUN_HEIGHT.standing,
+      players: this.aimPlayers(),
+      obstacles: this.world.colliders(),
+    });
+    if (!aim) return;
+    this.aim = aim;
+    this.weaponSystem.setAim(aim);
+  }
 
-    // Rotate the player to face the mouse
-    // Add PI (180 degrees) to make the player face toward the mouse instead of away from it
-    this.player.rotation.y = angle + Math.PI;
+  /** Bring the body round to the aim: fast enough to feel immediate, but not a snap. */
+  private turnTowardsAim(delta: number): void {
+    if (!this.aim) return;
+    const x = this.aim.point.x - this.player.position.x;
+    const z = this.aim.point.z - this.player.position.z;
+    // Skip while the crosshair is right on top of the player
+    if (Math.hypot(x, z) < 0.3) return;
+
+    const target = Math.atan2(-x, -z);
+    const { rotation } = this.player;
+    rotation.y = lerpAngle(rotation.y, target, 1 - Math.exp(-delta * TURN_RATE));
   }
 
   /**
@@ -457,6 +361,7 @@ export class PlayerController {
    */
   private crouch(): void {
     setCharacterCrouch(this.player, true);
+    this.player.userData.crouched = true;
     if (this.player.geometry instanceof THREE.BoxGeometry) {
       this.player.geometry.dispose();
       const newGeometry = new THREE.BoxGeometry(1, this.crouchHeight, 1);
@@ -474,6 +379,7 @@ export class PlayerController {
    */
   private standUp(): void {
     setCharacterCrouch(this.player, false);
+    this.player.userData.crouched = false;
     if (this.player.geometry instanceof THREE.BoxGeometry) {
       this.player.geometry.dispose();
       const newGeometry = new THREE.BoxGeometry(1, this.normalHeight, 1);
@@ -556,16 +462,22 @@ export class PlayerController {
     return this.weaponSystem.getCurrentWeaponIndex();
   }
 
-  /**
-   * Get current crouch state
-   */
-  public getPresentationPose() {
-    return { crouched: this.isCrouching, grounded: this.canJump,
-      reload: this.weaponSystem.getReloadFraction() };
+  /** What other clients need to know to pose this player. */
+  public getPresentationPose(): PlayerPose {
+    return {
+      crouched: this.isCrouching,
+      grounded: true,
+      reload: this.weaponSystem.getReloadFraction(),
+      roll: this.locomotion.rollProgress,
+    };
   }
 
-  public getCrouchState(): boolean {
-    return this.isCrouching;
+  /** Input was taken away: stop where we are and let go of the trigger. */
+  public halt(): void {
+    this.locomotion.halt();
+    this.dodgeBufferedUntil = -Infinity;
+    this.weaponSystem.setRolling(false);
+    this.weaponSystem.setMouseDown(false);
   }
 
   /**
@@ -578,20 +490,9 @@ export class PlayerController {
   /**
    * Apply a server-resolved hit on the local player.
    */
-  private applyServerHit(damage: number, hp: number): void {
+  private applyServerHit(hp: number): void {
     this.currentHealth = hp;
     sfx.play("hit:taken");
-
-    // Show damage notification in HUD
-    const hud = this.scene.userData.hud;
-    if (hud) {
-      hud.showNotification(
-        "damage-taken",
-        "Damage Taken",
-        `Took ${damage} damage`,
-        "💥"
-      );
-    }
 
     if (hp <= 0 && !this.isDead) {
       sfx.play("death:self");
@@ -599,7 +500,7 @@ export class PlayerController {
       this.weaponSystem.setDead(true);
 
       // Force player to stop moving
-      this.velocity.set(0, 0, 0);
+      this.halt();
 
       // Apply death animation
       PlayerUtils.handlePlayerDeath(this.player);
@@ -645,7 +546,7 @@ export class PlayerController {
    * simulated by the server and shows up in world snapshots.
    */
   private throwGrenade(): void {
-    if (this.isDead || !this.combatAllowed) return;
+    if (this.isDead || !this.combatAllowed || this.locomotion.isRolling) return;
     if (this.throwables[this.grenadeKind] <= 0) return;
     const now = performance.now();
     if (now - this.lastGrenadeThrowAt < GRENADE.throwCooldown * 1000) return;
@@ -661,8 +562,8 @@ export class PlayerController {
     origin.addScaledVector(forward, 0.8);
     sfx.play("grenade:throw", origin);
 
-    const direction = this.aimTarget
-      ? this.aimTarget.clone().sub(origin).setY(0)
+    const direction = this.aim
+      ? new THREE.Vector3(this.aim.point.x - origin.x, 0, this.aim.point.z - origin.z)
       : forward;
     if (direction.lengthSq() < 1e-6) direction.copy(forward);
     direction.normalize();
@@ -699,7 +600,7 @@ export class PlayerController {
     this.currentHealth = hp;
     this.isDead = false;
     this.isCrouching = false;
-    this.canJump = true;
+    this.player.userData.crouched = false;
     this.prevTime = performance.now();
     this.player.geometry.dispose();
     this.player.geometry = new THREE.BoxGeometry(1, this.normalHeight, 1);
@@ -722,7 +623,8 @@ export class PlayerController {
     this.player.quaternion.identity();
     this.player.rotation.set(0, rotation, 0);
     this.player.updateMatrix();
-    this.velocity.set(0, 0, 0);
+    this.halt();
+    this.cameraController.snap(this.cameraFocusY());
 
     document.dispatchEvent(new CustomEvent("player-respawn"));
   }

@@ -53,6 +53,20 @@ describe("Replication", () => {
     expect(r.sampleAtServerTime(1050).get("a")!.pose).toEqual(pose);
   });
 
+  it("carries a dodge roll forwards to its end between reports, never backwards", () => {
+    const r = new Replication({ interpolationDelayMs: 0 });
+    const rolling = (roll: number) => ({ pose: { crouched: false, grounded: true, reload: 0, roll } });
+    r.push(snapshot(1, 1000, [player("a", 0, 0, rolling(0))]), 1000);
+    r.push(snapshot(2, 1050, [player("a", 1, 0, rolling(0.4))]), 1050);
+    r.push(snapshot(3, 1100, [player("a", 2, 0, rolling(0.9))]), 1100);
+    r.push(snapshot(4, 1150, [player("a", 3, 0, rolling(0))]), 1150);
+    const roll = (t: number) => r.sampleAtServerTime(t).get("a")!.pose!.roll;
+    expect(roll(1025)).toBeCloseTo(0.2);
+    expect(roll(1075)).toBeCloseTo(0.65);
+    expect(roll(1125)).toBeCloseTo(0.95);
+    expect(roll(1150)).toBe(0);
+  });
+
   it("returns nothing before the first snapshot", () => {
     const r = new Replication();
     expect(r.sample(0).size).toBe(0);

@@ -24,12 +24,15 @@ type ControlEntry = KeyboardControlEntry | MouseControlEntry;
 /** Every control binding shown on the main menu, in display order. */
 export const CONTROL_ENTRIES: readonly ControlEntry[] = [
   { kind: "keys", keys: ["W", "A", "S", "D"], label: "Move" },
+  { kind: "keys", keys: ["Shift"], label: "Sprint", note: "(hold)" },
+  { kind: "keys", keys: ["C"], label: "Crouch: steadier aim, quiet steps", note: "(hold)" },
+  { kind: "keys", keys: ["Space"], label: "Dodge roll" },
   { kind: "mouse", mouseAction: "move", label: "Aim" },
   { kind: "mouse", mouseAction: "left-click", label: "Shoot" },
   { kind: "keys", keys: ["R"], label: "Reload" },
   { kind: "keys", keys: ["V"], label: "Open gate / release smoke" },
   { kind: "keys", keys: ["F"], label: "Throw grenade" },
-  { kind: "keys", keys: ["C"], label: "Cycle throwable: frag, smoke, flash, gas, molotov" },
+  { kind: "keys", keys: ["X"], label: "Cycle throwable: frag, smoke, flash, gas, molotov" },
   { kind: "keys", keys: ["1", "–", "7"], label: "Switch weapons" },
   { kind: "keys", keys: ["Q", "E"], label: "Cycle weapons" },
   { kind: "keys", keys: ["G"], label: "Drop weapon" },

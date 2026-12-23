@@ -708,15 +708,76 @@ canvas {
 .crosshair {
   position: fixed;
   pointer-events: none;
-  color: white;
-  font-size: 24px;
-  text-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
   z-index: 9999;
-  transform: translate(-50%, -50%);
-  transform-origin: center;
   will-change: transform;
   top: 0;
   left: 0;
+  width: 0;
+  height: 0;
+  /* Distance of each tick from the centre; widened with the weapon's spread. */
+  --gap: 5px;
+}
+
+.crosshair i {
+  position: absolute;
+  left: -1px;
+  top: -4px;
+  width: 2px;
+  height: 8px;
+  background: #fff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+}
+
+.crosshair-tick:nth-child(1) { transform: translateY(calc(-4px - var(--gap))); }
+.crosshair-tick:nth-child(2) { transform: rotate(90deg) translateY(calc(-4px - var(--gap))); }
+.crosshair-tick:nth-child(3) { transform: rotate(180deg) translateY(calc(-4px - var(--gap))); }
+.crosshair-tick:nth-child(4) { transform: rotate(270deg) translateY(calc(-4px - var(--gap))); }
+
+.hit-marker {
+  position: absolute;
+  opacity: 0;
+}
+
+.hit-marker i:nth-child(1) { transform: rotate(45deg) translateY(-13px); }
+.hit-marker i:nth-child(2) { transform: rotate(135deg) translateY(-13px); }
+.hit-marker i:nth-child(3) { transform: rotate(225deg) translateY(-13px); }
+.hit-marker i:nth-child(4) { transform: rotate(315deg) translateY(-13px); }
+.hit-marker.is-kill i { background: #ff4a3d; height: 12px; }
+
+/* Being hit: a red edge, and an arc around the player towards the shooter. */
+.damage-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50; /* above the canvas, below the HUD */
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(190, 16, 8, 0.75) 100%);
+}
+
+.damage-direction {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 50;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.damage-direction::before {
+  content: "";
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  left: -130px;
+  top: -130px;
+  border-radius: 50%;
+  border: 10px solid transparent;
+  border-top-color: #ff4a3d;
+  box-sizing: border-box;
+  -webkit-mask: conic-gradient(from -30deg, transparent, #000 20deg 40deg, transparent 60deg);
+  mask: conic-gradient(from -30deg, transparent, #000 20deg 40deg, transparent 60deg);
 }
 
 /* The scene stays visible through a compact, dark HUD, as in the noir reference. */

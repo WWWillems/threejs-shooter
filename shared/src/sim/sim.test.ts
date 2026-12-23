@@ -206,7 +206,8 @@ describe("projectile", () => {
       ({ expired } = integrateProjectile(bullet, 1 / 20, [self], (c) => c.tag === "me"));
       steps += 1;
     }
-    expect(steps).toBe(60); // 90 units / (30 u/s * 0.05 s)
+    const { range, bulletSpeed } = WEAPONS.pistol;
+    expect(steps).toBe(Math.ceil(range / (bulletSpeed * 0.05)));
   });
 
   it("fans shotgun pellets symmetrically", () => {

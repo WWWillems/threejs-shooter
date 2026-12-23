@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { alignSupportHand } from "./ArmIK";
 import { attachModel } from "../core/models";
 import { characterSocket, pulseCharacterShot } from "./CharacterVisual";
+import { shotDirection, type AimResult } from "./aim";
 import { MuzzleEffect } from "./MuzzleEffect";
+import { SpreadState, WEAPON_FEEL } from "./weaponFeel";
 import { Bullet } from "./Bullet";
 import type { CollisionDetector } from "./CollisionInterface";
 import { WeaponPickup } from "./WeaponPickup";
@@ -33,6 +35,7 @@ export interface Weapon {
   isReloading: boolean;
   reloadTime: number;
   reloadStartTime: number;
+  /** Scheduled time (s) of the last shot; see `FRAME_CARRY`. */
   lastShotTime: number;
 }
 
@@ -46,6 +49,17 @@ export enum WeaponType {
   PRECISION = "precision",
   ARC = "arc",
 }
+
+/**
+ * A held trigger is only looked at once per frame, so a shot always goes off a
+ * little after it was due. Up to this many seconds late, the next shot is timed
+ * from when this one was due, which keeps the average rate of fire correct.
+ */
+const FRAME_CARRY = 0.035;
+/** A click this many seconds before the weapon is ready still fires. */
+const TRIGGER_BUFFER = 0.12;
+/** The weapon stays up, slowing the shooter, for this long after a shot. */
+const FIRING_HOLD = 0.45;
 
 // Define a type for impact animation functions
 type ImpactAnimationFn = (delta: number) => void;
@@ -73,7 +87,13 @@ export class WeaponSystem {
   private remoteReload = 0;
   private readonly muzzleEffect: MuzzleEffect;
   private pickupManager: PickupManager | null = null;
-  private aimTarget: THREE.Vector3 | null = null;
+  private aim: AimResult | null = null;
+  private readonly spread = new SpreadState();
+  private rolling = false;
+  private triggerBufferedUntil = -Infinity;
+  private firedAt = -Infinity;
+  /** Called with the direction and camera kick of every shot this system's own player fires. */
+  public onShot: ((direction: THREE.Vector3, kick: number) => void) | null = null;
   /** Null for remote players' weapon systems: they mirror the network, never talk to it. */
   private readonly net: NetworkClient | null;
 
@@ -163,6 +183,9 @@ export class WeaponSystem {
   public setDead(dead: boolean): void {
     this.dead = dead;
     this.isMouseDown = false;
+    this.rolling = false;
+    this.triggerBufferedUntil = -Infinity;
+    this.spread.reset();
     if (dead) for (const weapon of this.weapons) weapon.isReloading = false;
     else { this.recoil = 0; this.equip = 0; }
   }
@@ -176,9 +199,25 @@ export class WeaponSystem {
   public updatePresentation(delta: number, crouched: boolean): void {
     this.recoil *= Math.exp(-Math.min(delta, .05) * 22);
     this.equip = Math.max(0, this.equip - delta * 4);
+    this.spread.update(delta, this.getCurrentWeapon().fireRate);
     this.updateWeaponPosition(crouched);
     this.muzzleEffect.update(delta);
   }
+
+  /** Mid-roll the gun goes with the hands and cannot fire. */
+  public setRolling(rolling: boolean): void { this.rolling = rolling; }
+
+  /** How the shooter is moving, which widens or tightens the spread. */
+  public setStance(speed: number, crouched: boolean): void { this.spread.setStance(speed, crouched); }
+
+  /** Half-angle (radians) shots currently stray within, for the crosshair. */
+  public getSpread(): number {
+    const { id } = this.getCurrentWeapon();
+    return id ? this.spread.angle(id) : 0;
+  }
+
+  /** Fired recently enough that the weapon is still up. */
+  public isFiring(): boolean { return performance.now() / 1000 - this.firedAt < FIRING_HOLD; }
 
   public updateWeaponPosition(isCrouching: boolean): void {
     const weapon = this.getCurrentWeapon();
@@ -195,11 +234,11 @@ export class WeaponSystem {
     }
     const reload = this.getReloadFraction();
     const reach = reload > 0 ? Math.sin(reload * Math.PI) : 0;
-    if (!this.dead) {
+    if (!this.dead && !this.rolling) {
       // Preserve hand motion while aiming the barrel toward the crosshair's elevation.
-      if (this.aimTarget) {
-        const aim = this.aimTarget.clone().sub(model.position);
-        model.rotation.set(Math.atan2(aim.y, Math.hypot(aim.x, aim.z)), this.player.rotation.y, 0, 'YXZ');
+      if (this.aim) {
+        const line = shotDirection(this.player.position, model.position, this.aim);
+        model.rotation.set(line ? Math.asin(THREE.MathUtils.clamp(line.y, -1, 1)) : 0, this.player.rotation.y, 0, 'YXZ');
       }
       model.rotateX(this.recoil * 1.1 - reach * .48 - this.equip * .7);
       model.rotateZ(reach * -.28);
@@ -218,7 +257,7 @@ export class WeaponSystem {
       pump.position.z = age > .08 && age < .4 ? Math.sin((age - .08) / .32 * Math.PI) * .10 : 0;
     }
     model.updateMatrixWorld(true);
-    if (!this.dead) alignSupportHand(this.player, model, weapon.id === 'pistol', reload);
+    if (!this.dead && !this.rolling) alignSupportHand(this.player, model, weapon.id === 'pistol', reload);
   }
 
   // Method to create and shoot a bullet
@@ -227,7 +266,7 @@ export class WeaponSystem {
     const currentWeapon = this.getCurrentWeapon();
 
     // Dead players cannot keep firing an already-held automatic trigger.
-    if (this.dead || !this.combatAllowed || currentWeapon.id === null) {
+    if (this.dead || this.rolling || !this.combatAllowed || currentWeapon.id === null) {
       return null;
     }
 
@@ -248,7 +287,10 @@ export class WeaponSystem {
     }
 
     // Update last shot time
-    currentWeapon.lastShotTime = currentTime;
+    const due = currentWeapon.lastShotTime + currentWeapon.fireRate;
+    currentWeapon.lastShotTime = currentTime - due <= FRAME_CARRY ? due : currentTime;
+    this.firedAt = currentTime;
+    this.triggerBufferedUntil = -Infinity;
 
     // Decrease bullets in magazine
     currentWeapon.bulletsInMagazine--;
@@ -260,11 +302,17 @@ export class WeaponSystem {
     else currentWeapon.model.localToWorld(barrelPosition.set(0, .023,
       currentWeapon.id === 'pistol' ? -.338 : currentWeapon.id === 'rifle' ? -.76 : -.81));
 
-    // Aim from the barrel to the point under the crosshair. Falling back to
+    // Aim from the barrel to what the crosshair is on. Falling back to
     // player rotation keeps shooting safe before the first aim update.
-    const direction = this.aimTarget
-      ? this.aimTarget.clone().sub(barrelPosition).normalize()
+    const line = this.aim && shotDirection(this.player.position, barrelPosition, this.aim);
+    const direction = line
+      ? new THREE.Vector3(line.x, line.y, line.z)
       : new THREE.Vector3(0, 0, -1).applyQuaternion(this.player.quaternion);
+    // Two dice: strays cluster towards the crosshair and stay inside the cone it shows.
+    const stray = this.spread.angle(currentWeapon.id) * (Math.random() + Math.random() - 1);
+    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), stray);
+    this.spread.shot(currentWeapon.id);
+    this.onShot?.(direction, WEAPON_FEEL[currentWeapon.id].kick);
 
     // Cosmetic bullet only; the server simulates the authoritative one from
     // the intent below and reports hits via COMBAT.HIT.
@@ -290,6 +338,13 @@ export class WeaponSystem {
     });
 
     return bullet;
+  }
+
+  /** Pull the trigger now, or as soon as the weapon is ready if that is imminent. */
+  public pullTrigger(scene: THREE.Scene): void {
+    if (!this.shoot(scene)) {
+      this.triggerBufferedUntil = performance.now() / 1000 + TRIGGER_BUFFER;
+    }
   }
 
   // Method to create a bullet for remote players
@@ -639,6 +694,11 @@ export class WeaponSystem {
       // Remove current weapon from scene
       this.scene.remove(this.getCurrentWeapon().model);
 
+      // Putting a weapon away abandons its reload; otherwise it would finish in the holster
+      this.getCurrentWeapon().isReloading = false;
+      this.triggerBufferedUntil = -Infinity;
+      this.spread.reset();
+
       // Update current weapon index
       this.currentWeaponIndex = index;
       this.equip = 1;
@@ -692,6 +752,7 @@ export class WeaponSystem {
 
     // Get the current weapon before replacing it
     const droppedWeapon = this.getCurrentWeapon();
+    droppedWeapon.isReloading = false;
 
     // Remove current weapon from scene
     this.scene.remove(droppedWeapon.model);
@@ -890,8 +951,8 @@ export class WeaponSystem {
     this.muzzleEffect.dispose();
   }
 
-  public setAimTarget(target: THREE.Vector3): void {
-    this.aimTarget = target.clone();
+  public setAim(aim: AimResult): void {
+    this.aim = aim;
   }
 
   // Set mouse down state (call this when mouse button is pressed)
@@ -901,9 +962,10 @@ export class WeaponSystem {
 
   // Method to update auto-fire (call this in the game loop)
   public updateAutoFire(scene: THREE.Scene, _delta: number): void {
+    if (performance.now() / 1000 < this.triggerBufferedUntil) this.shoot(scene);
     if (this.isMouseDown && !this.dead) {
       const currentWeapon = this.getCurrentWeapon();
-      // Only auto-fire for assault rifle
+      // Only automatic weapons keep firing while the button is held
       if (currentWeapon.id && WEAPONS[currentWeapon.id].automatic) {
         this.shoot(scene);
       }

@@ -5,6 +5,8 @@ import { IsometricControls } from "./components/IsometricControls";
 import { HUD } from "./components/HUD";
 import { PickupManager } from "./components/PickupManager";
 import { CrateSync } from "./components/CrateSync";
+import type { AimPlayer } from "./components/aim";
+import { CombatFeedback } from "./components/CombatFeedback";
 import { FlashOverlay } from "./components/FlashOverlay";
 import { GrenadeClouds } from "./components/GrenadeClouds";
 import { GrenadeRenderer } from "./components/GrenadeRenderer";
@@ -83,6 +85,7 @@ const controls = new IsometricControls(
     bulletStops,
     remotePlayerMeshes: (): THREE.Object3D[] =>
       [...remotePlayerManager.getPlayers().values()].map((p) => p.mesh),
+    aimPlayers: (): Iterable<AimPlayer> => remotePlayerManager.aimPlayers(),
   }
 );
 
@@ -102,6 +105,16 @@ const remotePlayerManager = new RemotePlayerManager(
   net,
   replication,
   bulletStops
+);
+
+// Shows hits, blasts and where damage came from
+const combatFeedback = new CombatFeedback(
+  document.body,
+  net,
+  player,
+  camera,
+  controls.getCameraController(),
+  (id) => remotePlayerManager.getPlayers().get(id)?.mesh
 );
 
 // Pickups are server-owned; this renders them and sends claim intents
@@ -153,6 +166,7 @@ const gameLoop = new GameLoop(
     interactions.update(dt);
     grenadeClouds.update(dt);
     flashOverlay.update(dt);
+    combatFeedback.update(dt);
   }
 );
 

@@ -25,9 +25,13 @@ export const PLAYER_DIMENSIONS = {
  * are tested against.
  */
 export class PlayerCollider {
-  /** The hitbox for a player mesh: its position and its facing (`rotation.y`). */
+  /** The hitbox for a player mesh: its position, facing (`rotation.y`) and `userData.crouched`. */
   public static hitboxFor(playerMesh: THREE.Object3D): PlayerHitbox {
-    return playerHitbox(playerMesh.position, playerMesh.rotation.y);
+    return playerHitbox(
+      playerMesh.position,
+      playerMesh.rotation.y,
+      playerMesh.userData.crouched === true
+    );
   }
 
   /** Whether a world point is inside the player's rotated hitbox. */

@@ -86,8 +86,6 @@ export class GameLoop {
         updateCharacterVisual(this.player, delta, pose);
         weaponSystem.updatePresentation(delta, pose.crouched);
         weaponSystem.updateAutoFire(this.scene, delta);
-        // Projectiles and muzzle effects finish even when their shooter dies.
-        if (playerController.getHealth().isDead) weaponSystem.updateBullets(delta);
       }
     }
 

@@ -36,4 +36,30 @@ describe('Blender character animation',()=>{
    expect(bounds.getSize(new THREE.Vector3()).length()).toBeLessThan(4);
   }
  });
+ it('turns the legs towards travel while the shoulders stay on the aim',()=>{
+  const across=(a:CharacterAnimator,left:string,right:string)=>{const v=a.model.getObjectByName(left)!.getWorldPosition(new THREE.Vector3()).sub(a.model.getObjectByName(right)!.getWorldPosition(new THREE.Vector3()));return Math.atan2(-v.z,v.x);};
+  const still=make();advance(still,rest,.5);
+  const hips=across(still,'ThighL','ThighR'),shoulders=across(still,'UpperArmL','UpperArmR');
+  const turned=(a:CharacterAnimator)=>THREE.MathUtils.euclideanModulo(across(a,'ThighL','ThighR')-hips+Math.PI,Math.PI*2)-Math.PI;
+  const right=make();advance(right,{...rest,speed:6,strafe:6},.6);
+  expect(turned(right)).toBeLessThan(-.9);
+  expect(Math.abs(across(right,'UpperArmL','UpperArmR')-shoulders)).toBeLessThan(.25);
+  const left=make();advance(left,{...rest,speed:6,strafe:-6},.6);expect(turned(left)).toBeGreaterThan(.9);
+  const back=make();advance(back,{...rest,speed:4.3,forward:-4.3},.6);expect(Math.abs(turned(back))).toBeLessThan(.3);
+ });
+ it('layers poses on the clips without accumulating',()=>{
+  const a=make();advance(a,{...rest,speed:6,strafe:6},1);advance(a,rest,2);
+  const spine=a.model.getObjectByName('Spine')!.quaternion.clone();
+  const b=make();advance(b,rest,3);
+  expect(spine.angleTo(b.model.getObjectByName('Spine')!.quaternion)).toBeLessThan(.05);
+  const hit=make();advance(hit,rest,1);const before=hit.model.getObjectByName('Spine')!.quaternion.clone();
+  hit.hit(1);hit.update(1/60,rest);expect(hit.model.getObjectByName('Spine')!.quaternion.angleTo(before)).toBeGreaterThan(.1);
+  advance(hit,rest,1);expect(hit.model.getObjectByName('Spine')!.quaternion.angleTo(before)).toBeLessThan(.05);
+ });
+ it('lands a foot twice per stride while moving and never while still',()=>{
+  const count=(motion:CharacterMotion)=>{const a=make();let steps=0;for(let f=0;f<120;f++){a.update(1/60,motion);if(a.stepped)steps++;}return steps;};
+  expect(count(rest)).toBe(0);
+  expect(count({...rest,speed:6,forward:6})).toBeGreaterThanOrEqual(5);expect(count({...rest,speed:6,forward:6})).toBeLessThanOrEqual(8);
+  expect(count({...rest,speed:4.3,forward:-4.3})).toBeGreaterThan(5);
+ });
 });

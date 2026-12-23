@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { AimPlayer } from "./aim";
 import { addCharacterVisual, updateCharacterVisual, removeCharacterVisual, setCharacterDead, setCharacterTeam } from "./CharacterVisual";
 import type { NetworkClient } from "../net/NetworkClient";
 import type { Replication, ReplicatedPlayer, ReplicatedWorld } from "../net/Replication";
@@ -270,6 +271,7 @@ export class RemotePlayerManager {
     const wasDead = player.isDead;
     player.isDead = false;
     player.pose = undefined;
+    player.mesh.userData.crouched = false;
     setCharacterDead(player.mesh, false);
     player.weaponSystem.setDead(false);
     player.currentHealth = hp;
@@ -311,6 +313,7 @@ export class RemotePlayerManager {
         grounded: player.mesh.position.y <= 1.03, reload: 0 };
       updateCharacterVisual(player.mesh, delta, pose);
       player.weaponSystem.setRemoteReload(pose.reload);
+      player.weaponSystem.setRolling((pose.roll ?? 0) > 0);
       player.weaponSystem.updatePresentation(delta, pose.crouched);
       player.weaponSystem.updateBullets(delta, this.bulletStops);
     }
@@ -327,6 +330,7 @@ export class RemotePlayerManager {
     if (state.status === 'dead' && !player.isDead) this.markDead(player);
     if (player.isDead) return; // death pose is owned by the status event
     player.pose = state.pose;
+    player.mesh.userData.crouched = state.pose?.crouched === true;
 
     player.mesh.position.set(
       state.position.x,
@@ -340,9 +344,18 @@ export class RemotePlayerManager {
     if (player.team !== state.team) this.setTeam(player, state.team);
   }
 
-  /**
-   * Convert weapon type to index
-   */
+  /** Living players the crosshair can be on. */
+  public *aimPlayers(): Iterable<AimPlayer> {
+    for (const { mesh, isDead } of this.players.values()) {
+      if (isDead) continue;
+      yield {
+        position: mesh.position,
+        yaw: mesh.rotation.y,
+        crouched: mesh.userData.crouched === true,
+      };
+    }
+  }
+
   public getPlayers(): Map<string, RemotePlayer> {
     return this.players;
   }

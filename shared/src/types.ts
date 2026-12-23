@@ -70,6 +70,8 @@ export interface PlayerPose {
   crouched: boolean;
   grounded: boolean;
   reload: number;
+  /** Dodge roll progress, 0..1; 0 or absent when not rolling. */
+  roll?: number;
 }
 
 export interface PlayerPositionEvent extends BaseEvent {

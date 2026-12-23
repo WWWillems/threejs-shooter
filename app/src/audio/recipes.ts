@@ -13,6 +13,8 @@ export type SfxKind =
   | "shot:rifle"
   | "shot:shotgun"
   | "empty"
+  | "footstep"
+  | "dodge"
   | "reload"
   | "switch"
   | "pickup:spawn"
@@ -221,6 +223,15 @@ export function synthesize(ctx: AudioContext, kind: SfxKind, out: AudioNode, whe
       noise(ctx, out, when, { filter: "highpass", frequency: 2500, duration: 0.03, gain: 0.5 });
       noise(ctx, out, when, { filter: "lowpass", frequency: 900, frequencyEnd: 300, duration: 0.18, gain: 0.9 });
       return thump(ctx, out, when, 55, 35, 0.25, 0.8);
+    }
+    case "footstep": {
+      // Wet asphalt: a dull heel and a short splash of grit.
+      noise(ctx, out, when + 0.012, { filter: "bandpass", frequency: 1500, q: 0.7, duration: 0.05, gain: 0.06 });
+      return thump(ctx, out, when, 105, 55, 0.07, 0.16);
+    }
+    case "dodge": {
+      noise(ctx, out, when, { filter: "bandpass", frequency: 500, frequencyEnd: 1100, q: 0.8, duration: 0.24, gain: 0.22, attack: 0.05 });
+      return 0.26 + thump(ctx, out, when + 0.26, 90, 50, 0.1, 0.22);
     }
     case "empty":
       return click(ctx, out, when, 3500, 0.012, 0.35, 2);

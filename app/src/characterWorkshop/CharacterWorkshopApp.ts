@@ -337,7 +337,7 @@ export class CharacterWorkshopApp {
     this.player.position.y = 1 + (jumping ? Math.sin((this.jumpAge / JUMP_DURATION) * Math.PI) * 0.65 : 0);
 
     const motion: CharacterMotion = {
-      speed: this.pose === "Run" ? 10 : this.pose === "Walk" ? 6 : this.pose === "Crouch walk" ? 3.5 : 0,
+      speed: this.pose === "Run" ? 7 : this.pose === "Walk" ? 3 : this.pose === "Crouch walk" ? 3.5 : 0,
       forward: 1,
       strafe: 0,
       verticalSpeed: this.jumpAge < JUMP_DURATION / 2 ? 3 : -3,

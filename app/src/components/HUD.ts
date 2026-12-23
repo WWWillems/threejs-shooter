@@ -13,6 +13,7 @@ import {
   type Team,
   type TeamScores,
 } from "@threejs-shooter/shared";
+import { Crosshair } from "./Crosshair";
 import { sfx } from "../audio/sfx";
 import { Chat } from "./Chat";
 import { GRENADE_LABELS, grenadeIcon } from "./grenadeIcons";
@@ -71,7 +72,7 @@ export class HUD {
   private healthValueElement: HTMLElement | null = null;
   private armorBarElement: HTMLElement | null = null;
   private armorValueElement: HTMLElement | null = null;
-  private crosshairElement: HTMLElement | null = null;
+  private readonly crosshair: Crosshair;
   private nicknameElement: HTMLElement | null = null;
   private throwableDisplayElement: HTMLElement | null = null;
   private throwableCooldownOverlayElement: HTMLElement | null = null;
@@ -124,7 +125,7 @@ export class HUD {
     this.healthValueElement = document.getElementById("health-value");
     this.armorBarElement = document.getElementById("armor-bar-fill");
     this.armorValueElement = document.getElementById("armor-value");
-    this.crosshairElement = document.getElementById("crosshair");
+    this.crosshair = new Crosshair(this.uiOverlay);
     this.nicknameElement = document.getElementById("nickname-display");
     this.throwableDisplayElement = document.getElementById("throwable-display");
     this.throwableCooldownOverlayElement = document.getElementById(
@@ -197,10 +198,14 @@ export class HUD {
     this.net.on(GAME_EVENTS.COMBAT.HIT, ({ shooterId, targetId }) => {
       if (shooterId === this.net.selfId && targetId !== this.net.selfId) {
         sfx.play("hit:marker");
+        this.crosshair.hit();
       }
     });
     this.net.on(GAME_EVENTS.COMBAT.KILL, ({ killerId, victimId, teamKill, teamScores, source }) => {
-      if (killerId === this.net.selfId && !teamKill) sfx.play("kill");
+      if (killerId === this.net.selfId && !teamKill) {
+        sfx.play("kill");
+        this.crosshair.kill();
+      }
       this.pushKillFeedRow(killerId, victimId, source, teamKill);
       // The event carries the new totals; the fetch refreshes the per-player rows.
       this.setTeamScores(teamScores);
@@ -270,14 +275,14 @@ export class HUD {
           <p class="inventory-tip">Press 1-7 to switch weapons, Q/E to cycle, or G to drop</p>
         </div>
 
-        <div id="throwable-display" class="throwable-display ready" title="F throws, C cycles the grenade kind">
+        <div id="throwable-display" class="throwable-display ready" title="F throws, X cycles the grenade kind">
           <div class="throwable-icon-wrapper">
             <span id="throwable-icon" class="throwable-icon">${grenadeIcon("frag")}</span>
             <div id="throwable-cooldown-overlay" class="cooldown-overlay"></div>
           </div>
           <span class="throwable-key-hint">F</span>
           <span id="throwable-count" class="throwable-count">×${GRENADE_LOADOUT.frag.start}</span>
-          <span id="throwable-kind" class="throwable-kind">${GRENADE_LABELS.frag} <kbd>C</kbd></span>
+          <span id="throwable-kind" class="throwable-kind">${GRENADE_LABELS.frag} <kbd>X</kbd></span>
         </div>
       </div>
 
@@ -332,8 +337,6 @@ export class HUD {
       
 
       
-      <div id="crosshair" class="crosshair">+</div>
-
       <!-- Leaderboard -->
       <div id="leaderboard" class="leaderboard hidden">
         <div class="leaderboard-title">
@@ -897,11 +900,11 @@ export class HUD {
 
   // Update crosshair position in the update loop instead of in the event handler
   private updateCrosshairPosition(): void {
-    if (this.crosshairElement && this.isMousePositionDirty) {
-      // Use transform instead of setting top/left for better performance
-      this.crosshairElement.style.transform = `translate(${this.mouseX}px, ${this.mouseY}px) translate(-50%, -50%)`;
+    if (this.isMousePositionDirty) {
+      this.crosshair.moveTo(this.mouseX, this.mouseY);
       this.isMousePositionDirty = false;
     }
+    this.crosshair.setSpread(this.controls.getSpread());
   }
 
   public update(): void {
@@ -986,7 +989,7 @@ export class HUD {
       this.throwableKindShown = grenadeInfo.kind;
       if (this.throwableIconElement) this.throwableIconElement.innerHTML = grenadeIcon(grenadeInfo.kind);
       if (this.throwableKindElement) {
-        this.throwableKindElement.innerHTML = `${GRENADE_LABELS[grenadeInfo.kind]} <kbd>C</kbd>`;
+        this.throwableKindElement.innerHTML = `${GRENADE_LABELS[grenadeInfo.kind]} <kbd>X</kbd>`;
       }
     }
     if (grenadeInfo.count !== this.throwableCountShown) {

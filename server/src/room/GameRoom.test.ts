@@ -393,11 +393,11 @@ describe("GameRoom", () => {
     it("replicates bounded cosmetic pose without changing health or position", () => {
       const { alice, bob } = twoPlayers();
       alice.send(GAME_EVENTS.PLAYER.POSITION, { position: origin, rotation: .4,
-        pose: { crouched: true, grounded: false, reload: 7 } });
+        pose: { crouched: true, grounded: false, reload: 7, roll: 3 } });
       runTicks(1);
       const [snapshot] = bob.received(GAME_EVENTS.WORLD.SNAPSHOT);
       expect(snapshot.payload.players.find(p => p.id === "alice")).toMatchObject({
-        position: origin, hp: 100, pose: { crouched: true, grounded: false, reload: 1 },
+        position: origin, hp: 100, pose: { crouched: true, grounded: false, reload: 1, roll: 1 },
       });
     });
 
@@ -565,6 +565,44 @@ describe("GameRoom", () => {
 
       expect(room.projectiles).toHaveLength(1);
       expect(bob.received(GAME_EVENTS.WEAPON.SHOOT)).toHaveLength(1);
+    });
+
+    it("absorbs jitter between shots without raising the sustained rate of fire", () => {
+      const { alice, bob } = twoPlayers();
+      // On schedule on average, but every other shot arrives 40 ms early.
+      for (let shot = 0; shot < 10; shot++) {
+        aliceShootsBob(alice, "rifle");
+        now += shot % 2 === 0 ? 60 : 140;
+      }
+      expect(bob.received(GAME_EVENTS.WEAPON.SHOOT)).toHaveLength(10);
+
+      transport.clear();
+      now += 1000;
+      // Consistently 20% too fast for two seconds: only the nominal 10 per second count.
+      for (let shot = 0; shot < 25; shot++) {
+        aliceShootsBob(alice, "rifle");
+        now += 80;
+      }
+      expect(bob.received(GAME_EVENTS.WEAPON.SHOOT).length).toBeLessThanOrEqual(21);
+    });
+
+    it("level fire clears a crouched player and hits a standing one", () => {
+      const { alice, bob } = twoPlayers();
+      const shootLevel = () => {
+        now += 1000;
+        alice.send(GAME_EVENTS.WEAPON.SHOOT, { weaponType: "pistol", action: "shoot", data: {
+          position: { x: 0, y: 1.38, z: -0.6 }, direction: { x: 0, y: 0, z: -1 } } });
+        runTicks(10);
+      };
+      const pose = { crouched: true, grounded: true, reload: 0 };
+      bob.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 0, y: 0.5, z: -10 }, rotation: 0, pose });
+      shootLevel();
+      expect(room.players.get("bob")!.hp).toBe(100);
+
+      bob.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 0, y: 1, z: -10 }, rotation: 0,
+        pose: { ...pose, crouched: false } });
+      shootLevel();
+      expect(room.players.get("bob")!.hp).toBe(75);
     });
 
     it("spawns three pellets for a shotgun", () => {

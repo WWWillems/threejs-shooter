@@ -90,7 +90,7 @@ import {
 } from "./outcomeResolution";
 
 interface ServerPlayer extends PlayerSnapshot {
-  /** Server clock (ms) of the last accepted shot. */
+  /** Scheduled server time (ms) of the last accepted shot; see `FIRE_JITTER_MS`. */
   lastShotAt: number;
   /** Server clock (ms) of the last accepted grenade throw. */
   lastThrowAt: number;
@@ -117,8 +117,12 @@ interface ServerPickup {
 const KILL_SCORE = 100;
 /** Damage per second while overlapping a car. */
 const CAR_CONTACT_DPS = 20;
-/** Accept shots slightly faster than the nominal fire rate to absorb network jitter. */
-const FIRE_RATE_TOLERANCE = 0.85;
+/**
+ * How early (ms) a shot may arrive relative to the weapon's schedule, to absorb
+ * network jitter. The schedule itself still advances by the full fire interval,
+ * so arriving early never raises the sustained rate of fire.
+ */
+const FIRE_JITTER_MS = 50;
 const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
 
@@ -512,6 +516,7 @@ export class GameRoom {
     player.pose = pose ? {
       crouched: pose.crouched === true, grounded: pose.grounded === true,
       reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0,
+      roll: Number.isFinite(pose.roll) ? Math.min(1, Math.max(0, pose.roll ?? 0)) : 0,
     } : undefined;
   }
 
@@ -542,9 +547,9 @@ export class GameRoom {
 
     const weapon = WEAPONS[payload.weaponType];
     const now = this.clock();
-    const minInterval = weapon.fireRate * 1000 * FIRE_RATE_TOLERANCE;
-    if (now - player.lastShotAt < minInterval) return; // firing too fast: drop
-    player.lastShotAt = now;
+    const due = player.lastShotAt + weapon.fireRate * 1000;
+    if (now < due - FIRE_JITTER_MS) return; // firing too fast: drop
+    player.lastShotAt = Math.max(due, now);
 
     this.projectiles.push(
       ...spawnPellets(
@@ -1083,7 +1088,7 @@ export class GameRoom {
         playerCollider(player.position, player.rotation, {
           kind: "player",
           id: player.id,
-        })
+        }, player.pose?.crouched === true)
       );
     }
     return colliders;

@@ -257,7 +257,7 @@ function lerpPlayer(
   const a = from.position ?? to.position ?? { x: 0, y: 1, z: 0 };
   const b = to.position ?? a;
   return {
-    pose: to.pose,
+    pose: to.pose && { ...to.pose, roll: lerpRoll(from.pose?.roll, to.pose.roll, alpha) },
     id: to.id,
     name: to.name,
     team: to.team,
@@ -271,6 +271,14 @@ function lerpPlayer(
     },
     rotation: lerpAngle(from.rotation, to.rotation, alpha),
   };
+}
+
+/** Roll progress only runs forward: a report of 0 after a roll means it finished in between. */
+function lerpRoll(from: number | undefined, to: number | undefined, alpha: number): number | undefined {
+  if (!from) return to && to * alpha;
+  if (!to) return alpha >= 1 ? 0 : from + (1 - from) * alpha;
+  if (to < from) return to; // finished one and started another
+  return from + (to - from) * alpha;
 }
 
 /** Interpolate along the shortest arc so a wrap from +pi to -pi does not spin. */

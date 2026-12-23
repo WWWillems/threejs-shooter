@@ -27,3 +27,33 @@ describe('looted weapon inventory',()=>{
   expect(w.getCurrentWeapon().bulletsInMagazine).toBe(1);expect(w.getCurrentWeapon().totalBullets).toBe(1);w.dispose();
  });
 });
+
+describe('trigger timing',()=>{
+ const rifle=()=>{const w=system();w.switchToWeapon(1);w.setMouseDown(true);return w;};
+ it('averages the nominal rate of fire whatever the frame rate',()=>{
+  for(const hz of [50,60,144]){
+   const w=rifle();w.getCurrentWeapon().bulletsInMagazine=1000;const scene=new THREE.Scene();
+   for(let f=0;f<hz*10;f++){now+=1000/hz;w.updateAutoFire(scene,1/hz);}
+   const perSecond=(1000-w.getCurrentWeapon().bulletsInMagazine)/10;
+   expect(Math.abs(perSecond-1/WEAPONS.rifle.fireRate)).toBeLessThan(.15);w.dispose();
+  }
+ });
+ it('fires a click that lands just before the weapon is ready, once, and forgets an early one',()=>{
+  const w=system(),scene=new THREE.Scene(),gun=w.getCurrentWeapon();
+  w.pullTrigger(scene);expect(gun.bulletsInMagazine).toBe(11);
+  now+=320;w.pullTrigger(scene);w.updateAutoFire(scene,0);expect(gun.bulletsInMagazine).toBe(11);
+  now+=90;w.updateAutoFire(scene,0);expect(gun.bulletsInMagazine).toBe(10);
+  now+=450;w.updateAutoFire(scene,0);expect(gun.bulletsInMagazine).toBe(10);
+  w.pullTrigger(scene);now+=100;w.pullTrigger(scene);now+=400;w.updateAutoFire(scene,0);expect(gun.bulletsInMagazine).toBe(9);
+  w.dispose();
+ });
+ it('abandons a reload when the weapon is put away',()=>{
+  const w=system(),scene=new THREE.Scene();w.shoot(scene);w.reload();expect(w.isReloading()).toBe(true);
+  w.switchToWeapon(1);now+=5000;w.switchToWeapon(0);
+  expect(w.isReloading()).toBe(false);expect(w.getCurrentWeapon().bulletsInMagazine).toBe(11);w.dispose();
+ });
+ it('holds fire during a roll',()=>{
+  const w=system(),scene=new THREE.Scene();w.setRolling(true);expect(w.shoot(scene)).toBe(null);
+  w.setRolling(false);expect(w.shoot(scene)).not.toBe(null);w.dispose();
+ });
+});

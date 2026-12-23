@@ -29,7 +29,7 @@ export class InputManager {
   private onThrowGrenadeCallbacks: InputCallback[] = [];
   private onCycleGrenadeCallbacks: InputCallback[] = [];
   private onWeaponSwitchCallbacks: ((index: number) => void)[] = [];
-  private onMouseMoveCallbacks: ((mousePos: THREE.Vector2) => void)[] = [];
+  private onDodgeCallbacks: InputCallback[] = [];
   private onShowLeaderboardCallbacks: InputCallback[] = [];
   private onHideLeaderboardCallbacks: InputCallback[] = [];
   private onMouseDownCallbacks: InputCallback[] = [];
@@ -50,8 +50,24 @@ export class InputManager {
    */
   public disableKeyboardInput(): void {
     this.keyboardEnabled = false;
-    // Clear all currently pressed keys
+    this.releaseAll();
+  }
+
+  /**
+   * Let go of everything held. Key and button releases are not delivered while
+   * input is disabled or the window is in the background, so anything still held
+   * at that point would otherwise stay down.
+   */
+  private releaseAll(): void {
     this.keys = {};
+    this.releaseMouse();
+    for (const callback of this.onHideLeaderboardCallbacks) callback();
+  }
+
+  private releaseMouse(): void {
+    if (!this.mouseDown) return;
+    this.mouseDown = false;
+    for (const callback of this.onMouseUpCallbacks) callback();
   }
 
   /**
@@ -66,6 +82,7 @@ export class InputManager {
    */
   public disableMouseInput(): void {
     this.mouseEnabled = false;
+    this.releaseMouse();
   }
 
   /**
@@ -79,6 +96,8 @@ export class InputManager {
    * Initialize all event listeners
    */
   private initControls(): void {
+    window.addEventListener("blur", () => this.releaseAll());
+
     // Prevent context menu on right-click
     this.domElement.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -92,11 +111,6 @@ export class InputManager {
       // Calculate mouse position in normalized device coordinates (-1 to +1)
       this.mousePosition.x = (mouseEvent.clientX / window.innerWidth) * 2 - 1;
       this.mousePosition.y = -(mouseEvent.clientY / window.innerHeight) * 2 + 1;
-
-      // Notify listeners
-      for (const callback of this.onMouseMoveCallbacks) {
-        callback(this.mousePosition);
-      }
     });
 
     // Key down events
@@ -120,7 +134,11 @@ export class InputManager {
             callback();
           }
           break;
-        case "KeyC":
+        case "Space":
+          event.preventDefault(); // would click a focused button or scroll the page
+          if (!event.repeat) this.onDodgeCallbacks.forEach((cb) => cb());
+          break;
+        case "KeyX":
           if (!event.repeat) this.onCycleGrenadeCallbacks.forEach((cb) => cb());
           break;
         case "Digit1":
@@ -198,21 +216,14 @@ export class InputManager {
       const mouseEvent = event as unknown as MouseEvent;
       if (mouseEvent.button === 0) {
         // Left mouse button
-        this.mouseDown = false;
-        for (const callback of this.onMouseUpCallbacks) {
-          callback();
-        }
+        this.releaseMouse();
       }
     });
 
-    // Also handle mouse leaving the window
-    document.addEventListener("mouseout", () => {
-      if (this.mouseDown) {
-        this.mouseDown = false;
-        for (const callback of this.onMouseUpCallbacks) {
-          callback();
-        }
-      }
+    // Also handle mouse leaving the window. `mouseout` bubbles from every
+    // element the pointer crosses; only a null target means it left the page.
+    document.addEventListener("mouseout", (event) => {
+      if (event.relatedTarget === null) this.releaseMouse();
     });
   }
 
@@ -249,7 +260,12 @@ export class InputManager {
     this.onThrowGrenadeCallbacks.push(callback);
   }
 
-  /** Register callback for the grenade kind cycle key (C). */
+  /** Register callback for the dodge key (Space). */
+  public onDodge(callback: InputCallback): void {
+    this.onDodgeCallbacks.push(callback);
+  }
+
+  /** Register callback for the grenade kind cycle key (X). */
   public onCycleGrenade(callback: InputCallback): void {
     this.onCycleGrenadeCallbacks.push(callback);
   }
@@ -259,13 +275,6 @@ export class InputManager {
    */
   public onWeaponSwitch(callback: (index: number) => void): void {
     this.onWeaponSwitchCallbacks.push(callback);
-  }
-
-  /**
-   * Register callback for mouse move event
-   */
-  public onMouseMove(callback: (mousePos: THREE.Vector2) => void): void {
-    this.onMouseMoveCallbacks.push(callback);
   }
 
   /**

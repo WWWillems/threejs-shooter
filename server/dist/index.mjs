@@ -280,7 +280,7 @@ const WEAPONS = {
     name: "Pistol",
     fireRate: 0.4,
     damage: 25,
-    bulletSpeed: 30,
+    bulletSpeed: 75,
     range: 90,
     magazineSize: 12,
     reserveAmmo: 120,
@@ -297,7 +297,7 @@ const WEAPONS = {
     name: "Assault Rifle",
     fireRate: 0.1,
     damage: 25,
-    bulletSpeed: 30,
+    bulletSpeed: 90,
     range: 90,
     magazineSize: 30,
     reserveAmmo: 150,
@@ -313,7 +313,7 @@ const WEAPONS = {
     name: "Shotgun",
     fireRate: 0.8,
     damage: 25,
-    bulletSpeed: 30,
+    bulletSpeed: 70,
     range: 90,
     magazineSize: 6,
     reserveAmmo: 30,
@@ -1415,11 +1415,20 @@ function stepMatch(state, input, rules = DEFAULT_MATCH_RULES) {
   }
 }
 
-const playerHitbox = (position, yaw) => ({
-  box: aabbFromCenterSize(position, PLAYER_SIZE),
+const CROUCH_HITBOX_HEIGHT = 1.25;
+const CROUCH_CENTER_HEIGHT = 0.5;
+const playerHitbox = (position, yaw, crouched = false) => ({
+  box: crouched ? aabbFromCenterSize(
+    {
+      x: position.x,
+      y: position.y - CROUCH_CENTER_HEIGHT + CROUCH_HITBOX_HEIGHT / 2,
+      z: position.z
+    },
+    { x: PLAYER_SIZE.x, y: CROUCH_HITBOX_HEIGHT, z: PLAYER_SIZE.z }
+  ) : aabbFromCenterSize(position, PLAYER_SIZE),
   yaw
 });
-const playerCollider = (position, yaw, tag) => ({ ...playerHitbox(position, yaw), tag });
+const playerCollider = (position, yaw, tag, crouched = false) => ({ ...playerHitbox(position, yaw, crouched), tag });
 
 const GRENADE = {
   /** Velocity kept tangential to the surface after a bounce. */
@@ -1998,7 +2007,7 @@ var __defNormalProp$1 = (obj, key, value) => key in obj ? __defProp$1(obj, key, 
 var __publicField$1 = (obj, key, value) => __defNormalProp$1(obj, typeof key !== "symbol" ? key + "" : key, value);
 const KILL_SCORE = 100;
 const CAR_CONTACT_DPS = 20;
-const FIRE_RATE_TOLERANCE = 0.85;
+const FIRE_JITTER_MS = 50;
 const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
 class GameRoom {
@@ -2322,7 +2331,8 @@ class GameRoom {
     player.pose = pose ? {
       crouched: pose.crouched === true,
       grounded: pose.grounded === true,
-      reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0
+      reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0,
+      roll: Number.isFinite(pose.roll) ? Math.min(1, Math.max(0, pose.roll ?? 0)) : 0
     } : void 0;
   }
   handleRespawn(playerId, _payload) {
@@ -2347,9 +2357,9 @@ class GameRoom {
     if (!origin || !direction || ![origin.x, origin.y, origin.z, direction.x, direction.y, direction.z].every(Number.isFinite) || Math.hypot(direction.x, direction.y, direction.z) < 1e-6) return;
     const weapon = WEAPONS[payload.weaponType];
     const now = this.clock();
-    const minInterval = weapon.fireRate * 1e3 * FIRE_RATE_TOLERANCE;
-    if (now - player.lastShotAt < minInterval) return;
-    player.lastShotAt = now;
+    const due = player.lastShotAt + weapon.fireRate * 1e3;
+    if (now < due - FIRE_JITTER_MS) return;
+    player.lastShotAt = Math.max(due, now);
     this.projectiles.push(
       ...spawnPellets(
         () => this.nextProjectileId++,
@@ -2828,7 +2838,7 @@ class GameRoom {
         playerCollider(player.position, player.rotation, {
           kind: "player",
           id: player.id
-        })
+        }, player.pose?.crouched === true)
       );
     }
     return colliders;

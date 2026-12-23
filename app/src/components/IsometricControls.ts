@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { AimPlayer } from "./aim";
 import { WeaponSystem } from "./Weapon";
 import type { Weapon } from "./Weapon";
 import type { CollisionDetector } from "./CollisionInterface";
@@ -18,6 +19,8 @@ export interface ControlsWorld {
   bulletStops: CollisionDetector;
   /** Remote player meshes, for the debug overlay's hitboxes. */
   remotePlayerMeshes: () => Iterable<THREE.Object3D>;
+  /** Living remote players, for aiming at whoever the crosshair is on. */
+  aimPlayers: () => Iterable<AimPlayer>;
 }
 
 /**
@@ -25,7 +28,7 @@ export interface ControlsWorld {
  */
 export class IsometricControls {
   // Core game objects
-  public camera: THREE.Camera;
+  public camera: THREE.PerspectiveCamera;
   public scene: THREE.Scene;
   public player: THREE.Mesh;
 
@@ -42,12 +45,12 @@ export class IsometricControls {
   private playerNickname = "Player";
 
   constructor(
-    camera: THREE.Camera,
+    camera: THREE.PerspectiveCamera,
     domElement: HTMLCanvasElement,
     player: THREE.Mesh,
     net: NetworkClient,
     scene: THREE.Scene,
-    { world, bulletStops, remotePlayerMeshes }: ControlsWorld
+    { world, bulletStops, remotePlayerMeshes, aimPlayers }: ControlsWorld
   ) {
     this.camera = camera;
     this.player = player;
@@ -65,7 +68,8 @@ export class IsometricControls {
       bulletStops,
       this.cameraController,
       this.weaponSystem,
-      net
+      net,
+      aimPlayers
     );
 
     // Store reference to the player controller in player's userData
@@ -102,6 +106,7 @@ export class IsometricControls {
     this.enabled = false;
     this.inputManager.disableKeyboardInput();
     this.inputManager.disableMouseInput();
+    this.playerController.halt();
   }
 
   /**
@@ -115,10 +120,8 @@ export class IsometricControls {
    * Update all game systems - called every frame
    */
   public update(): void {
-    if (!this.enabled) return;
-
     // Update player controller (handles movement, physics and input)
-    this.playerController.update();
+    this.playerController.update(this.enabled);
 
     // Update debug visualization if enabled
     if (this.debugVisualizer.isDebugMode()) {
@@ -215,6 +218,16 @@ export class IsometricControls {
    */
   public getInputManager(): InputManager {
     return this.inputManager;
+  }
+
+  /** The camera rig, for effects that shake the view. */
+  public getCameraController(): CameraController {
+    return this.cameraController;
+  }
+
+  /** Half-angle (radians) the current weapon's shots stray within. */
+  public getSpread(): number {
+    return this.weaponSystem.getSpread();
   }
 
   /**
