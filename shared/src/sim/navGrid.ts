@@ -4,6 +4,7 @@ import {
   GROUND_SIZE,
   crateBox,
   movementOnlyColliders,
+  pavementOf,
   solidColliders,
   type MapLayout,
 } from "./mapLayout";
@@ -34,7 +35,7 @@ export interface NavCell {
  * dynamic layer is re-marked as crates die and gates open and close.
  *
  * Cells are indexed `cx` (x) and `cz` (z); `toWorld` gives the centre of a
- * cell at foot level. Pure, no Three.js.
+ * cell at foot level, on the pavement where there is one. Pure, no Three.js.
  */
 export class NavGrid {
   readonly width: number;
@@ -48,6 +49,8 @@ export class NavGrid {
   private readonly dynamicCount: Uint16Array;
   /** Which cells each dynamic id currently marks, to unmark on change. */
   private readonly dynamicCells = new Map<string, number[]>();
+  /** Height of the ground, metres; never blocks, kerbs are stepped over. */
+  private ground: (x: number, z: number) => number = () => 0;
 
   constructor(
     minX: number,
@@ -83,6 +86,7 @@ export class NavGrid {
       maxZ = Math.max(...map.walls.map((w) => w.box.max.z));
     }
     const grid = new NavGrid(minX, minZ, maxX, maxZ);
+    grid.ground = pavementOf(map).heightAt;
     for (const collider of solidColliders(map)) grid.markStatic(collider.box);
     for (const obstacle of movementOnlyColliders(map)) grid.markStatic(obstacle.box);
     for (const crate of map.crates) grid.setDynamic(crate.id, [crateBox(crate)]);
@@ -170,13 +174,15 @@ export class NavGrid {
     };
   }
 
-  /** Centre of a cell at foot level (y = 0). */
+  /** Centre of a cell, `y` metres above the ground there. */
   toWorld(cell: NavCell, y = 0): Vec3 {
-    return vec3(
-      this.originX + (cell.cx + 0.5) * this.cellSize,
-      y,
-      this.originZ + (cell.cz + 0.5) * this.cellSize
-    );
+    const x = this.originX + (cell.cx + 0.5) * this.cellSize;
+    const z = this.originZ + (cell.cz + 0.5) * this.cellSize;
+    return vec3(x, y + this.ground(x, z), z);
+  }
+
+  groundAt(x: number, z: number): number {
+    return this.ground(x, z);
   }
 
   isWalkable(position: Vec3): boolean {
@@ -215,11 +221,27 @@ export class NavGrid {
    * segment passes through is free.
    */
   hasLineOfWalk(a: Vec3, b: Vec3): boolean {
-    const distance = Math.hypot(b.x - a.x, b.z - a.z);
-    const steps = Math.max(1, Math.ceil(distance / (this.cellSize / 2)));
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const { cx, cz } = this.toCell(vec3(a.x + (b.x - a.x) * t, 0, a.z + (b.z - a.z) * t));
+    let { cx, cz } = this.toCell(a);
+    const end = this.toCell(b);
+    if (this.isBlocked(cx, cz)) return false;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const stepX = Math.sign(dx);
+    const stepZ = Math.sign(dz);
+    // How far along the segment (0..1) it leaves the current column and row.
+    const crossing = (from: number, delta: number, origin: number, cell: number): number =>
+      delta === 0 ? Infinity : (origin + (cell + (delta > 0 ? 1 : 0)) * this.cellSize - from) / delta;
+    while (cx !== end.cx || cz !== end.cz) {
+      const tx = crossing(a.x, dx, this.originX, cx);
+      const tz = crossing(a.z, dz, this.originZ, cz);
+      if (Math.min(tx, tz) > 1) return true;
+      if (Math.abs(tx - tz) < 1e-6) {
+        // Through the corner: like A*, not past a blocked cell on either side.
+        if (this.isBlocked(cx + stepX, cz) || this.isBlocked(cx, cz + stepZ)) return false;
+        cx += stepX;
+        cz += stepZ;
+      } else if (tx < tz) cx += stepX;
+      else cz += stepZ;
       if (this.isBlocked(cx, cz)) return false;
     }
     return true;
@@ -253,8 +275,9 @@ export class NavGrid {
    * A* from `from` to `to` over cell centres, 8-connected (no cutting a
    * blocked corner), then string-pulled so the result is the short list of
    * waypoints a bot steers through. The first waypoint is the first turn,
-   * not `from`; the last is `to` snapped to its nearest walkable cell. Null
-   * when no route exists.
+   * not `from`, or the middle of the cell `from` is in if a corner is in the
+   * way; the last is `to` snapped to its nearest walkable cell. Null when no
+   * route exists.
    */
   findPath(from: Vec3, to: Vec3): Vec3[] | null {
     const start = this.nearestWalkable(from);
@@ -265,7 +288,8 @@ export class NavGrid {
     const size = this.width * this.depth;
     const startIndex = start.cz * this.width + start.cx;
     const goalIndex = goal.cz * this.width + goal.cx;
-    const gScore = new Float32Array(size).fill(Infinity);
+    // As exact as the sums compared with it, or routes of equal length keep replacing each other.
+    const gScore = new Float64Array(size).fill(Infinity);
     const cameFrom = new Int32Array(size).fill(-1);
     const closed = new Uint8Array(size);
     const open = new MinHeap();
@@ -302,14 +326,17 @@ export class NavGrid {
       if (index === startIndex) break;
     }
     cells.reverse();
-    return this.stringPull(cells, from.y);
+    const path = this.stringPull(cells, from.y);
+    if (!this.hasLineOfWalk(from, path[0])) path.unshift(this.toWorld(start, from.y));
+    return path;
   }
 
   private heuristic(a: NavCell, b: NavCell): number {
-    // Octile distance: exact for 8-connected moves with these costs.
+    // Octile distance: exact for 8-connected moves with these costs. Weighed a
+    // hair more than that, so of many equal routes the search follows one.
     const dx = Math.abs(a.cx - b.cx);
     const dz = Math.abs(a.cz - b.cz);
-    return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+    return (Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)) * 1.001;
   }
 
   /** Greedily skip every waypoint reachable in a straight walk from the previous one. */

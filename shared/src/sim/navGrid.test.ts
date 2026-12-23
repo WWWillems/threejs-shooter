@@ -114,6 +114,48 @@ describe("NavGrid.forMap", () => {
     }
   });
 
+  it("can be walked from wherever in a cell a player happens to stand", () => {
+    // A bot is hardly ever on the centre of its cell. If its first leg clipped
+    // a corner it would refuse to take it, plan the same route again and stay.
+    const grid = NavGrid.forMap(defaultMap);
+    const rng = new Rng(42);
+    const anywhere = () => {
+      const { x, z } = grid.randomWalkable(rng)!;
+      const jitter = () => rng.range(-0.499, 0.499) * grid.cellSize;
+      return vec3(x + jitter(), 0, z + jitter());
+    };
+    let walked = 0;
+    for (let i = 0; i < 300; i++) {
+      const from = anywhere();
+      const path = grid.findPath(from, anywhere());
+      if (!path) continue; // Some cells lie outside the walls.
+      walked++;
+      let at = from;
+      for (const next of path) {
+        const steps = Math.ceil(Math.hypot(next.x - at.x, next.z - at.z) / 0.05);
+        for (let s = 1; s <= steps; s++) {
+          const p = vec3(at.x + ((next.x - at.x) * s) / steps, 0, at.z + ((next.z - at.z) * s) / steps);
+          expect(grid.isWalkable(p), `route ${i} near (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`).toBe(true);
+        }
+        at = next;
+      }
+    }
+    expect(walked).toBeGreaterThan(50);
+  });
+
+  it("puts waypoints at the height of the pavement they are on", () => {
+    const grid = NavGrid.forMap(defaultMap);
+    const heights = new Set<number>();
+    for (const { position } of defaultMap.spawnPoints) {
+      for (const p of grid.findPath(position, vec3(15, 0, -20))!) {
+        expect(p.y - position.y).toBeCloseTo(grid.groundAt(p.x, p.z));
+        heights.add(grid.groundAt(p.x, p.z));
+      }
+    }
+    expect(heights).toContain(0);
+    expect(Math.max(...heights)).toBeGreaterThan(0.1);
+  });
+
   it("re-marks crates from the generated map as they are destroyed", () => {
     const map = generateMap();
     const grid = NavGrid.forMap(map);

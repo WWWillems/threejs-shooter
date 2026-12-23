@@ -12,6 +12,7 @@ import { Building } from "../components/Building";
 import { batchStaticScenery } from "./StaticBatches";
 import { whenModelsReady } from "../core/models";
 import { surface } from "../core/models";
+import { BRICK_TILE, CONCRETE_TILE, tiledBox } from "../core/tiledBox";
 
 const toVector3 = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 
@@ -222,9 +223,8 @@ export class EnvironmentBuilder {
       position: THREE.Vector3,
       material: THREE.MeshStandardMaterial
     ): void => {
-      const geometry = new THREE.BoxGeometry(size.x, size.y, size.z);
-      applyWorldUnitUV(geometry, size);
-      const mesh = new THREE.Mesh(geometry, material);
+      const tile = material === brickMaterial ? BRICK_TILE : CONCRETE_TILE;
+      const mesh = new THREE.Mesh(tiledBox(size, tile), material);
       mesh.position.copy(position);
       mesh.userData.staticScenery = true;
       mesh.castShadow = true;
@@ -285,28 +285,4 @@ export class EnvironmentBuilder {
       if (index < bays.length - 1) addPillar(bayStart + bay.length);
     });
   }
-}
-
-/**
- * Scales a box's UV so the texture tiles once per world metre on every face,
- * matching the box-projected UVs the Blender buildings already use.
- */
-function applyWorldUnitUV(geometry: THREE.BoxGeometry, size: THREE.Vector3): void {
-  const uv = geometry.attributes.uv;
-  const faceDims: Array<[number, number]> = [
-    [size.z, size.y], // +x
-    [size.z, size.y], // -x
-    [size.x, size.z], // +y
-    [size.x, size.z], // -y
-    [size.x, size.y], // +z
-    [size.x, size.y], // -z
-  ];
-  for (let face = 0; face < faceDims.length; face++) {
-    const [u, v] = faceDims[face];
-    for (let vertex = 0; vertex < 4; vertex++) {
-      const i = face * 4 + vertex;
-      uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
-    }
-  }
-  uv.needsUpdate = true;
 }

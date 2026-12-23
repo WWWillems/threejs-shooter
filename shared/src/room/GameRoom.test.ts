@@ -6,6 +6,7 @@ import {
   GRENADE_EFFECTS,
   GRENADE_KINDS,
   GRENADE_LOADOUT,
+  KERB_HEIGHT,
   MAX_PLAYERS,
   MAX_TEAM_SIZE,
   PICKUP_LIFETIME,
@@ -1168,6 +1169,16 @@ describe("GameRoom", () => {
       });
       runTicks(fuseTicks);
     };
+
+    it("leaves clouds on the pavement rather than under it", () => {
+      const map = { ...testMap(), pavements: [{ id: "pavement", minX: -6, maxX: 6, minZ: -14, maxZ: -6 }] };
+      room = new GameRoom(transport, { map, clock: () => now, matchRules: OPEN_ENDED_RULES });
+      const { alice } = twoPlayers();
+      detonate(alice, "smoke", { x: 0, z: -10 });
+      expect([...room.clouds.values()][0].position.y).toBe(KERB_HEIGHT);
+      detonate(alice, "smoke", { x: 0, z: 10 });
+      expect([...room.clouds.values()][1].position.y).toBe(0);
+    });
 
     it("a smoke grenade hurts nobody and leaves a cloud that fades out of the snapshots", () => {
       const { alice, bob } = twoPlayers();

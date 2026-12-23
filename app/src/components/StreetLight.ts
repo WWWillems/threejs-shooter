@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { attachModel } from "../core/models";
+import { reflectedBulb } from "../core/wetSurface";
 import { lightHaze } from "./LightHaze";
 import {
   LAMP_ANGLE,
@@ -48,7 +49,10 @@ function createStreetLightModel(): THREE.Group {
   spotlight.shadow.normalBias = .035;
 
   streetLightGroup.add(spotlight);
-  const mist = lightHaze(LAMP_COLOR, 5.8, 3.1, .045);
+  const bulb = reflectedBulb(LAMP_COLOR);
+  bulb.position.copy(spotlight.position).y -= .22;
+  streetLightGroup.add(bulb);
+  const mist = lightHaze(LAMP_COLOR, 5.8, 3.1, .012);
   mist.position.copy(spotlight.position);
   streetLightGroup.add(mist);
 

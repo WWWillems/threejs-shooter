@@ -286,13 +286,13 @@ export class MoneyRun {
   }
 
   /**
-   * The bag `playerId` carries (if any) falls to the ground at `position`
+   * The bag `playerId` carries (if any) falls to the ground (`ground` metres high there) at `position`
    * and starts its lifetime. Death, leaving and the drop intent all land here.
    */
-  drop(playerId: string, position: Vec3, now: number, reason: MoneyDropReason): MoneyEvent | null {
+  drop(playerId: string, position: Vec3, now: number, reason: MoneyDropReason, ground = 0): MoneyEvent | null {
     const bag = this.carriedBy(playerId);
     if (!bag) return null;
-    const resting = vec3(position.x, MONEY_BAG_HEIGHT, position.z);
+    const resting = vec3(position.x, ground + MONEY_BAG_HEIGHT, position.z);
     bag.state = { kind: "loose", position: resting, expiresAt: now + MONEY_BAG_LIFETIME * 1000 };
     return { type: "dropped", bagId: bag.id, playerId, position: { ...resting }, reason };
   }

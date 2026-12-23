@@ -1,33 +1,65 @@
 # Riverton: Crooked Mile
 
-The default level is a staggered city district for 5 v 5. A 22-segment perimeter encloses 3,228 square metres, about 64% of its bounding rectangle. Deep recesses replace the old shallow corner trims. The editor's square grid is only an enclosing work surface.
+The default level for 5 v 5: four streets that meet round a market square. A 16-segment wall encloses about 3,300 square metres, 2,000 of them walkable. The editor's square grid is only an enclosing work surface.
 
-## Spaces and routes
+## Plan
 
-- **Bank Court:** Blue starts behind the bank's delivery screens. Players can turn toward the market along the north approach or move past the bank frontage into the southern street.
-- **Loading Yard:** A recessed northern court behind the warehouse connects around both sides of the north tenement. Containers, forklift and supplies belong to its loading apron. The tenement screens the approach rather than exposing a straight cross-map sightline.
-- **Market Bend:** The shop and an offset container split the middle into crossings with different angles. This is the short connection between the bank side and the quay; vehicles and a roadblock provide cover at the bends.
-- **Service Loop:** The southern tenement has a route around its back, with a widened return into the quay street. Pallets, covered crates and a container mark the service court.
-- **Pawn Quay:** Red starts in an offset courtyard, with access toward the northern bus stop and west through the service connection. The pawn frontage and parked minibus define the eastern street.
+Each street runs past the square on one side and stops, like the sails of a pinwheel, so the four corners of the square are bends rather than open crossroads. Barricades and roadworks break up the long views, and every street ends in a front or a dead end with cover.
 
-Neighboring tenements sit outside the walls in three recesses so the edge reads as adjacent city blocks. These buildings are deliberately inaccessible. Neither spawn requires a gate to open or cover to be destroyed to reach the rest of the level.
+| | Blue side (north-west) | Red side (south-east) |
+| --- | --- | --- |
+| Spawn | Bank court | Pawn court |
+| Long street | Bank Street, along the top of the square | Quay Street, along the bottom |
+| Cross street | Mercer Street, up to the bar and the bus stop | Hotel Row, down to the container |
+| Yard | Loading yard, between Bank Street and the warehouse | Service yard, between Quay Street and the wall |
+
+- **Point symmetry.** Turn the map half round and it covers itself: every wall, kerb, gate and piece of cover has a twin of about the same size on the other side of (0, 0). Only what it is differs: a bus here is a container there. `build-riverton.mjs` places twins with one call (`twins`), so they cannot drift apart. The lots behind the walls differ, because the camera sees them differently.
+- **Three ways across.** The street past the front of the square, the street round the back of it, and the yard, which is the slow, covered way round. Each yard has two gates to its long street, one to its cross street and one to the court.
+- **The market square** is the short way and the exposed one. The shop stands in the middle of it, so it is held corner by corner.
+
+## The camera decides where buildings go
+
+The camera looks north-west at a fixed angle. It sees only walls that face south or east, and a building of height H hides the ground for about 0.94 H metres to the north and to the west of it.
+
+- Tall buildings stand along the north and west edges, or with nothing but closed ground behind them. South of the outer wall only low things are allowed.
+- What stands between the streets is low: the shop, walls of 2.6 m, vehicles.
+- Fronts, signs and adverts go on south and east walls.
+
+In the old layout a player was hidden behind a building on 13% of the walkable ground. Now it is under 4%, and a test keeps it below 5%.
+
+## Pavements and kerbs
+
+A pavement is a plain rectangle. Where rectangles touch or overlap they become one pavement and the kerb runs round the lot, with rounded corners inside and out. There are no kerb pieces to line up.
+
+A *dropped kerb* attaches itself to the nearest straight kerb within 1.5 m and lowers it to a ramp. Crossings and gates have one on each side. If there is no kerb with enough room, the editor warns and nothing is drawn.
+
+Pavements are 15 cm high for everyone: players, bots, grenades, bags and pickups stand on them. They never block movement. Heights in the level document are measured from the ground, so a crate at height 0.5 stands on the street or on the pavement, wherever it is put. Do not put anything across a kerb; a test reports it.
 
 ## Rendering and checks
 
-The layout uses 119 placed objects, including the 22 perimeter segments and three neighboring buildings. Existing approved textures and models are reused. Immutable building shells join the existing spatial material batches; this does not reduce material, reflection or shadow quality.
+Vehicles are the same size front to back, so turning one half round changes what players see but not the cover: vans and the bus show their front, the sedans their tail lights.
 
-Buildings remain exterior collision masses. Stairs are entrance dressing, not a new elevated navigation layer. This pass does not add interiors or bomb objectives.
+The game lights six street lamps at a time. The eight in the level are placed so that no more than six pools of light are in view; everything else (yards, courts, the square) is lit by wall lamps, which are baked and cost nothing.
+
+Buildings remain exterior collision masses. Stairs are entrance dressing, not a new elevated navigation layer. The level has no interiors or bomb objectives.
 
 Automated checks cover:
 
-- All ten spawns clear of obstacles and connected to all five district areas with initial cover intact.
-- Alternative spawn-to-spawn routing when any one of three main crossings is blocked.
+- All ten spawns clear of obstacles and connected to both ends of every street, both yards and the square with initial cover intact.
+- A route between the spawns when any one street, crossing or yard is held.
 - Screened opposing spawn sightlines.
 - A closed perimeter without navigable corner leaks and a substantially recessed footprint.
+- The half-turn symmetry of walkable ground, pavement heights and spawns.
+- The share of ground hidden behind buildings.
+- Every dropped kerb placed, and nothing standing across a kerb.
 - Random pickups restricted to reachable interior space.
 - Crates above the floor and clear of permanent geometry.
 
-The bot match tests exercise movement, combat and respawning on the authored default level. Human playtesting is still needed to assess timing advantages and camping positions; route connectivity alone does not establish competitive balance.
+The bot match tests exercise movement, combat and respawning on the authored default level. Human playtesting is still needed to assess timing advantages and camping positions; symmetry and route connectivity alone do not establish competitive balance.
+
+## Dressing
+
+Adverts, graffiti, posters, signs, wall lamps and air conditioners hang on level objects by id, in `app/src/environment/rivertonDressing.ts`: which side of the object, how far along it and how high above its foot. They follow an object that moves. Crossings, stop lines, centre lines, manholes and drains are in the same file, but at fixed places: move them along when a street moves. After removing, renaming or resizing one, run `npm test`: it reports dressing without an object, pictures that overhang their wall, and anything solid-looking within reach of players. Dressing is client-only and never blocks movement or shots.
 
 ## Editing
 

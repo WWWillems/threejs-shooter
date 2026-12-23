@@ -1,0 +1,23 @@
+{
+  "slug": "noir-vehicles",
+  "kind": "vehicle-atlas",
+  "tileable": false,
+  "generator": "assets/blender/scripts/vehicles/build.py",
+  "reference": [
+    "mockup-001-level-cash-grab-mockup-001.png",
+    "mockup-001-level-bomb-mockup-001.png.png"
+  ],
+  "models": [
+    "app/public/models/noir-sedan.glb",
+    "app/public/models/noir-minivan.glb",
+    "app/public/models/noir-minibus.glb"
+  ],
+  "size": 2048,
+  "normal": "OpenGL (+Y up)",
+  "orm": {
+    "r": "ambient occlusion",
+    "g": "roughness",
+    "b": "metalness",
+    "size": 1024
+  }
+}

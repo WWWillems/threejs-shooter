@@ -10,9 +10,9 @@
       "type": "wall",
       "transform": {
         "position": {
-          "x": -27,
+          "x": -32,
           "y": 1.75,
-          "z": -24
+          "z": -30
         },
         "rotation": {
           "x": 0,
@@ -20,7 +20,7 @@
           "z": 0
         },
         "scale": {
-          "x": 22.6,
+          "x": 12.6,
           "y": 3.5,
           "z": 0.6
         }
@@ -31,9 +31,9 @@
       "type": "wall",
       "transform": {
         "position": {
-          "x": -16,
+          "x": -26,
           "y": 1.75,
-          "z": -20
+          "z": -28.5
         },
         "rotation": {
           "x": 0,
@@ -43,7 +43,7 @@
         "scale": {
           "x": 0.6,
           "y": 3.5,
-          "z": 8.6
+          "z": 3.6
         }
       }
     },
@@ -52,9 +52,9 @@
       "type": "wall",
       "transform": {
         "position": {
-          "x": -12,
+          "x": -9,
           "y": 1.75,
-          "z": -16
+          "z": -27
         },
         "rotation": {
           "x": 0,
@@ -62,7 +62,7 @@
           "z": 0
         },
         "scale": {
-          "x": 8.6,
+          "x": 34.6,
           "y": 3.5,
           "z": 0.6
         }
@@ -73,9 +73,9 @@
       "type": "wall",
       "transform": {
         "position": {
-          "x": -8,
+          "x": 8,
           "y": 1.75,
-          "z": -25
+          "z": -29
         },
         "rotation": {
           "x": 0,
@@ -85,7 +85,7 @@
         "scale": {
           "x": 0.6,
           "y": 3.5,
-          "z": 18.6
+          "z": 4.6
         }
       }
     },
@@ -94,345 +94,9 @@
       "type": "wall",
       "transform": {
         "position": {
-          "x": 2,
+          "x": 15,
           "y": 1.75,
-          "z": -34
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 20.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-5",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 12,
-          "y": 1.75,
-          "z": -23
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 22.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-6",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 17,
-          "y": 1.75,
-          "z": -12
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 10.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-7",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 22,
-          "y": 1.75,
-          "z": -9
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 6.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-8",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 1.75,
-          "z": -6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 16.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-9",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 38,
-          "y": 1.75,
-          "z": 4
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 20.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-10",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 34,
-          "y": 1.75,
-          "z": 14
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 8.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-11",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 1.75,
-          "z": 22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 16.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-12",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 21,
-          "y": 1.75,
-          "z": 30
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 18.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-13",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 12,
-          "y": 1.75,
-          "z": 27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 6.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-14",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 7,
-          "y": 1.75,
-          "z": 24
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 10.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-15",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": 2,
-          "y": 1.75,
-          "z": 28
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 8.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-16",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": -6,
-          "y": 1.75,
-          "z": 32
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 16.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-17",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": -14,
-          "y": 1.75,
-          "z": 24
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 16.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-18",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": -19,
-          "y": 1.75,
-          "z": 16
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 10.6,
-          "y": 3.5,
-          "z": 0.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-19",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": -24,
-          "y": 1.75,
-          "z": 12
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.6,
-          "y": 3.5,
-          "z": 8.6
-        }
-      }
-    },
-    {
-      "id": "perimeter-20",
-      "type": "wall",
-      "transform": {
-        "position": {
-          "x": -31,
-          "y": 1.75,
-          "z": 8
+          "z": -31
         },
         "rotation": {
           "x": 0,
@@ -447,13 +111,13 @@
       }
     },
     {
-      "id": "perimeter-21",
+      "id": "perimeter-5",
       "type": "wall",
       "transform": {
         "position": {
-          "x": -38,
+          "x": 22,
           "y": 1.75,
-          "z": -8
+          "z": -13.5
         },
         "rotation": {
           "x": 0,
@@ -463,26 +127,1454 @@
         "scale": {
           "x": 0.6,
           "y": 3.5,
-          "z": 32.6
+          "z": 35.6
         }
       }
     },
     {
-      "id": "bank-street-bank",
-      "type": "bank",
+      "id": "perimeter-6",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 30,
+          "y": 1.75,
+          "z": 4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 16.6,
+          "y": 3.5,
+          "z": 0.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-7",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 38,
+          "y": 1.75,
+          "z": 17
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.6,
+          "y": 3.5,
+          "z": 26.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-8",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 32,
+          "y": 1.75,
+          "z": 30
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 12.6,
+          "y": 3.5,
+          "z": 0.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-9",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 26,
+          "y": 1.75,
+          "z": 28.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.6,
+          "y": 3.5,
+          "z": 3.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-10",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 9,
+          "y": 1.75,
+          "z": 27
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 34.6,
+          "y": 3.5,
+          "z": 0.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-11",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 1.75,
+          "z": 29
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.6,
+          "y": 3.5,
+          "z": 4.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-12",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -15,
+          "y": 1.75,
+          "z": 31
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 14.6,
+          "y": 3.5,
+          "z": 0.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-13",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -22,
+          "y": 1.75,
+          "z": 13.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.6,
+          "y": 3.5,
+          "z": 35.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-14",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -30,
+          "y": 1.75,
+          "z": -4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 16.6,
+          "y": 3.5,
+          "z": 0.6
+        }
+      }
+    },
+    {
+      "id": "perimeter-15",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -38,
+          "y": 1.75,
+          "z": -17
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.6,
+          "y": 3.5,
+          "z": 26.6
+        }
+      }
+    },
+    {
+      "id": "blue-court-gate-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -36.5,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-court-gate-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 36.5,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-court-gate-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -27.75,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.9,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-court-gate-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 27.75,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.9,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-court-side-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -26,
+          "y": 1.3,
+          "z": -25.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.099999999999999
+        }
+      }
+    },
+    {
+      "id": "red-court-side-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 26,
+          "y": 1.3,
+          "z": 25.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.099999999999999
+        }
+      }
+    },
+    {
+      "id": "blue-court-side-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -26,
+          "y": 1.3,
+          "z": -19.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 3.4
+        }
+      }
+    },
+    {
+      "id": "red-court-side-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 26,
+          "y": 1.3,
+          "z": 19.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 3.4
+        }
+      }
+    },
+    {
+      "id": "blue-yard-front-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -24,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-yard-front-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 24,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-yard-front-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -13.5,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 7.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-yard-front-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 13.5,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 7.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-yard-front-2",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -6.5,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 7.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-yard-front-2",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 6.5,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 7.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-yard-front-3",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 5,
+          "y": 1.3,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 6.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "red-yard-front-3",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -5,
+          "y": 1.3,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 6.4,
+          "y": 2.6,
+          "z": 0.4
+        }
+      }
+    },
+    {
+      "id": "blue-yard-side-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 1.3,
+          "z": -25.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.099999999999999
+        }
+      }
+    },
+    {
+      "id": "red-yard-side-0",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 1.3,
+          "z": 25.85
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.099999999999999
+        }
+      }
+    },
+    {
+      "id": "blue-yard-side-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 1.3,
+          "z": -19.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.9
+        }
+      }
+    },
+    {
+      "id": "red-yard-side-1",
+      "type": "wall",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 1.3,
+          "z": 19.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.4,
+          "y": 2.6,
+          "z": 2.9
+        }
+      }
+    },
+    {
+      "id": "pavement-market-square",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 22,
+          "y": 1,
+          "z": 14
+        }
+      }
+    },
+    {
+      "id": "pavement-bank-front",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -38.5,
+          "y": 0,
+          "z": -11
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 15,
+          "y": 1,
+          "z": 14
+        }
+      }
+    },
+    {
+      "id": "pavement-quay-end",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 38.5,
+          "y": 0,
+          "z": 11
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 15,
+          "y": 1,
+          "z": 14
+        }
+      }
+    },
+    {
+      "id": "pavement-bank-street-north",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -16,
+          "y": 0,
+          "z": -16.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 48,
+          "y": 1,
+          "z": 3
+        }
+      }
+    },
+    {
+      "id": "pavement-quay-street-south",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 16,
+          "y": 0,
+          "z": 16.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 48,
+          "y": 1,
+          "z": 3
+        }
+      }
+    },
+    {
+      "id": "pavement-bank-street-south",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -29.5,
+          "y": 0,
+          "z": -3.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 21,
+          "y": 1,
+          "z": 7
+        }
+      }
+    },
+    {
+      "id": "pavement-quay-street-north",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 29.5,
+          "y": 0,
+          "z": 3.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 21,
+          "y": 1,
+          "z": 7
+        }
+      }
+    },
+    {
+      "id": "pavement-blue-court",
+      "type": "pavement",
       "transform": {
         "position": {
           "x": -33,
           "y": 0,
-          "z": -1
+          "z": -25
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
+          "y": 0,
           "z": 0
         },
         "scale": {
-          "x": 1,
+          "x": 14,
+          "y": 1,
+          "z": 14
+        }
+      }
+    },
+    {
+      "id": "pavement-red-court",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 33,
+          "y": 0,
+          "z": 25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 14,
+          "y": 1,
+          "z": 14
+        }
+      }
+    },
+    {
+      "id": "pavement-mercer-street-west",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 9.5,
+          "y": 0,
+          "z": -24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 18
+        }
+      }
+    },
+    {
+      "id": "pavement-hotel-row-east",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -9.5,
+          "y": 0,
+          "z": 24
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 18
+        }
+      }
+    },
+    {
+      "id": "pavement-mercer-street-end",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 16,
+          "y": 0,
+          "z": -33.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 16,
+          "y": 1,
+          "z": 11
+        }
+      }
+    },
+    {
+      "id": "pavement-hotel-row-end",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -16,
+          "y": 0,
+          "z": 33.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 16,
+          "y": 1,
+          "z": 11
+        }
+      }
+    },
+    {
+      "id": "pavement-mercer-street-east",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 21.5,
+          "y": 0,
+          "z": -18.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 5,
+          "y": 1,
+          "z": 29
+        }
+      }
+    },
+    {
+      "id": "pavement-hotel-row-west",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -21.5,
+          "y": 0,
+          "z": 18.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 5,
+          "y": 1,
+          "z": 29
+        }
+      }
+    },
+    {
+      "id": "pavement-hotel-lots",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": -24.5,
+          "y": 0,
+          "z": 8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 11,
+          "y": 1,
+          "z": 24
+        }
+      }
+    },
+    {
+      "id": "pavement-pawn-lot",
+      "type": "pavement",
+      "transform": {
+        "position": {
+          "x": 29.5,
+          "y": 0,
+          "z": 0
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 21,
+          "y": 1,
+          "z": 8
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-bank-crossing-north",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -6.5,
+          "y": 0,
+          "z": -15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-bank-crossing-north",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 6.5,
+          "y": 0,
+          "z": 15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-bank-crossing-south",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -6.5,
+          "y": 0,
+          "z": -7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-bank-crossing-south",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 6.5,
+          "y": 0,
+          "z": 7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-mercer-crossing-west",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 11,
+          "y": 0,
+          "z": -2.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-mercer-crossing-west",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -11,
+          "y": 0,
+          "z": 2.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-mercer-crossing-east",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 19,
+          "y": 0,
+          "z": -2.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-mercer-crossing-east",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -19,
+          "y": 0,
+          "z": 2.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-west-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -19.5,
+          "y": 0,
+          "z": -15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-west-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 19.5,
+          "y": 0,
+          "z": 15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-west-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -19.5,
+          "y": 0,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-west-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 19.5,
+          "y": 0,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-east-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -0.5,
+          "y": 0,
+          "z": -15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-east-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 0.5,
+          "y": 0,
+          "z": 15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-east-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -0.5,
+          "y": 0,
+          "z": -18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-east-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 0.5,
+          "y": 0,
+          "z": 18
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-side-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 11,
+          "y": 0,
+          "z": -22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-side-gate-street",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -11,
+          "y": 0,
+          "z": 22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-side-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 8,
+          "y": 0,
+          "z": -22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-side-gate-yard",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -8,
+          "y": 0,
+          "z": 22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 3.4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-blue-court-gate",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": -26,
+          "y": 0,
+          "z": -23
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 2.4,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "dropped-red-court-gate",
+      "type": "dropped-kerb",
+      "transform": {
+        "position": {
+          "x": 26,
+          "y": 0,
+          "z": 23
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 2.4,
           "y": 1,
           "z": 1
         }
@@ -493,7 +1585,7 @@
       "type": "shop",
       "transform": {
         "position": {
-          "x": -8,
+          "x": 0,
           "y": 0,
           "z": 0
         },
@@ -510,13 +1602,13 @@
       }
     },
     {
-      "id": "pawn-corner",
-      "type": "pawn-store",
+      "id": "bank-street-bank",
+      "type": "bank",
       "transform": {
         "position": {
-          "x": 33,
+          "x": -41.4,
           "y": 0,
-          "z": 3
+          "z": -11
         },
         "rotation": {
           "x": 0,
@@ -535,9 +1627,9 @@
       "type": "warehouse",
       "transform": {
         "position": {
-          "x": 2,
+          "x": -9,
           "y": 0,
-          "z": -29
+          "z": -31.4
         },
         "rotation": {
           "x": 0,
@@ -556,13 +1648,34 @@
       "type": "tenement",
       "transform": {
         "position": {
-          "x": 1,
+          "x": 15,
           "y": 0,
-          "z": -12
+          "z": -34.6
         },
         "rotation": {
           "x": 0,
           "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-corner",
+      "type": "pawn-store",
+      "transform": {
+        "position": {
+          "x": 32.6,
+          "y": 0,
+          "z": 1.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
           "z": 0
         },
         "scale": {
@@ -577,9 +1690,9 @@
       "type": "tenement",
       "transform": {
         "position": {
-          "x": -7,
+          "x": -25.1,
           "y": 0,
-          "z": 15
+          "z": 3.5
         },
         "rotation": {
           "x": 0,
@@ -594,13 +1707,13 @@
       }
     },
     {
-      "id": "backdrop-north-recess",
+      "id": "row-tenement",
       "type": "tenement",
       "transform": {
         "position": {
-          "x": 18,
+          "x": -25.1,
           "y": 0,
-          "z": -23
+          "z": 14
         },
         "rotation": {
           "x": 0,
@@ -608,62 +1721,41 @@
           "z": 0
         },
         "scale": {
-          "x": 1.2,
-          "y": 1.2,
-          "z": 1.2
+          "x": 1,
+          "y": 1,
+          "z": 1
         }
       }
     },
     {
-      "id": "backdrop-west-recess",
+      "id": "backdrop-court",
       "type": "tenement",
       "transform": {
         "position": {
-          "x": -28,
+          "x": -31,
           "y": 0,
-          "z": 25
+          "z": -37.4
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
+          "y": 0,
           "z": 0
         },
         "scale": {
-          "x": 1.4,
-          "y": 1.4,
-          "z": 1.4
+          "x": 1.15,
+          "y": 1.15,
+          "z": 1.15
         }
       }
     },
     {
-      "id": "backdrop-bank-recess",
+      "id": "backdrop-yard",
       "type": "tenement",
       "transform": {
         "position": {
-          "x": -12,
+          "x": 3.6,
           "y": 0,
-          "z": -27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.85,
-          "y": 0.85,
-          "z": 0.85
-        }
-      }
-    },
-    {
-      "id": "loading-container",
-      "type": "shipping-container",
-      "transform": {
-        "position": {
-          "x": -5,
-          "y": 0,
-          "z": -20
+          "z": -35.6
         },
         "rotation": {
           "x": 0,
@@ -678,13 +1770,13 @@
       }
     },
     {
-      "id": "quay-container",
-      "type": "shipping-container",
+      "id": "backdrop-bank",
+      "type": "tenement",
       "transform": {
         "position": {
-          "x": 23,
+          "x": -44.6,
           "y": 0,
-          "z": -3
+          "z": -24
         },
         "rotation": {
           "x": 0,
@@ -692,41 +1784,20 @@
           "z": 0
         },
         "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
+          "x": 1.1,
+          "y": 1.1,
+          "z": 1.1
         }
       }
     },
     {
-      "id": "service-container",
-      "type": "shipping-container",
+      "id": "backdrop-west",
+      "type": "tenement",
       "transform": {
         "position": {
-          "x": -8,
+          "x": -35.4,
           "y": 0,
-          "z": 28
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-container",
-      "type": "shipping-container",
-      "transform": {
-        "position": {
-          "x": 6,
-          "y": 0,
-          "z": 5
+          "z": 9
         },
         "rotation": {
           "x": 0,
@@ -734,20 +1805,20 @@
           "z": 0
         },
         "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
+          "x": 1.1,
+          "y": 1.1,
+          "z": 1.1
         }
       }
     },
     {
-      "id": "blue-courtyard-screen",
-      "type": "graffiti-wall",
+      "id": "backdrop-quay",
+      "type": "warehouse",
       "transform": {
         "position": {
-          "x": -25,
+          "x": 34.5,
           "y": 0,
-          "z": -15
+          "z": -14
         },
         "rotation": {
           "x": 0,
@@ -762,17 +1833,17 @@
       }
     },
     {
-      "id": "blue-side-screen",
-      "type": "concrete-wall",
+      "id": "backdrop-quay-container",
+      "type": "shipping-container",
       "transform": {
         "position": {
-          "x": -20,
+          "x": 28,
           "y": 0,
-          "z": -20
+          "z": -24
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
+          "y": 0.2,
           "z": 0
         },
         "scale": {
@@ -783,17 +1854,17 @@
       }
     },
     {
-      "id": "red-courtyard-screen",
-      "type": "graffiti-wall",
+      "id": "backdrop-quay-stack",
+      "type": "shipping-container",
       "transform": {
         "position": {
-          "x": 23,
+          "x": 33,
           "y": 0,
-          "z": 20
+          "z": -22.4
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -0.1,
           "z": 0
         },
         "scale": {
@@ -804,17 +1875,80 @@
       }
     },
     {
-      "id": "red-side-screen",
-      "type": "concrete-wall",
+      "id": "backdrop-south-container",
+      "type": "shipping-container",
       "transform": {
         "position": {
-          "x": 16,
+          "x": 2.4,
           "y": 0,
-          "z": 25
+          "z": 33.6
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
+          "y": 0.06,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "backdrop-south-stack",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": 9.8,
+          "y": 0,
+          "z": 35.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": -0.1,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "backdrop-south-bus",
+      "type": "minibus",
+      "transform": {
+        "position": {
+          "x": 18.6,
+          "y": 0,
+          "z": 33.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.6107963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "backdrop-south-crates",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": -4.4,
+          "y": 0,
+          "z": 31.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.3,
           "z": 0
         },
         "scale": {
@@ -829,13 +1963,13 @@
       "type": "sedan",
       "transform": {
         "position": {
-          "x": -22,
+          "x": -11.4,
           "y": 0,
-          "z": -4
+          "z": -13.85
         },
         "rotation": {
           "x": 0,
-          "y": 0.12,
+          "y": 1.5707963267948966,
           "z": 0
         },
         "scale": {
@@ -846,13 +1980,13 @@
       }
     },
     {
-      "id": "bank-street-roadblock",
-      "type": "roadblock",
+      "id": "quay-corner-sedan",
+      "type": "sedan",
       "transform": {
         "position": {
-          "x": -18,
+          "x": 11.4,
           "y": 0,
-          "z": 7
+          "z": 13.85
         },
         "rotation": {
           "x": 0,
@@ -871,13 +2005,13 @@
       "type": "minivan",
       "transform": {
         "position": {
-          "x": -10,
+          "x": -25,
           "y": 0,
-          "z": -9
+          "z": -8.15
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
+          "y": -1.5707963267948966,
           "z": 0
         },
         "scale": {
@@ -888,17 +2022,17 @@
       }
     },
     {
-      "id": "market-roadblock",
-      "type": "roadblock",
+      "id": "pawn-delivery-van",
+      "type": "minivan",
       "transform": {
         "position": {
-          "x": 8,
+          "x": 25,
           "y": 0,
-          "z": -4
+          "z": 8.15
         },
         "rotation": {
           "x": 0,
-          "y": 0,
+          "y": -1.5707963267948966,
           "z": 0
         },
         "scale": {
@@ -913,9 +2047,51 @@
       "type": "minibus",
       "transform": {
         "position": {
-          "x": 24,
+          "x": 17.7,
           "y": 0,
-          "z": 11
+          "z": -21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-container",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": -17.6,
+          "y": 0,
+          "z": 21
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-barricade-crates",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": 3.4,
+          "y": 0,
+          "z": -11.6
         },
         "rotation": {
           "x": 0,
@@ -930,143 +2106,59 @@
       }
     },
     {
+      "id": "quay-barricade-crates",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": -3.4,
+          "y": 0,
+          "z": 11.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.12,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-roadblock",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 1,
+          "y": 0,
+          "z": -9.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.06,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
       "id": "quay-crossing-roadblock",
       "type": "roadblock",
       "transform": {
         "position": {
-          "x": 16,
+          "x": -1,
           "y": 0,
-          "z": 6
+          "z": 9.1
         },
         "rotation": {
           "x": 0,
-          "y": 1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-forklift",
-      "type": "forklift",
-      "transform": {
-        "position": {
-          "x": 7,
-          "y": 0,
-          "z": -21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-tarp-cover",
-      "type": "tarp-crates",
-      "transform": {
-        "position": {
-          "x": 0,
-          "y": 0,
-          "z": -22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-tarp-cover",
-      "type": "tarp-crates",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 0,
-          "z": 22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-tarp-cover",
-      "type": "tarp-crates",
-      "transform": {
-        "position": {
-          "x": 32,
-          "y": 0,
-          "z": 11
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-cover-panel",
-      "type": "cover-panel",
-      "transform": {
-        "position": {
-          "x": -17,
-          "y": 0,
-          "z": 0
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-fire",
-      "type": "fire-barrel",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 0,
-          "z": 30
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
+          "y": 0.06,
           "z": 0
         },
         "scale": {
@@ -1081,9 +2173,9 @@
       "type": "fire-barrel",
       "transform": {
         "position": {
-          "x": 10,
+          "x": 5.5,
           "y": 0,
-          "z": -27
+          "z": -10.4
         },
         "rotation": {
           "x": 0,
@@ -1098,13 +2190,244 @@
       }
     },
     {
+      "id": "service-fire",
+      "type": "fire-barrel",
+      "transform": {
+        "position": {
+          "x": -5.5,
+          "y": 0,
+          "z": 10.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "mercer-works-west",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 13.2,
+          "y": 0,
+          "z": -9.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "hotel-works-east",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": -13.2,
+          "y": 0,
+          "z": 9.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "mercer-works-south",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 16.6,
+          "y": 0,
+          "z": -6.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.3,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "hotel-works-north",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": -16.6,
+          "y": 0,
+          "z": 6.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0.3,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-warning",
+      "type": "warning-light",
+      "transform": {
+        "position": {
+          "x": 14.6,
+          "y": 0,
+          "z": -7.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-warning",
+      "type": "warning-light",
+      "transform": {
+        "position": {
+          "x": -14.6,
+          "y": 0,
+          "z": 7.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "mercer-works-panel",
+      "type": "cover-panel",
+      "transform": {
+        "position": {
+          "x": 16.6,
+          "y": 0,
+          "z": 1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-cover-panel",
+      "type": "cover-panel",
+      "transform": {
+        "position": {
+          "x": -16.6,
+          "y": 0,
+          "z": -1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-street-roadblock",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": -22.4,
+          "y": 0,
+          "z": -12.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.6707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-street-roadblock",
+      "type": "roadblock",
+      "transform": {
+        "position": {
+          "x": 22.4,
+          "y": 0,
+          "z": 12.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.6707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
       "id": "quay-explosive",
       "type": "explosive-barrel",
       "transform": {
         "position": {
-          "x": 26,
+          "x": 18.1,
           "y": 0,
-          "z": -3
+          "z": -16.6
         },
         "rotation": {
           "x": 0,
@@ -1123,1290 +2446,9 @@
       "type": "explosive-barrel",
       "transform": {
         "position": {
-          "x": -3,
+          "x": -18.1,
           "y": 0,
-          "z": 28
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-tires",
-      "type": "tire-stack",
-      "transform": {
-        "position": {
-          "x": 35,
-          "y": 0,
-          "z": 10
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-alarm",
-      "type": "alarm-zone",
-      "transform": {
-        "position": {
-          "x": 28,
-          "y": 0,
-          "z": 7
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-warning",
-      "type": "warning-light",
-      "transform": {
-        "position": {
-          "x": 10,
-          "y": 0,
-          "z": -23
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "blue-supplies-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -35,
-          "y": 0.5,
-          "z": -21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "blue-supplies-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -33.85,
-          "y": 0.5,
-          "z": -21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "blue-supplies-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -35,
-          "y": 0.5,
-          "z": -19.85
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "blue-supplies-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -35,
-          "y": 1.5,
-          "z": -21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-delivery-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -27,
-          "y": 0.5,
-          "z": 5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-delivery-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -25.85,
-          "y": 0.5,
-          "z": 5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-delivery-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -27,
-          "y": 0.5,
-          "z": 6.15
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-delivery-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -27,
-          "y": 1.5,
-          "z": 5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-stock-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 0.5,
-          "z": 5.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-stock-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -9.85,
-          "y": 0.5,
-          "z": 5.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-stock-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 0.5,
-          "z": 6.65
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "market-stock-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 1.5,
-          "z": 5.5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-stock-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 8,
-          "y": 0.5,
-          "z": -18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-stock-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 9.15,
-          "y": 0.5,
-          "z": -18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-stock-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 8,
-          "y": 0.5,
-          "z": -16.85
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-stock-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 8,
-          "y": 1.5,
-          "z": -18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-stock-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 24,
-          "y": 0.5,
-          "z": 0
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-stock-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 25.15,
-          "y": 0.5,
-          "z": 0
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-stock-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 24,
-          "y": 0.5,
-          "z": 1.15
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-stock-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 24,
-          "y": 1.5,
-          "z": 0
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-stock-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -12.8,
-          "y": 0.5,
-          "z": 18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-stock-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -11.65,
-          "y": 0.5,
-          "z": 18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-stock-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -12.8,
-          "y": 0.5,
-          "z": 19.15
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-stock-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": -12.8,
-          "y": 1.5,
-          "z": 18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "red-supplies-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26,
-          "y": 0.5,
-          "z": 27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "red-supplies-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 27.15,
-          "y": 0.5,
-          "z": 27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "red-supplies-2",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26,
-          "y": 0.5,
-          "z": 28.15
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "red-supplies-top",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 26,
-          "y": 1.5,
-          "z": 27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-stock-0",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 36,
-          "y": 0.5,
-          "z": -3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-stock-1",
-      "type": "crate",
-      "transform": {
-        "position": {
-          "x": 37.15,
-          "y": 0.5,
-          "z": -3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-pallet",
-      "type": "pallet",
-      "transform": {
-        "position": {
-          "x": 3,
-          "y": 0,
-          "z": -22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-barrel",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 4.3,
-          "y": 0,
-          "z": -22
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "loading-bag",
-      "type": "trash-bag",
-      "transform": {
-        "position": {
-          "x": 4.4,
-          "y": 0,
-          "z": -21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-pallet",
-      "type": "pallet",
-      "transform": {
-        "position": {
-          "x": -11,
-          "y": 0,
-          "z": 26
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-barrel",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": -9.7,
-          "y": 0,
-          "z": 26
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "service-bag",
-      "type": "trash-bag",
-      "transform": {
-        "position": {
-          "x": -9.6,
-          "y": 0,
-          "z": 27
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-pallet",
-      "type": "pallet",
-      "transform": {
-        "position": {
-          "x": 30,
-          "y": 0,
-          "z": -3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-barrel",
-      "type": "oil-barrel",
-      "transform": {
-        "position": {
-          "x": 31.3,
-          "y": 0,
-          "z": -3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-bag",
-      "type": "trash-bag",
-      "transform": {
-        "position": {
-          "x": 31.4,
-          "y": 0,
-          "z": -2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-steps",
-      "type": "stairs",
-      "transform": {
-        "position": {
-          "x": -28,
-          "y": 0,
-          "z": -1
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "pawn-steps",
-      "type": "stairs",
-      "transform": {
-        "position": {
-          "x": 28,
-          "y": 0,
-          "z": 3
-        },
-        "rotation": {
-          "x": 0,
-          "y": -1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "bank-direction",
-      "type": "signpost",
-      "transform": {
-        "position": {
-          "x": -18,
-          "y": 0,
-          "z": -12
-        },
-        "rotation": {
-          "x": 0,
-          "y": 1.5707963267948966,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "quay-direction",
-      "type": "signpost",
-      "transform": {
-        "position": {
-          "x": 13,
-          "y": 0,
-          "z": 14
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-0",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": -29,
-          "y": 0,
-          "z": -13
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-1",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": -24,
-          "y": 0,
-          "z": 6
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-2",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": -6,
-          "y": 0,
-          "z": -18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-3",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": 10,
-          "y": 0,
-          "z": -15
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-4",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": 13,
-          "y": 0,
-          "z": 1
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-5",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": -1,
-          "y": 0,
-          "z": 21
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-light-6",
-      "type": "street-light",
-      "transform": {
-        "position": {
-          "x": 28,
-          "y": 0,
-          "z": 18
-        },
-        "rotation": {
-          "x": 0,
-          "y": 3.141592653589793,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-tree-0",
-      "type": "tree",
-      "transform": {
-        "position": {
-          "x": -36,
-          "y": 0,
-          "z": 5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.8,
-          "y": 0.8,
-          "z": 0.8
-        }
-      }
-    },
-    {
-      "id": "street-bush-0",
-      "type": "bush",
-      "transform": {
-        "position": {
-          "x": -34.6,
-          "y": 0,
-          "z": 5
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-tree-1",
-      "type": "tree",
-      "transform": {
-        "position": {
-          "x": -21,
-          "y": 0,
-          "z": 13
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.8,
-          "y": 0.8,
-          "z": 0.8
-        }
-      }
-    },
-    {
-      "id": "street-bush-1",
-      "type": "bush",
-      "transform": {
-        "position": {
-          "x": -19.6,
-          "y": 0,
-          "z": 13
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-tree-2",
-      "type": "tree",
-      "transform": {
-        "position": {
-          "x": -12,
-          "y": 0,
-          "z": 30
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.8,
-          "y": 0.8,
-          "z": 0.8
-        }
-      }
-    },
-    {
-      "id": "street-bush-2",
-      "type": "bush",
-      "transform": {
-        "position": {
-          "x": -10.6,
-          "y": 0,
-          "z": 30
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "street-tree-3",
-      "type": "tree",
-      "transform": {
-        "position": {
-          "x": 35,
-          "y": 0,
-          "z": -3
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 0.8,
-          "y": 0.8,
-          "z": 0.8
-        }
-      }
-    },
-    {
-      "id": "street-bush-3",
-      "type": "bush",
-      "transform": {
-        "position": {
-          "x": 36.4,
-          "y": 0,
-          "z": -3
+          "z": 16.6
         },
         "rotation": {
           "x": 0,
@@ -2425,51 +2467,9 @@
       "type": "traffic-cone",
       "transform": {
         "position": {
-          "x": 6,
+          "x": 14.4,
           "y": 0,
-          "z": -24
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "work-cone-1",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 7,
-          "y": 0,
-          "z": -24
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
-      "id": "work-cone-2",
-      "type": "traffic-cone",
-      "transform": {
-        "position": {
-          "x": 26,
-          "y": 0,
-          "z": 8
+          "z": -10.6
         },
         "rotation": {
           "x": 0,
@@ -2488,9 +2488,1836 @@
       "type": "traffic-cone",
       "transform": {
         "position": {
-          "x": 27,
+          "x": -14.4,
           "y": 0,
-          "z": 8
+          "z": 10.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "work-cone-1",
+      "type": "traffic-cone",
+      "transform": {
+        "position": {
+          "x": 15.5,
+          "y": 0,
+          "z": -9.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "work-cone-4",
+      "type": "traffic-cone",
+      "transform": {
+        "position": {
+          "x": -15.5,
+          "y": 0,
+          "z": 9.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "work-cone-2",
+      "type": "traffic-cone",
+      "transform": {
+        "position": {
+          "x": 15.9,
+          "y": 0,
+          "z": -8.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "work-cone-5",
+      "type": "traffic-cone",
+      "transform": {
+        "position": {
+          "x": -15.9,
+          "y": 0,
+          "z": 8.5
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-courtyard-screen",
+      "type": "graffiti-wall",
+      "transform": {
+        "position": {
+          "x": -32.2,
+          "y": 0,
+          "z": -20.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-courtyard-screen",
+      "type": "graffiti-wall",
+      "transform": {
+        "position": {
+          "x": 32.2,
+          "y": 0,
+          "z": 20.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-side-screen",
+      "type": "concrete-wall",
+      "transform": {
+        "position": {
+          "x": -23.4,
+          "y": 0,
+          "z": -23.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-side-screen",
+      "type": "concrete-wall",
+      "transform": {
+        "position": {
+          "x": 23.4,
+          "y": 0,
+          "z": 23.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-container",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": -13.2,
+          "y": 0,
+          "z": -24.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-container",
+      "type": "shipping-container",
+      "transform": {
+        "position": {
+          "x": 13.2,
+          "y": 0,
+          "z": 24.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-forklift",
+      "type": "forklift",
+      "transform": {
+        "position": {
+          "x": -4.6,
+          "y": 0,
+          "z": -23
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-tarp-cover",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": 4.6,
+          "y": 0,
+          "z": 23
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-tarp-cover",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": 4.6,
+          "y": 0,
+          "z": -20.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-tarp-stack",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": -4.6,
+          "y": 0,
+          "z": 20.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-tires",
+      "type": "tire-stack",
+      "transform": {
+        "position": {
+          "x": 1.9,
+          "y": 0,
+          "z": -25.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-tires",
+      "type": "tire-stack",
+      "transform": {
+        "position": {
+          "x": -1.9,
+          "y": 0,
+          "z": 25.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-tarp-cover",
+      "type": "tarp-crates",
+      "transform": {
+        "position": {
+          "x": 36.2,
+          "y": 0,
+          "z": 11.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-alarm",
+      "type": "alarm-zone",
+      "transform": {
+        "position": {
+          "x": 28.6,
+          "y": 0,
+          "z": 5.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-steps",
+      "type": "stairs",
+      "transform": {
+        "position": {
+          "x": -36.4,
+          "y": 0,
+          "z": -11
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-supplies-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -36.4,
+          "y": 0.5,
+          "z": -28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-supplies-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -35.25,
+          "y": 0.5,
+          "z": -28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-supplies-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -36.4,
+          "y": 0.5,
+          "z": -27.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-supplies-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -36.4,
+          "y": 1.5,
+          "z": -28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-supplies-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 36.4,
+          "y": 0.5,
+          "z": 28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-supplies-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 35.25,
+          "y": 0.5,
+          "z": 28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-supplies-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 36.4,
+          "y": 0.5,
+          "z": 27.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-supplies-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 36.4,
+          "y": 1.5,
+          "z": 28.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-delivery-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -34.9,
+          "y": 0.5,
+          "z": -6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-delivery-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -33.75,
+          "y": 0.5,
+          "z": -6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-delivery-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -34.9,
+          "y": 0.5,
+          "z": -5.15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-delivery-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -34.9,
+          "y": 1.5,
+          "z": -6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 34.9,
+          "y": 0.5,
+          "z": 6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 33.75,
+          "y": 0.5,
+          "z": 6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-stock-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 34.9,
+          "y": 0.5,
+          "z": 5.15
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-stock-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 34.9,
+          "y": 1.5,
+          "z": 6.3
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 4.8,
+          "y": 0.5,
+          "z": -25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 5.949999999999999,
+          "y": 0.5,
+          "z": -25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-stock-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 4.8,
+          "y": 0.5,
+          "z": -24.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-stock-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 4.8,
+          "y": 1.5,
+          "z": -25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -4.8,
+          "y": 0.5,
+          "z": 25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -5.949999999999999,
+          "y": 0.5,
+          "z": 25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-stock-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -4.8,
+          "y": 0.5,
+          "z": 24.05
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-stock-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -4.8,
+          "y": 1.5,
+          "z": 25.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "yard-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -12.6,
+          "y": 0.5,
+          "z": -19.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "yard-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -11.45,
+          "y": 0.5,
+          "z": -19.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "depot-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 12.6,
+          "y": 0.5,
+          "z": 19.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "depot-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 11.45,
+          "y": 0.5,
+          "z": 19.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -7.6,
+          "y": 0.5,
+          "z": -1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -6.449999999999999,
+          "y": 0.5,
+          "z": -1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-stock-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -7.6,
+          "y": 0.5,
+          "z": -0.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "market-stock-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": -7.6,
+          "y": 1.5,
+          "z": -1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-stock-0",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 7.6,
+          "y": 0.5,
+          "z": 1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-stock-1",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 6.449999999999999,
+          "y": 0.5,
+          "z": 1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-stock-2",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 7.6,
+          "y": 0.5,
+          "z": 0.25
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-stock-top",
+      "type": "crate",
+      "transform": {
+        "position": {
+          "x": 7.6,
+          "y": 1.5,
+          "z": 1.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-pallet",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": -1.6,
+          "y": 0,
+          "z": -25.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-barrel",
+      "type": "oil-barrel",
+      "transform": {
+        "position": {
+          "x": -1.5,
+          "y": 0,
+          "z": -26.599999999999998
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "loading-bag",
+      "type": "trash-bag",
+      "transform": {
+        "position": {
+          "x": -1.4000000000000001,
+          "y": 0,
+          "z": -24.299999999999997
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-pallet",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": 1.6,
+          "y": 0,
+          "z": 25.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-barrel",
+      "type": "oil-barrel",
+      "transform": {
+        "position": {
+          "x": 1.5,
+          "y": 0,
+          "z": 26.599999999999998
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "service-bag",
+      "type": "trash-bag",
+      "transform": {
+        "position": {
+          "x": 1.4000000000000001,
+          "y": 0,
+          "z": 24.299999999999997
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-pallet",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": 20.6,
+          "y": 0,
+          "z": 1.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-barrel",
+      "type": "oil-barrel",
+      "transform": {
+        "position": {
+          "x": 20.700000000000003,
+          "y": 0,
+          "z": 0.40000000000000013
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "pawn-bag",
+      "type": "trash-bag",
+      "transform": {
+        "position": {
+          "x": 20.8,
+          "y": 0,
+          "z": 2.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "hotel-pallet",
+      "type": "pallet",
+      "transform": {
+        "position": {
+          "x": -20.6,
+          "y": 0,
+          "z": -1.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "hotel-barrel",
+      "type": "oil-barrel",
+      "transform": {
+        "position": {
+          "x": -20.700000000000003,
+          "y": 0,
+          "z": -0.40000000000000013
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "hotel-bag",
+      "type": "trash-bag",
+      "transform": {
+        "position": {
+          "x": -20.8,
+          "y": 0,
+          "z": -2.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "bank-direction",
+      "type": "signpost",
+      "transform": {
+        "position": {
+          "x": 9.8,
+          "y": 0,
+          "z": -6.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "quay-direction",
+      "type": "signpost",
+      "transform": {
+        "position": {
+          "x": -9.8,
+          "y": 0,
+          "z": 6.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-0",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": -26.8,
+          "y": 0,
+          "z": -15.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": -1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-4",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": 26.8,
+          "y": 0,
+          "z": 15.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-1",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": -10.2,
+          "y": 0,
+          "z": -15.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": -1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-5",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": 10.2,
+          "y": 0,
+          "z": 15.7
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-2",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": 10.3,
+          "y": 0,
+          "z": -26.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-6",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": -10.3,
+          "y": 0,
+          "z": 26.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-3",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": 19.7,
+          "y": 0,
+          "z": -10.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 3.141592653589793,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-light-7",
+      "type": "street-light",
+      "transform": {
+        "position": {
+          "x": -19.7,
+          "y": 0,
+          "z": 10.8
+        },
+        "rotation": {
+          "x": 0,
+          "y": 6.283185307179586,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-tree-0",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": -8.9,
+          "y": 0,
+          "z": 3.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.75,
+          "y": 0.75,
+          "z": 0.75
+        }
+      }
+    },
+    {
+      "id": "street-tree-3",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": 8.9,
+          "y": 0,
+          "z": -3.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.75,
+          "y": 0.75,
+          "z": 0.75
+        }
+      }
+    },
+    {
+      "id": "street-tree-1",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": -36.4,
+          "y": 0,
+          "z": -20.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.8,
+          "y": 0.8,
+          "z": 0.8
+        }
+      }
+    },
+    {
+      "id": "street-tree-4",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": 36.4,
+          "y": 0,
+          "z": 20.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.8,
+          "y": 0.8,
+          "z": 0.8
+        }
+      }
+    },
+    {
+      "id": "street-tree-2",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": 20.6,
+          "y": 0,
+          "z": -26.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.8,
+          "y": 0.8,
+          "z": 0.8
+        }
+      }
+    },
+    {
+      "id": "street-tree-5",
+      "type": "tree",
+      "transform": {
+        "position": {
+          "x": -20.6,
+          "y": 0,
+          "z": 26.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 0.8,
+          "y": 0.8,
+          "z": 0.8
+        }
+      }
+    },
+    {
+      "id": "street-bush-0",
+      "type": "bush",
+      "transform": {
+        "position": {
+          "x": -36.6,
+          "y": 0,
+          "z": -22.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-bush-1",
+      "type": "bush",
+      "transform": {
+        "position": {
+          "x": 36.6,
+          "y": 0,
+          "z": 22.2
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-bush-2",
+      "type": "bush",
+      "transform": {
+        "position": {
+          "x": 20.7,
+          "y": 0,
+          "z": -27.6
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "street-bush-3",
+      "type": "bush",
+      "transform": {
+        "position": {
+          "x": -20.7,
+          "y": 0,
+          "z": 27.6
         },
         "rotation": {
           "x": 0,
@@ -2507,93 +4334,93 @@
   ],
   "spawnPoints": [
     {
-      "id": "blue-bank-court-0",
+      "id": "blue-court-0",
+      "team": "blue",
+      "position": {
+        "x": -34,
+        "y": 1,
+        "z": -24.8
+      }
+    },
+    {
+      "id": "blue-court-1",
       "team": "blue",
       "position": {
         "x": -32,
         "y": 1,
-        "z": -18
+        "z": -27.8
       }
     },
     {
-      "id": "blue-bank-court-1",
+      "id": "blue-court-2",
+      "team": "blue",
+      "position": {
+        "x": -28.6,
+        "y": 1,
+        "z": -27.6
+      }
+    },
+    {
+      "id": "blue-court-3",
+      "team": "blue",
+      "position": {
+        "x": -35,
+        "y": 1,
+        "z": -22.4
+      }
+    },
+    {
+      "id": "blue-court-4",
       "team": "blue",
       "position": {
         "x": -29,
         "y": 1,
-        "z": -20
+        "z": -24.4
       }
     },
     {
-      "id": "blue-bank-court-2",
-      "team": "blue",
-      "position": {
-        "x": -26,
-        "y": 1,
-        "z": -20
-      }
-    },
-    {
-      "id": "blue-bank-court-3",
-      "team": "blue",
-      "position": {
-        "x": -32,
-        "y": 1,
-        "z": -15
-      }
-    },
-    {
-      "id": "blue-bank-court-4",
-      "team": "blue",
-      "position": {
-        "x": -29,
-        "y": 1,
-        "z": -16
-      }
-    },
-    {
-      "id": "red-quay-court-0",
+      "id": "red-court-0",
       "team": "red",
       "position": {
-        "x": 21,
+        "x": 34,
         "y": 1,
-        "z": 26
+        "z": 24.8
       }
     },
     {
-      "id": "red-quay-court-1",
+      "id": "red-court-1",
       "team": "red",
       "position": {
-        "x": 24,
+        "x": 32,
         "y": 1,
-        "z": 25
+        "z": 27.8
       }
     },
     {
-      "id": "red-quay-court-2",
+      "id": "red-court-2",
       "team": "red",
       "position": {
-        "x": 27,
+        "x": 28.6,
         "y": 1,
-        "z": 23
+        "z": 27.6
       }
     },
     {
-      "id": "red-quay-court-3",
+      "id": "red-court-3",
       "team": "red",
       "position": {
-        "x": 20,
+        "x": 35,
         "y": 1,
-        "z": 23
+        "z": 22.4
       }
     },
     {
-      "id": "red-quay-court-4",
+      "id": "red-court-4",
       "team": "red",
       "position": {
-        "x": 24,
+        "x": 29,
         "y": 1,
-        "z": 28
+        "z": 24.4
       }
     }
   ]

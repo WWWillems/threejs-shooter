@@ -200,6 +200,26 @@ describe("bot match through GameRoom + MemoryTransport", () => {
     expect(bankedByPlayers).toBe(blue + red);
   });
 
+  it("bots keep moving instead of getting stuck on corners", () => {
+    const { room, run, fill } = botMatch(11);
+    fill();
+    const before = new Map<string, { x: number; z: number }>();
+    let tick = 0, looks = 0, still = 0;
+    run(60, () => {
+      if (tick++ % 100 !== 0) return;
+      for (const p of room.players.values()) {
+        const was = before.get(p.id);
+        if (p.status !== "alive" || !p.position) { before.delete(p.id); continue; }
+        before.set(p.id, { x: p.position.x, z: p.position.z });
+        if (!was) continue;
+        looks++;
+        if (Math.hypot(was.x - p.position.x, was.z - p.position.z) < 0.6) still++;
+      }
+    });
+    expect(looks).toBeGreaterThan(50);
+    expect(still / looks).toBeLessThan(0.1);
+  });
+
   it("removing bots empties the room and stops the tee", () => {
     const { room, driver, fill, run } = botMatch();
     fill();

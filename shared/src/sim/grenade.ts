@@ -165,13 +165,13 @@ export interface CloudSnapshot {
   remaining: number;
 }
 
-/** The cloud a `kind` grenade leaves when it goes off at `position`. */
-export function spawnCloud(id: string, grenade: Pick<Grenade, "ownerId" | "position">, kind: CloudKind): Cloud {
+/** The cloud a `kind` grenade leaves when it goes off at `position`, on ground that is `ground` metres high there. */
+export function spawnCloud(id: string, grenade: Pick<Grenade, "ownerId" | "position">, kind: CloudKind, ground = 0): Cloud {
   return {
     id,
     kind,
     ownerId: grenade.ownerId,
-    position: { x: grenade.position.x, y: 0, z: grenade.position.z },
+    position: { x: grenade.position.x, y: ground, z: grenade.position.z },
     remaining: CLOUD_EFFECTS[kind].duration,
   };
 }
@@ -244,14 +244,16 @@ export function spawnGrenade(
 
 /**
  * Advance the grenade by `dt`: gravity, one swept collision against the
- * ground plane (y = 0) and `colliders`, and a bounce if something was hit.
+ * ground (`ground` gives its height; a kerb is stepped over, not hit) and
+ * `colliders`, and a bounce if something was hit.
  * Returns the bounce for cosmetic use, or null. Sets `fuse` down by `dt`;
  * callers detonate when it reaches zero.
  */
 export function integrateGrenade<Tag>(
   g: Grenade,
   dt: number,
-  colliders: Iterable<Collider<Tag>>
+  colliders: Iterable<Collider<Tag>>,
+  ground: (x: number, z: number) => number = () => 0
 ): Bounce<Tag> | null {
   g.fuse -= dt;
 
@@ -262,16 +264,16 @@ export function integrateGrenade<Tag>(
   let bestT = Infinity;
   let bounce: Bounce<Tag> | null = null;
 
-  // Ground plane at y = radius
-  if (to.y < GRENADE.radius && from.y >= GRENADE.radius) {
-    const t = (from.y - GRENADE.radius) / (from.y - to.y);
+  const floor = ground(to.x, to.z) + GRENADE.radius;
+  if (to.y < floor && from.y >= floor) {
+    const t = (from.y - floor) / (from.y - to.y);
     bestT = t;
     bounce = { point: lerp(from, to, t), normal: vec3(0, 1, 0), collider: null };
-  } else if (to.y < GRENADE.radius) {
-    // Already below (spawned inside the floor); pop it up.
+  } else if (to.y < floor) {
+    // Already below (spawned inside the floor, or rolling onto a pavement); pop it up.
     bestT = 0;
     bounce = {
-      point: vec3(from.x, GRENADE.radius, from.z),
+      point: vec3(from.x, floor, from.z),
       normal: vec3(0, 1, 0),
       collider: null,
     };

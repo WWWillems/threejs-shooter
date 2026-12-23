@@ -63,6 +63,10 @@ export type BotState =
 const BARREL_FORWARD = 0.7;
 /** Barrel height above the player centre. */
 const BARREL_UP = 0.3;
+/** Height of a player's centre above the ground. */
+const STANDING_HEIGHT = PLAYER_SIZE.y / 2;
+/** How fast a bot steps up or down a kerb, metres per second. */
+const CLIMB_SPEED = 1.5;
 /** Only a rival state this much better than the current one wins; keeps bots from dithering. */
 const HYSTERESIS = 0.15;
 /** Re-ask to respawn this often while still dead, ms. */
@@ -764,7 +768,8 @@ export class BotBrain {
         y: position.y,
         z: position.z + ((next.z - position.z) / d) * budget,
       };
-      if (!this.nav.isWalkable(step)) {
+      // Caught inside something that just appeared, it may still walk out.
+      if (!this.nav.isWalkable(step) && this.nav.isWalkable(position)) {
         if (this.waitAtGate(position, now)) break;
         // Something new blocks the way (a crate appeared, gas rolled in): replan next think.
         this.path = null;
@@ -775,7 +780,10 @@ export class BotBrain {
       position = step;
       budget = 0;
     }
-    this.position = position;
+    // Up and down kerbs without a jolt.
+    const footing = STANDING_HEIGHT + this.nav.groundAt(position.x, position.z);
+    const climb = CLIMB_SPEED * dt;
+    this.position = { ...position, y: position.y + Math.max(-climb, Math.min(climb, footing - position.y)) };
     if (!this.path) return;
     if (this.path.length === 0) {
       this.path = null;

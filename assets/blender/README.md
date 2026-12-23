@@ -172,9 +172,10 @@ The build takes about 90 seconds and overwrites `noir-character-team-b.glb`, the
 
 ### Riverton district expansion
 
-`model-noir-district.py` builds `noir-district.blend` through Blender MCP and
-exports thirteen static GLBs: pawn-store, bank, stairs, shipping-container,
-sedan, minivan, minibus, signpost, tarp-crates, roadblock, concrete-wall,
+`model-noir-district.py` builds `noir-district.blend` (Blender MCP, or headless with
+`Blender -b --factory-startup --python assets/blender/scripts/model-noir-district.py`;
+`NOIR_REPO_ROOT` writes elsewhere for a dry run) and exports ten static GLBs: pawn-store, bank, stairs, shipping-container,
+signpost, tarp-crates, roadblock, concrete-wall,
 graffiti-wall, pallet. Each model has metre-based UVs and at most eight material
 primitives; the largest is under 4,000 triangles. Approved `dock-tarpaulin`
 PBR maps are reused by Blender and Three.js. Other surfaces reuse the existing
@@ -185,6 +186,26 @@ seed map. Do not regenerate that file merely to sync procedural changes: doing
 so discards the authored landmark and cover placements. New types are available
 in the editor and have shared collision in `props.ts`. Stairs have stepped
 collision volumes; automatic stair climbing and enterable buildings are not
-part of these static assets. New vehicles are parked cover, without driving AI.
+part of these static assets.
 The pawn sign owns a cloned emissive material and one unshadowed light per store.
 `NightSky.ts` adds a camera-centred procedural skybox with drifting clouds/moon.
+
+### Parked vehicles
+
+`scripts/vehicles/` sculpts the sedan, the market's delivery van (`minivan`) and the
+city bus (`minibus`), after the cars in the level mockups:
+
+    blender -b --python assets/blender/scripts/vehicles/build.py -- --size 2048
+
+- `sedan.py`, `van.py`, `bus.py`: one vehicle each. `body` is the shape; what it adds
+  when `fine` (panel gaps, handles, glass, rain drops) only reaches the normal map.
+  `paint_body` colours the same places, so change both together.
+- `kit.py`: outlines, gaps, lettering, wheels, and the dirt and rust they share.
+- `build.py`: meshes, decimates, packs one atlas and bakes it, with the character toolkit
+  from `scripts/team_a/`. `--only sedan --size 1024 --out DIR` makes a quick trial.
+
+The build takes about 75 seconds and overwrites the three GLBs (6.8k to 7.8k triangles),
+the shared `noir-vehicles` texture set, `noir-vehicles.blend` and its preview. All three
+have to be built together, because they share the atlas. Lamps use a second material,
+`noir-vehicle-lamps`, that glows in its painted colours. Sizes match the collision boxes
+in `shared/src/sim/props.ts`; a test compares them. They are parked cover, without driving.

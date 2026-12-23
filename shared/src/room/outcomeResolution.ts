@@ -253,6 +253,7 @@ class WorkingCombatState {
     });
     this.operations.push({
       kind: "pickup-drop-request",
+      // On the ground, also below a crate from the top of a stack. The room knows how high that is.
       position: { x: crate.spec.position.x, y: 0.5, z: crate.spec.position.z },
     });
   }

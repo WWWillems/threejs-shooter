@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   GAME_EVENTS,
+  MONEY_BAG_HEIGHT,
   TEAMS,
   isWithinBagReach,
   type BankZone,
@@ -190,7 +191,8 @@ export class MoneyRunRenderer {
   private buildZone(zone: BankZone): THREE.Object3D {
     const group = new THREE.Group();
     group.name = `Bank zone ${zone.team}`;
-    group.position.set(zone.position.x, 0.03, zone.position.z);
+    // The place is where the bag hangs; the ring lies on the ground under it.
+    group.position.set(zone.position.x, zone.position.y - MONEY_BAG_HEIGHT + 0.03, zone.position.z);
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(zone.radius - 0.25, zone.radius, 48),
       new THREE.MeshBasicMaterial({ color: TEAM_COLOR[zone.team], transparent: true, opacity: 0.85, side: THREE.DoubleSide })

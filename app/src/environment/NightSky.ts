@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 
-/** Camera-centred cubical sky: moon, layered moving clouds and a hazy horizon. */
+/**
+ * Camera-centred cubical sky: layered moving clouds and a hazy horizon, lit by a
+ * moon behind them. The game camera never looks above the horizon, so this is
+ * seen only mirrored in the wet ground, as the cold sheen in the shadows. It has
+ * no moon disc, which would read as a pale spot painted on the asphalt.
+ */
 export function addNightSky(scene: THREE.Scene): void {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -18,8 +23,9 @@ export function addNightSky(scene: THREE.Scene): void {
         float c=smoothstep(.36,.72,cloud(p+vec2(time*.005,0.)));
         float moon=dot(d,normalize(vec3(-.45,.7,-.55)));
         color+=vec3(.2,.25,.32)*pow(max(moon,0.),45.);
-        color+=vec3(.75,.82,.95)*smoothstep(.9988,.9995,moon)*(1.-c*.8);
         color=mix(color,vec3(.065,.08,.11),c*.72*smoothstep(0.,.12,up));
+        // Nearly grey, and dim: this sets how bright the unlit street is.
+        color=vec3(dot(color,vec3(.333)))*vec3(.74,.9,1.1)*.32;
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

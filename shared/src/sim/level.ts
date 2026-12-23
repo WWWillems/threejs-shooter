@@ -24,6 +24,7 @@ import {
   solidColliders,
   treeTrunkBox,
   movementOnlyColliders,
+  pavementOf,
   BUSH_SIZE,
   CONE_SIZE,
   SHOP_SIZE,
@@ -33,6 +34,7 @@ import {
 } from "./mapLayout";
 import { initialInteractions, interactionBoxes } from "./interactions";
 import { BANK_ZONE_RADIUS, type BankZone, type MoneyRunLayout } from "./moneyRun";
+import { layPavement, type DroppedKerbSpec, type PavementSpec } from "./pavement";
 import { PROP_TYPES, type PropSpec } from "./props";
 import { PLAYER_SIZE, SPAWN_POINTS } from "./spawnPoints";
 import { MAX_TEAM_SIZE, TEAMS, isTeam, type Team } from "./teams";
@@ -51,6 +53,8 @@ export const LEVEL_OBJECT_TYPES = [
   "traffic-cone",
   "tree",
   "bush",
+  "pavement",
+  "dropped-kerb",
   ...PROP_TYPES,
 ] as const;
 
@@ -224,6 +228,8 @@ export function levelFromMap(
   id = "default",
   name = "Default level"
 ): LevelDocument {
+  const ground = pavementOf(map);
+  const onGround = (position: Vec3): Vec3 => ({ ...position, y: position.y - ground.heightAt(position.x, position.z) });
   const objects: LevelObject[] = [
     ...map.props.map((prop) => levelObject(prop.id, prop.type, transform(
       prop.position, { x: 0, y: prop.rotation, z: 0 },
@@ -260,6 +266,14 @@ export function levelFromMap(
         )
       )
     ),
+    ...(map.pavements ?? []).map(({ id, minX, maxX, minZ, maxZ }) =>
+      levelObject(id, "pavement", transform(
+        { x: (minX + maxX) / 2, y: 0, z: (minZ + maxZ) / 2 }, zeroRotation(), { x: maxX - minX, y: 1, z: maxZ - minZ }
+      ))
+    ),
+    ...(map.droppedKerbs ?? []).map(({ id, x, z, width }) =>
+      levelObject(id, "dropped-kerb", transform({ x, y: 0, z }, zeroRotation(), { x: width, y: 1, z: 1 }))
+    ),
   ];
 
   return {
@@ -268,19 +282,21 @@ export function levelFromMap(
     name,
     seed: map.seed,
     groundSize: GROUND_SIZE,
-    objects,
+    // A level measures heights from the ground, a map from the street.
+    objects: objects.map((object) => object.type === "wall" || object.type === "pavement" || object.type === "dropped-kerb" ? object
+      : { ...object, transform: { ...object.transform, position: onGround(object.transform.position) } }),
     spawnPoints: map.spawnPoints.map((spawn, index) => ({
       id: `spawn-${index}`,
-      position: copyVec3(spawn.position),
+      position: onGround(spawn.position),
       team: spawn.team,
     })),
     ...(map.moneyRun
       ? {
           moneyRun: {
-            spawns: map.moneyRun.spawns.map((s) => ({ id: s.id, position: copyVec3(s.position) })),
+            spawns: map.moneyRun.spawns.map((s) => ({ id: s.id, position: onGround(s.position) })),
             bankZones: TEAMS.map((team) => ({
               team,
-              position: copyVec3(map.moneyRun!.bankZones[team].position),
+              position: onGround(map.moneyRun!.bankZones[team].position),
               radius: map.moneyRun!.bankZones[team].radius,
             })),
           },
@@ -305,7 +321,11 @@ function uniformScale(objectTransform: LevelTransform, path: string): number {
   return x;
 }
 
+/** Heights in a level are measured from the ground at that spot, so laying pavement under something lifts it. */
 export function mapFromLevel(level: LevelDocument): MapLayout {
+  const { pavements, droppedKerbs } = pavementsIn(level.objects);
+  const ground = layPavement(pavements, droppedKerbs);
+  const standing = (position: Vec3): Vec3 => ({ ...position, y: position.y + ground.heightAt(position.x, position.z) });
   const walls: WallSpec[] = [];
   let shop: MapLayout["shop"] | undefined;
   const buildings: BuildingSpec[] = [];
@@ -319,7 +339,7 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
 
   for (const object of level.objects) {
     const objectTransform = object.transform;
-    const position = asVec3(objectTransform);
+    const position = object.type === "wall" ? asVec3(objectTransform) : standing(objectTransform.position);
     switch (object.type) {
       case "tire-stack":
       case "fire-barrel":
@@ -430,6 +450,9 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
           scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
         });
         break;
+      case "pavement":
+      case "dropped-kerb":
+        break;
       default: {
         const unhandled: never = object.type;
         throw new Error(`Unhandled level object type: ${String(unhandled)}`);
@@ -451,26 +474,38 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
     trees,
     bushes,
     props,
+    ...(pavements.length > 0 ? { pavements, droppedKerbs } : {}),
     spawnPoints: level.spawnPoints.map((spawn) => ({
-      position: copyVec3(spawn.position),
+      position: standing(spawn.position),
       team: spawn.team,
     })),
   };
-  if (level.moneyRun) map.moneyRun = moneyRunFromLevel(level.moneyRun);
+  if (level.moneyRun) map.moneyRun = moneyRunFromLevel(level.moneyRun, standing);
   return map;
 }
 
-function moneyRunFromLevel(authored: LevelMoneyRun): MoneyRunLayout {
+/** Pavements never turn: a rotation would leave gaps between pieces that should join. */
+export function pavementsIn(objects: readonly LevelObject[]): { pavements: PavementSpec[]; droppedKerbs: DroppedKerbSpec[] } {
+  const pavements: PavementSpec[] = [], droppedKerbs: DroppedKerbSpec[] = [];
+  for (const { id, type, transform: { position: { x, z }, scale } } of objects) {
+    if (type === "pavement") {
+      pavements.push({ id, minX: x - scale.x / 2, maxX: x + scale.x / 2, minZ: z - scale.z / 2, maxZ: z + scale.z / 2 });
+    } else if (type === "dropped-kerb") droppedKerbs.push({ id, x, z, width: scale.x });
+  }
+  return { pavements, droppedKerbs };
+}
+
+function moneyRunFromLevel(authored: LevelMoneyRun, standing: (position: Vec3) => Vec3): MoneyRunLayout {
   const bankZones = {} as Record<Team, BankZone>;
   for (const zone of authored.bankZones) {
     bankZones[zone.team] = {
       team: zone.team,
-      position: copyVec3(zone.position),
+      position: standing(zone.position),
       radius: zone.radius ?? BANK_ZONE_RADIUS,
     };
   }
   return {
-    spawns: authored.spawns.map((spawn) => ({ id: spawn.id, position: copyVec3(spawn.position) })),
+    spawns: authored.spawns.map((spawn) => ({ id: spawn.id, position: standing(spawn.position) })),
     bankZones,
   };
 }
@@ -610,6 +645,11 @@ export function validateLevel(
       (Math.abs(objectTransform.rotation.x) > .0001 || Math.abs(objectTransform.rotation.z) > .0001)) {
       diagnostics.push({ path: `${path}.transform.rotation`,
         message: `${type} supports rotation around the Y axis only`, severity: "error" });
+    }
+    const turned = objectTransform.rotation;
+    if (type === "pavement" && [turned.x, turned.y, turned.z].some((angle) => Math.abs(angle) > .0001)) {
+      diagnostics.push({ path: `${path}.transform.rotation`,
+        message: "Pavements cannot be rotated; change their size instead", severity: "error" });
     }
     if (
       (type === "warehouse" || type === "tenement") &&
@@ -777,6 +817,13 @@ export function validateLevel(
         });
       }
     }
+    for (const id of pavementOf(map).unplaced) {
+      diagnostics.push({
+        path: `objects.${id}`,
+        message: "Dropped kerb is not next to a kerb with enough room for it",
+        severity: "warning",
+      });
+    }
   } catch (error) {
     diagnostics.push({
       path: "",
@@ -932,6 +979,10 @@ export function levelObjectLabel(type: LevelObjectType): string {
       return "Tree";
     case "bush":
       return "Bush";
+    case "pavement":
+      return "Pavement";
+    case "dropped-kerb":
+      return "Dropped kerb";
     default: {
       const unhandled: never = type;
       return unhandled;

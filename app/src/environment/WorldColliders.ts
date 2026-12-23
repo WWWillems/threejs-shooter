@@ -4,6 +4,7 @@ import {
   aabbIntersects,
   crateBox,
   movementOnlyColliders,
+  pavementOf,
   solidColliders,
   type AABB,
   type CrateSpec,
@@ -37,9 +38,12 @@ export class WorldColliders {
   private readonly solid: WorldCollider[];
   private readonly movementOnly: WorldCollider[];
   private readonly crates = new Map<string, WorldCollider>();
+  /** Height of the ground at a place: pavements are stepped onto, they do not block. */
+  readonly groundAt: (x: number, z: number) => number;
 
   constructor(map: MapLayout) {
     this.props = new Map(map.props.map(p=>[p.id,p]));
+    this.groundAt = pavementOf(map).heightAt;
     this.syncInteractions(initialInteractions(map.props));
     this.solid = solidColliders(map).map((c) => ({
       id: c.tag.id,

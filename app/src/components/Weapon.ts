@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { alignSupportHand } from "./ArmIK";
 import { attachModel } from "../core/models";
+import { worldPointsMaterial } from "../core/worldPoints";
 import { characterSocket, pulseCharacterShot } from "./CharacterVisual";
 import { shotDirection, type AimResult } from "./aim";
 import { MuzzleEffect } from "./MuzzleEffect";
@@ -473,7 +474,7 @@ export class WeaponSystem {
     particles.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
 
     // Material for particles - add blending for better glow effect
-    const particleMaterial = new THREE.PointsMaterial({
+    const particleMaterial = worldPointsMaterial({
       size: 0.04,
       sizeAttenuation: true,
       vertexColors: true,
@@ -665,7 +666,7 @@ export class WeaponSystem {
     playerPosition.add(direction);
 
     // Position the weapon to hover above the ground
-    playerPosition.y = 0.5; // Floating 0.5 units above the ground
+    playerPosition.y -= this.player.userData.crouched ? 0 : 0.5; // Floating 0.5 units above the ground
     sfx.play("weapon:drop", playerPosition);
 
     // Rotate the weapon to stand upright (pointing up)

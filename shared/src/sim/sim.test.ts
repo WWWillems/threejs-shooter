@@ -27,6 +27,7 @@ import {
   spawnCloud,
   spawnGrenade,
 } from "./grenade";
+import { KERB_HEIGHT } from "./pavement";
 import {
   TREE_TRUNK_SIZE,
   crateBox,
@@ -456,6 +457,16 @@ describe("grenade", () => {
     expect(bounced).toBe(true);
     expect(peak).toBeGreaterThan(1);
     expect(g.position.z).toBeLessThan(-3); // travelled forward
+  });
+
+  it("lies on the ground it lands on: up on a pavement, down on the street", () => {
+    const pavementBeyond = (edge: number) => (_x: number, z: number) => (z < edge ? KERB_HEIGHT : 0);
+    for (const [edge, height] of [[-3, KERB_HEIGHT], [-100, 0]]) {
+      const g = spawnGrenade("g", "alice", "frag", vec3(0, 1, 0), vec3(0, 0, -1));
+      for (let i = 0; i < 200; i++) integrateGrenade(g, DT, [], pavementBeyond(edge));
+      expect(g.position.z).toBeLessThan(-3);
+      expect(g.position.y).toBeCloseTo(height + GRENADE.radius, 1);
+    }
   });
 
   it("bounces back off a wall", () => {

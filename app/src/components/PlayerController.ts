@@ -61,12 +61,16 @@ const MAX_ARMOR = 50;
 const DODGE_BUFFER_MS = 120;
 /** How quickly the body comes round to the aim, per second. */
 const TURN_RATE = 28;
+/** How quickly feet settle on the height of the ground, per second. */
+const KERB_RATE = 22;
 
 /**
  * Controls player character state and movement
  */
 export class PlayerController {
   private isCrouching = false;
+  /** Height of the ground under our feet, metres. */
+  private footing = 0;
   private readonly locomotion = new Locomotion();
   /** A dodge pressed this recently (local clock, ms) still happens once it is possible. */
   private dodgeBufferedUntil = -Infinity;
@@ -265,6 +269,15 @@ export class PlayerController {
     this.weaponSystem.setRolling(locomotion.isRolling);
     this.moveAlong("x", velocity.x * delta);
     this.moveAlong("z", velocity.z * delta);
+    this.stepOntoGround(delta);
+  }
+
+  /** Up and down kerbs, fast but not in a single frame. */
+  private stepOntoGround(delta: number): void {
+    const { position } = this.player;
+    const before = this.footing;
+    this.footing = THREE.MathUtils.damp(before, this.world.groundAt(position.x, position.z), KERB_RATE, delta);
+    position.y += this.footing - before;
   }
 
   /** The direction the movement keys ask for, relative to the camera; unit length or zero. */
@@ -331,7 +344,7 @@ export class PlayerController {
     const aim = resolveAim({
       origin,
       direction,
-      gunHeight: this.isCrouching ? GUN_HEIGHT.crouched : GUN_HEIGHT.standing,
+      gunHeight: this.footing + (this.isCrouching ? GUN_HEIGHT.crouched : GUN_HEIGHT.standing),
       players: this.aimPlayers(),
       obstacles: this.world.colliders(),
     });
@@ -600,6 +613,7 @@ export class PlayerController {
 
     // Stand up at the server-chosen spawn point
     this.player.position.set(position.x, position.y, position.z);
+    this.footing = position.y - this.normalHeight / 2;
     this.player.quaternion.identity();
     this.player.rotation.set(0, rotation, 0);
     this.player.updateMatrix();

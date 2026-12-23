@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadColorTexture, loadDataTexture, loadTextureSet } from './textures';
+import { WEATHERED } from './wallGrime';
+import { GLOSSY } from './bakedLight';
+
+/** What buildings are made of: these age with the street. */
+const BUILDING_SURFACES = new Set(['brick-soot', 'corrugated-rust', 'weathered-concrete', 'weathered-plaster']);
+
+/** How bright vehicle lamps are next to their painted colour. */
+const VEHICLE_LAMP_GLOW = 2.5;
 
 const loader = new GLTFLoader();
 const sources = new Map<string, Promise<THREE.Group>>();
@@ -18,7 +26,7 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
   if (cached) return cached;
   let material: THREE.MeshStandardMaterial;
   if (slug === 'dock-tarpaulin') {
-    const maps = loadTextureSet(slug);
+    const maps = loadTextureSet(slug, { repeat: 1 });
     for (const texture of Object.values(maps)) texture.flipY = false;
     material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal, roughnessMap: maps.roughness, aoMap: maps.ao, normalScale: new THREE.Vector2(.3,.3) });
   } else if (slug === 'gang-charcoal-canvas' || slug === 'gang-cargo-canvas') {
@@ -30,7 +38,7 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
       color: slug === 'gang-cargo-canvas' ? 0xb9b5a1 : 0xffffff,
     });
   } else if (slug === 'crate-planks') {
-    const maps = loadTextureSet(slug);
+    const maps = loadTextureSet(slug, { repeat: 1 });
     for (const texture of Object.values(maps)) texture.flipY = false;
     material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal,
       normalScale: new THREE.Vector2(.45, .45), roughnessMap: maps.roughness, aoMap: maps.ao });
@@ -88,13 +96,32 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
     // Negative Y: the baked map is V-up, glTF UVs run V-down.
     material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, -1),
       aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+  } else if (slug === 'noir-vehicles' || slug === 'noir-vehicle-lamps') {
+    // One atlas for all vehicles, laid out like the characters'. Lamps glow in their own painted colours.
+    const base = '/textures/noir-vehicles/noir-vehicles';
+    const map = loadColorTexture(`${base}_basecolor.webp`);
+    const normalMap = loadDataTexture(`${base}_normal.webp`);
+    const orm = loadDataTexture(`${base}_orm.webp`);
+    for (const texture of [map, normalMap, orm]) { texture.flipY = false; texture.anisotropy = 4; }
+    material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, -1),
+      aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
+    if (slug === 'noir-vehicle-lamps') {
+      material.emissive.set(0xffffff);
+      material.emissiveMap = map;
+      material.emissiveIntensity = VEHICLE_LAMP_GLOW;
+    }
+    Object.assign(material.defines ??= {}, GLOSSY);
   } else if (slug === 'weathered-plaster') {
     const map = loadColorTexture('/textures/concrete/concrete_diffuse.jpg', { repeat: [3, 2] });
     const normalMap = loadDataTexture('/textures/concrete/concrete_normal.jpg', { repeat: [3, 2] });
     map.flipY = normalMap.flipY = false;
     material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: .94,
       normalScale: new THREE.Vector2(.6, .6) });
+  } else if (slug === 'district-window') {
+    // Lamplight behind a dirty shade. Any brighter and tone mapping bleaches it to flat cream.
+    material = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: .5, emissive: 0xffa850, emissiveIntensity: .42 });
   } else return undefined;
+  if (BUILDING_SURFACES.has(slug)) Object.assign(material.defines ??= {}, WEATHERED);
   materials.set(slug, material);
   return material;
 }

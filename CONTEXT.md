@@ -626,12 +626,116 @@ guarded so stale loads cannot replace the latest team. Gameplay hitboxes and all
 nine movement clips are preserved; shared geometry/materials and per-player rigs
 keep the browser cost bounded.
 
-The 400 m asphalt surface preserves the original texture scale while extending
-past the playable yard. Reflections fade at distance and the fog/background share
-a blue-grey horizon instead of black. `CityAtmosphere` adds
-instanced distant buildings/windows, a bounded 180-streak rain field and 16
-drifting paper scraps. Dressing stays outside the collision map, which remains
-authoritative.
+`CityAtmosphere` adds instanced distant buildings/windows, a bounded 180-streak
+rain field and 16 drifting paper scraps. Dressing stays outside the collision
+map, which remains authoritative.
+
+**Street dressing.** `StreetDressing` draws the clutter: painted adverts and
+graffiti, posters, rain stains, manholes, litter, cables, neon signs, wall lamps
+and air conditioners. What goes where is data (`rivertonDressing.ts`), keyed by
+the level object's id, so it moves with its building; an unknown id is a failing
+test. Dressing has no collision, so nothing in it may look solid: it is flat,
+thin against a wall, or above head height. A sheet of pictures is one draw call
+(`QuadSheet`). The pictures come from `scripts/textures/paint-street-atlas.py`
+(needs Pillow and numpy), which also writes their index, `street-atlas.json`;
+change the script, not the images.
+
+**Lit windows.** `litWindows` lays a picture of a room (curtains, blinds, shelves,
+a figure) over the flat glass of the building models. Its pane positions are
+measured from those models, so a remodelled building needs new ones; a test
+checks that the picture sits in front of the glass.
+
+### The night look
+
+The target is the mockups: a near-black street, warm lamps, about 15% cold
+colour, and highlights as broken glints instead of lit pools.
+
+**Long lens.** `CAMERA_FOV` (`Scene.ts`, 24°) and `CAMERA_HEIGHT` /
+`CAMERA_DISTANCE` (`CameraController.ts`) belong together: they keep the framing
+and pitch of the earlier, wider lens from further away. Change one and the
+others have to follow, or players see more or less of the map. The linear fog
+(`FOG_NEAR`/`FOG_FAR`) is measured from the camera, so it depends on them too.
+Particles use `worldPointsMaterial`, because three's own points ignore the lens.
+
+**Wet ground.** `Ground` draws a 400 m asphalt plane (slabs, seams, cracks,
+puddles) with a mirror pass over it that fades with distance. Both read the same
+`wetSurfaceGLSL`, so puddles and reflections line up. `bakeWetDetail` renders the
+fine relief once at startup into a tiling texture; mipmaps are what keep it from
+sparkling as the camera moves.
+
+**Pavement.** Ground that is one kerb (15 cm) higher than the street. In a level
+it is a set of plain rectangles; `layPavement` (`shared/src/sim/pavement.ts`)
+joins those that touch and works out one kerb round the lot, with rounded
+corners. A *dropped kerb* lowers the nearest straight kerb to a ramp.
+`pavementOf(map).heightAt(x, z)` is the height of the ground for everything:
+players, bots, grenades, clouds, bags, pickups, scorch marks, decals. It is never a
+collider. Heights in a level document are above the ground at that spot;
+`mapFromLevel` adds the pavement, so heights in a `MapLayout` are absolute. New
+code that puts something at a fixed height has to add `heightAt` itself.
+
+**Kerbs and gutters.** `pavementGeometry` builds kerb stones, slabs and ramps as
+one mesh; `paving.ts` draws their surface. `bakeKerbDistance` gives the asphalt
+the distance to the nearest kerb, which is where water and dirt collect. The
+pavement borrows the street's mirror pass, shifted for its height, so it costs no
+second one.
+
+**Reflected bulb.** `reflectedBulb(color)` is a very bright sphere on
+`REFLECTION_LAYER`, which only the mirror's camera sees. It gives a lamp its
+streak on the street without a glaring ball in the player's view. A new kind of
+lamp needs one to show up in the wet ground.
+
+**Baked street light.** `installBakedLight(map)` works out the lighting of the
+empty street once at load (`streetBake.ts`, pure and tested) and patches every
+`MeshStandardMaterial` to receive it. Three maps over the yard: *contact* (how
+much open sky each spot sees: darker at the foot of walls and under cars),
+*spill* (light straight from shop windows) and *bounce* (light scattered off the
+street, which goes around walls but not through them). It reads the same
+colliders as the simulation, so moving something in the level moves its shading.
+Materials with their own `onBeforeCompile` (the ground) add their part by hand.
+
+**Wall lamps are not lights.** Live lights are budgeted (`LocalLights`). Wall
+lamps and signs are baked into the *spill* map (`dressingLight`, `unlit`), with a
+painted glow on the wall and a reflected bulb in the street.
+
+**Weathering.** Brick, concrete, plaster and corrugated materials set the
+`WEATHERED` define (`wallGrime.ts`), which adds soot, rain runs, lime and a damp
+foot in world space, so repeated models do not repeat their dirt. Paint and lamp
+glow on walls multiply what is under them, which keeps the brickwork visible.
+
+**Glossy things.** Materials with the `GLOSSY` define (`bakedLight.ts`: car paint and
+glass) mirror the baked light of the street and a dim night sky. Without it, dark
+paint on a dark street loses its shape. Lamps that a parked vehicle has on light
+the street through the bake too (`VEHICLE_LAMPS`), not with live lights.
+
+**Contact shadows.** `ContactShadows` draws soft patches under players and
+crates, which move or break and so cannot be baked. Only two lamps cast real
+shadows at a time.
+
+**Player rim.** Players wear dark clothes on a dark street, so the same patch
+gives skinned meshes a cool edge on the side of the moon and keeps corners from
+darkening them. It is there for play, not decoration: check players in the
+darkest alley after any lighting change.
+
+**Blasts, smoke and fire.** `BlastEffects` draws frag, flash and molotov
+explosions from one pool of particles and lights and leaves a scorch mark that
+fades. Its smoke is gone within 1.5 s, so it never works as cover; only smoke
+clouds do. Smoke and gas read the baked street light: bright under a lamp, dim in
+an alley. Fire adds light, so keep its strength low or it turns to cream.
+
+**Night sky.** `NightSky` is dim moving clouds with no moon disc. The game camera
+never sees it directly, only mirrored in the wet ground, where it supplies the
+cold colour in the shadows and the sheen players stand out against. Its
+brightness is the knob for both; `wetMirror` dims it once more in the water, so
+puddles are dark but still show lamps. The moon light and `scene.environment` leave no
+highlight on the ground: the camera sits near the moon's mirror angle, which
+turned every bump into crumpled foil.
+
+**Output.** `Scene` renders into multisampled composer targets
+(`ANTIALIAS_SAMPLES`); the renderer's own `antialias` flag has no effect behind
+an `EffectComposer`. `GradedOutputPass` then does AgX tone mapping and the colour
+grade (contrast, split tone, vignette, grain) in one pass, because each extra
+full-screen pass costs time on retina displays. The editor and character
+workshop have their own lighting and do not use this look.
 
 ### Armor and loot visuals
 
@@ -648,11 +752,16 @@ GLBs with tracers. Pickup hover animates a child so server spawn height is stabl
 
 ### Riverton district art pass
 
-The default serialized level is curated beyond generateMap's original output:
-western bank, eastern pawn store, mirrored container/loading pockets, roadblocks,
-canvas-covered crates, pallets, street signs, sedan/minivan/minibus cover.
+Building textures have a fixed real-world size (`BRICK_TILE`, `CONCRETE_TILE`, and
+`TILE_METRES` in the Blender scripts); `tiledBox` applies it to boxes made in
+code. Shop fronts must face south or east, the only sides the camera sees.
+
+The default serialized level is written by `scripts/levels/build-riverton.mjs`:
+four streets round a market square, the same for both teams (half-turn symmetry).
+`docs/levels/riverton.md` explains the plan and the camera rules behind it.
+The vehicles are sculpts of their own (`assets/blender/scripts/vehicles/`) that
+share one texture atlas and fill the same collision boxes.
 The shared PropType union owns all thirteen new model types and collision, and
-the editor supports their placement and serialization. Spawn positions remain
-unchanged; tests check a connecting route and clear spawns. NightSky supplies a
-procedural moon/cloud skybox; pawn neon flickers using local emissive material
-and one unshadowed practical light. Buildings and vehicles are static cover.
+the editor supports their placement and serialization. The pawn neon
+flickers using local emissive material and one unshadowed practical light.
+Buildings and vehicles are static cover.

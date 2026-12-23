@@ -9,6 +9,13 @@ interface CameraSettings {
   angle: number; // Camera angle in radians (default: PI/4)
 }
 
+/**
+ * Where the camera sits from its focus, metres. Far away because the lens is
+ * long (`CAMERA_FOV`): the two together set how much of the yard is in view, so
+ * change them together.
+ */
+const CAMERA_HEIGHT = 29.2;
+const CAMERA_DISTANCE = 39;
 /** How quickly the camera catches up with the player, per second. */
 const FOLLOW_RATE = 11;
 /** How quickly the view leans towards the crosshair, per second. */
@@ -63,8 +70,8 @@ export class CameraController {
     this.player = player;
 
     // Default settings
-    this.cameraHeight = settings?.cameraHeight || 15;
-    this.cameraDistance = settings?.cameraDistance || 20;
+    this.cameraHeight = settings?.cameraHeight || CAMERA_HEIGHT;
+    this.cameraDistance = settings?.cameraDistance || CAMERA_DISTANCE;
     this.angle = settings?.angle || Math.PI / 4; // 45 degrees
 
     this.snap(player.position.y);

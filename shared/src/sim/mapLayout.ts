@@ -11,6 +11,7 @@ import { scale, vec3 } from "./vec3";
 import { propBoxes, isMovementOnlyProp, isDynamicProp, type PropSpec, type PropType } from "./props";
 import { SPAWN_POINTS, type SpawnPoint } from "./spawnPoints";
 import type { MoneyRunLayout } from "./moneyRun";
+import { layPavement, type DroppedKerbSpec, type Pavement, type PavementSpec } from "./pavement";
 
 /**
  * The map, generated deterministically from a seed so the server and every
@@ -108,6 +109,12 @@ export interface MapLayout {
   cones: (ConeSpec & { id: string })[];
   trees: TreeSpec[];
   bushes: BushSpec[];
+  /**
+   * Raised pavements and the places where their kerb is dropped; none if left
+   * out. They never block anyone: see `pavementOf` for how high they are.
+   */
+  pavements?: PavementSpec[];
+  droppedKerbs?: DroppedKerbSpec[];
   /** Where players (re)spawn; each point belongs to one team. */
   spawnPoints: SpawnPoint[];
   props: PropSpec[];
@@ -117,6 +124,15 @@ export interface MapLayout {
    * (`deriveMoneyRunLayout`).
    */
   moneyRun?: MoneyRunLayout;
+}
+
+const laid = new WeakMap<MapLayout, Pavement>();
+
+/** The map's pavements, joined up. The one answer to "how high is the ground here?". */
+export function pavementOf(map: MapLayout): Pavement {
+  let pavement = laid.get(map);
+  if (!pavement) laid.set(map, pavement = layPavement(map.pavements ?? [], map.droppedKerbs));
+  return pavement;
 }
 
 const PI = Math.PI;

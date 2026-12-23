@@ -2,8 +2,13 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { pavementGeometry } from "../core/pavementGeometry";
 import {
   BUSH_SIZE,
+  KERB_HEIGHT,
+  layPavement,
+  pavementsIn,
+  type Pavement,
   propBoxes,
   CAR_SIZE,
   CONE_SIZE,
@@ -119,6 +124,12 @@ const THUMBNAIL_MODEL_URLS: Record<string, string> = {
   "street-light": "/models/noir-lightpole.glb",
 };
 
+/** Size of a pavement fresh from the palette, metres. */
+const NEW_PAVEMENT = { x: 6, z: 3 };
+
+/** Things that shape the ground, rather than stand on it. */
+const isPaving = (type: string): boolean => type === "pavement" || type === "dropped-kerb";
+
 const defaultTransform = (
   type: LevelObjectType,
   position: THREE.Vector3
@@ -130,6 +141,19 @@ const defaultTransform = (
         position: positionValue,
         rotation: { x: 0, y: 0, z: 0 },
         scale: { x: 8, y: 2.5, z: 0.5 },
+      };
+    case "pavement":
+      // Its edges on whole metres, like those of its neighbours.
+      return {
+        position: { ...positionValue, z: position.z + NEW_PAVEMENT.z / 2 },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: NEW_PAVEMENT.x, y: 1, z: NEW_PAVEMENT.z },
+      };
+    case "dropped-kerb":
+      return {
+        position: positionValue,
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: 3, y: 1, z: 1 },
       };
     case "shop":
       return {
@@ -197,6 +221,21 @@ const defaultTransform = (
   }
 };
 
+/** The paving as geometry, with paler stones along the edge. */
+function pavementPreview(pavement: Pavement): THREE.Mesh {
+  const geometry = pavementGeometry(pavement);
+  const kerb = geometry.getAttribute("kerb");
+  const colors = new Float32Array(kerb.count * 3);
+  for (let i = 0; i < kerb.count; i++) colors.fill(kerb.getX(i) < 0 ? 0.42 : 0.95, i * 3, i * 3 + 3);
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: 0xb9b4a8, vertexColors: true, roughness: 0.9 })
+  );
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 function newId(type: string): string {
   const suffix =
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -244,6 +283,11 @@ export class EditorApp {
   private dragStart = new THREE.Vector2();
   private selectionRectangle?: HTMLDivElement;
   private transformCheckpointTaken = false;
+  /** All pavements of the level as the game will see them: joined, with one kerb round the lot. */
+  private pavement: Pavement = layPavement([], []);
+  private readonly pavementMesh: THREE.Mesh;
+  /** Height of the ground under the selected object when a drag began. */
+  private dragLift = 0;
 
   constructor(container: HTMLElement, level = loadClientLevelDocument()) {
     this.level = cloneLevelDocument(level);
@@ -373,6 +417,7 @@ export class EditorApp {
       this.updateValidation();
     });
     this.transformControls.addEventListener("mouseDown", () => {
+      this.dragLift = (this.primarySelection()?.userData.lift as number | undefined) ?? 0;
       if (!this.transformCheckpointTaken) {
         this.pushHistory();
         this.transformCheckpointTaken = true;
@@ -411,6 +456,8 @@ export class EditorApp {
     const grid = new THREE.GridHelper(this.level.groundSize, this.level.groundSize, 0x62605b, 0x34383d);
     grid.position.y = 0.01;
     this.scene.add(grid);
+    this.pavementMesh = pavementPreview(this.pavement);
+    this.scene.add(this.pavementMesh);
 
     const hemi = new THREE.HemisphereLight(0xb8c7df, 0x201a16, 1.5);
     this.scene.add(hemi);
@@ -690,10 +737,30 @@ export class EditorApp {
       this.scene.add(marker);
       this.previewObjects.set(spawn.id, marker);
     }
+    this.renderPavement();
     this.renderSelectionHelpers();
     this.updateObjectBrowser();
     this.updateInspector();
     this.updateValidation();
+  }
+
+  /** Joins the pavements again and puts everything back on the ground. */
+  private renderPavement(): void {
+    const { pavements, droppedKerbs } = pavementsIn(this.level.objects);
+    this.pavement = layPavement(pavements, droppedKerbs);
+    this.pavementMesh.geometry.dispose();
+    this.pavementMesh.geometry = pavementPreview(this.pavement).geometry;
+    for (const visual of this.previewObjects.values()) this.settle(visual);
+  }
+
+  /** Heights in a level are measured from the ground, so what stands on a pavement goes up with it. */
+  private settle(visual: THREE.Object3D): void {
+    const type = visual.userData.editorType as string;
+    // Walls go into the ground, as they do in the game.
+    if (type === "wall" || isPaving(type)) return;
+    const lift = this.pavement.heightAt(visual.position.x, visual.position.z);
+    visual.position.y += lift - ((visual.userData.lift as number | undefined) ?? 0);
+    visual.userData.lift = lift;
   }
 
   private setPlacementType(type: PaletteType | null): void {
@@ -757,6 +824,13 @@ export class EditorApp {
         addBox(new THREE.Vector3(4.18, 2.68, .24), 1.34); break;
       case "wall":
         addBox(new THREE.Vector3(8, 2.5, 0.5), 1.25);
+        break;
+      case "pavement":
+        addBox(new THREE.Vector3(NEW_PAVEMENT.x, KERB_HEIGHT, NEW_PAVEMENT.z), KERB_HEIGHT / 2);
+        ghost.children[1].position.z = NEW_PAVEMENT.z / 2;
+        break;
+      case "dropped-kerb":
+        addBox(new THREE.Vector3(3, KERB_HEIGHT, 1), KERB_HEIGHT / 2);
         break;
       case "shop":
         addBox(new THREE.Vector3(SHOP_SIZE.x, SHOP_SIZE.y, SHOP_SIZE.z), SHOP_SIZE.y / 2);
@@ -921,6 +995,20 @@ export class EditorApp {
         this.scene.add(visual);
         break;
       }
+      case "pavement":
+      case "dropped-kerb": {
+        // Only something to pick and drag: the paving itself is one mesh for the whole level.
+        const marker = object.type === "dropped-kerb";
+        const height = marker ? KERB_HEIGHT + 0.12 : KERB_HEIGHT;
+        visual = new THREE.Mesh(
+          new THREE.BoxGeometry(1, height, 1).translate(0, height / 2, 0),
+          new THREE.MeshBasicMaterial({ color: 0xd6a15f, transparent: true, opacity: marker ? 0.35 : 0, depthWrite: false })
+        );
+        visual.position.copy(vector);
+        visual.scale.set(scale.x, scale.y, scale.z);
+        this.scene.add(visual);
+        break;
+      }
       case "shop": {
         const shop = new ShopBuilding(vector, this.scene);
         visual = shop.getObject3D();
@@ -997,6 +1085,10 @@ export class EditorApp {
     if (primary) {
       this.updateGizmoSize(primary);
       this.transformControls.attach(primary);
+      // Edges that meet exactly become one pavement.
+      const paving = isPaving(primary.userData.editorType as string);
+      this.transformControls.setTranslationSnap(paving ? 0.5 : null);
+      this.transformControls.setScaleSnap(paving ? 1 : null);
     } else {
       this.transformControls.detach();
     }
@@ -1097,16 +1189,20 @@ export class EditorApp {
       if (spawn && visual) {
         spawn.position = {
           x: visual.position.x,
-          y: visual.position.y,
+          y: visual.position.y - this.dragLift,
           z: visual.position.z,
         };
+        visual.userData.lift = this.dragLift;
+        this.settle(visual);
       }
       return;
     }
+    // Pavements lie square to the map.
+    if (isPaving(object.type)) visual.rotation.set(0, 0, 0);
     object.transform = {
       position: {
         x: visual.position.x,
-        y: visual.position.y,
+        y: visual.position.y - this.dragLift,
         z: visual.position.z,
       },
       rotation: {
@@ -1120,6 +1216,10 @@ export class EditorApp {
         z: visual.scale.z,
       },
     };
+    // The gizmo moves it from where the drag began, whatever ground that was on.
+    visual.userData.lift = this.dragLift;
+    if (isPaving(object.type)) this.renderPavement();
+    else this.settle(visual);
   }
 
   private updateObjectBrowser(): void {
@@ -1225,6 +1325,18 @@ export class EditorApp {
           new THREE.BoxGeometry(8, 2.5, 0.5),
           new THREE.MeshStandardMaterial({ color: 0x7d8184, roughness: 0.8 })
         );
+      case "pavement":
+      case "dropped-kerb": {
+        const piece = { id: "piece", minX: -2.5, maxX: 2.5, minZ: -1.7, maxZ: 1.7 };
+        const dropped = { id: "dropped", x: 0, z: 1.7, width: 2 };
+        if (type === "pavement") return pavementPreview(layPavement([piece], []));
+        const group = new THREE.Group();
+        const marker = new THREE.Mesh(
+          new THREE.BoxGeometry(dropped.width, KERB_HEIGHT + 0.12, 1).translate(0, KERB_HEIGHT / 2 + 0.06, dropped.z),
+          new THREE.MeshBasicMaterial({ color: 0xd6a15f, transparent: true, opacity: 0.6 })
+        );
+        return group.add(pavementPreview(layPavement([piece], [dropped])), marker);
+      }
       case "street-light": {
         const light = new THREE.Group();
         const pole = new THREE.Mesh(

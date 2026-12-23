@@ -9,6 +9,7 @@ import { MoneyRunRenderer } from "./components/MoneyRunRenderer";
 import { CrateSync } from "./components/CrateSync";
 import type { AimPlayer } from "./components/aim";
 import { CombatFeedback } from "./components/CombatFeedback";
+import { ContactShadows } from "./components/ContactShadows";
 import { FlashOverlay } from "./components/FlashOverlay";
 import { GrenadeClouds } from "./components/GrenadeClouds";
 import { GrenadeRenderer } from "./components/GrenadeRenderer";
@@ -23,7 +24,9 @@ import { BOT_FILL_PER_TEAM } from "@threejs-shooter/shared/bots";
 import { matchModeTitle } from "./components/scoreFormat";
 import { GameScene } from "./core/Scene";
 import { CityAtmosphere } from "./environment/CityAtmosphere";
+import { addStreetDressing, dressingLight } from "./environment/StreetDressing";
 import { Ground } from "./core/Ground";
+import { installBakedLight } from "./core/bakedLight";
 import { Player } from "./core/Player";
 import { WorldInteractions } from "./components/WorldInteractions";
 import { EnvironmentBuilder } from "./environment/EnvironmentBuilder";
@@ -60,17 +63,17 @@ const renderer = gameScene.renderer;
 // Add lighting to the scene
 gameScene.addLights();
 
-// Create the ground
-const ground = new Ground(scene);
+// The shared map: the server simulates exactly this world. Colliders come
+// from it directly, never from meshes.
+const map = loadClientLevel();
+installBakedLight(map, renderer, dressingLight(map));
+const world = new WorldColliders(map);
+
+new Ground(scene, renderer, map);
 
 // Create the player without adding to scene initially
 const playerSystem = new Player(scene, false);
 const player = playerSystem.getMesh();
-
-// The shared map: the server simulates exactly this world. Colliders come
-// from it directly, never from meshes.
-const map = loadClientLevel();
-const world = new WorldColliders(map);
 
 // The local player has no position of its own until the server assigns a team
 // and a spawn (see the GAME.STATE handler below).
@@ -145,13 +148,14 @@ controls.setPickupManager(pickupManager);
 // Render the shared map, then mirror crate HP and destruction from the server
 const environmentBuilder = new EnvironmentBuilder(scene, map);
 environmentBuilder.buildEnvironment();
+addStreetDressing(scene, map);
 const cityAtmosphere=new CityAtmosphere(scene,map,player);
 new CrateSync(net, world, environmentBuilder, map);
 
 // Grenades are server-simulated; this draws them from the snapshot stream,
 // the clouds smoke and gas leave behind, and the white-out when we are flashed.
 const flashOverlay = new FlashOverlay(document.body);
-const grenadeRenderer = new GrenadeRenderer(scene, net, replication, flashOverlay);
+const grenadeRenderer = new GrenadeRenderer(scene, net, replication, flashOverlay, world.groundAt);
 const grenadeClouds = new GrenadeClouds(scene, replication, camera);
 
 // MatchPhaseUi updates this alongside the server's phase. World interactions
@@ -170,6 +174,16 @@ const playerMeshes = () => {
   return meshes;
 };
 const bloodEffects = new BloodEffects(scene, net, playerMeshes);
+const contactShadows = new ContactShadows(scene, function* () {
+  for (const { visible, parent, position } of playerMeshes().values()) {
+    // A player's position is the middle of a 2 m tall hitbox.
+    if (visible && parent) yield { x: position.x, z: position.z, radius: .42, ground: world.groundAt(position.x, position.z), foot: position.y - 1 };
+  }
+  for (const { id, position, size } of map.crates) {
+    if (environmentBuilder.getCrate(id)?.isDestroyed) continue;
+    yield { x: position.x, z: position.z, radius: size * .62, ground: world.groundAt(position.x, position.z), foot: position.y - size / 2 };
+  }
+});
 
 // Money Run: bags and bank zones are server-owned; this renders them and
 // sends claim/drop intents. Idle in a deathmatch room (the server sends no money).
@@ -191,6 +205,7 @@ const gameLoop = new GameLoop(
   dt => {
     cityAtmosphere.update(dt);
     bloodEffects.update(dt);
+    contactShadows.update();
     if (inWorld) {
       moneyRun.update(dt);
       hud.setCarrying(moneyRun.carrying());

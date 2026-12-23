@@ -4,6 +4,7 @@ export * from "./rng";
 export * from "./weapons";
 export * from "./projectile";
 export * from "./mapLayout";
+export * from "./pavement";
 export * from "./level";
 export * from "./teams";
 export * from "./match";

@@ -14,6 +14,7 @@ import {
   PLAYER_SIZE,
   Rng,
   NavGrid,
+  pavementOf,
   TICK_RATE,
   WEAPONS,
   aabbFromCenterSize,
@@ -485,7 +486,7 @@ export class GameRoom {
   /** Whatever `playerId` carries falls where they are. No-op outside Money Run or empty-handed. */
   private dropMoney(playerId: string, position: Vec3, reason: MoneyDropReason): void {
     if (!this.money) return;
-    const event = this.money.drop(playerId, position, this.clock(), reason);
+    const event = this.money.drop(playerId, position, this.clock(), reason, this.groundAt(position));
     if (event) this.publishMoney(event);
   }
 
@@ -963,7 +964,7 @@ export class GameRoom {
     const colliders = [...this.staticColliders, ...this.crateColliders(), ...this.interactionColliders()];
 
     for (const grenade of this.grenades.values()) {
-      const bounce = integrateGrenade(grenade, dt, colliders);
+      const bounce = integrateGrenade(grenade, dt, colliders, pavementOf(this.map).heightAt);
       const shattered = bounce !== null && shattersOnImpact(grenade.kind);
       if (grenade.fuse <= 0 || shattered) this.explodeGrenade(grenade);
     }
@@ -1132,7 +1133,13 @@ export class GameRoom {
       candidate => !!origin && this.pickupNavigation!.isWalkable(candidate) && !!this.pickupNavigation!.findPath(origin, candidate));
     if (!position) return;
 
+    position.y += this.groundAt(position);
     this.spawnPickup(rollPickupContents(this.rng, this.allocatePickupId(), position));
+  }
+
+  /** Height of the pavement at a place, 0 on the street. */
+  private groundAt({ x, z }: Vec3): number {
+    return pavementOf(this.map).heightAt(x, z);
   }
 
   private spawnPickup(spec: PickupSpec): void {
@@ -1323,7 +1330,8 @@ export class GameRoom {
             spawnCloud(
               operation.cloudId,
               { ownerId: operation.ownerId, position: operation.position },
-              operation.cloudKind
+              operation.cloudKind,
+              this.groundAt(operation.position)
             )
           );
           break;
@@ -1333,7 +1341,7 @@ export class GameRoom {
               rollCrateDrop(
                 this.rng,
                 this.allocatePickupId(),
-                operation.position
+                { ...operation.position, y: operation.position.y + this.groundAt(operation.position) }
               )
             );
           }
