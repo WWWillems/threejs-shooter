@@ -139,8 +139,9 @@ draw. In deathmatch the two are the same, so it is just "more kills".
 - **active**: the round proper, `roundMs` (8 min) or until a team reaches the
   mode's score limit. A team emptying mid-round does not stop it.
 - **round end**: `ROUND_END_MS` (8 s) of results. Combat is off (no shooting,
-  throwing, claiming, damage, or pickup spawns); movement and respawning are
-  allowed. Then countdown again, or warmup if a team is gone.
+  throwing, claiming, damage, or pickup spawns) and so is movement: players
+  hold their spot, though they may turn, land a jump and respawn. Then
+  countdown again, or warmup if a team is gone.
 
 **Reset.** What happens on the way into countdown (and from round end into
 warmup): team scores and every leaderboard row go to zero, projectiles,
@@ -342,7 +343,7 @@ nav grid as crates die, gates move and gas or fire spreads.
 (below). Every state gets a score each think; the current
 one keeps its place unless a rival beats it by a margin (hysteresis). Thinks at
 `thinkHz`, steers along its path at `PLAYER_SPEED` every tick, respects the
-countdown freeze and `combatAllowed`. Uses the full toolkit: range-based
+between-rounds freeze (`movementAllowed`) and `combatAllowed`. Uses the full toolkit: range-based
 weapon choice including loot, reloads from `Inventory`, all grenade kinds by
 situation, pickups, gates and smoke generators.
 

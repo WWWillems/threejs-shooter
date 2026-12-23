@@ -92,6 +92,7 @@ export class PlayerController {
   public applyServerArmor(value: number): void { this.armor = Math.max(0, Math.min(MAX_ARMOR, value)); }
   private isDead = false;
   private combatAllowed = true;
+  private movementAllowed = true;
 
   // Movement settings
   private speed: number;
@@ -238,11 +239,13 @@ export class PlayerController {
     const time = performance.now();
     const delta = Math.min((time - this.prevTime) / 1000, .05);
 
-    // Check input state
-    this.moveForward = this.inputManager.isKeyPressed("KeyW");
-    this.moveBackward = this.inputManager.isKeyPressed("KeyS");
-    this.moveLeft = this.inputManager.isKeyPressed("KeyA");
-    this.moveRight = this.inputManager.isKeyPressed("KeyD");
+    // Check input state. Between rounds the movement keys do nothing, but the
+    // rest of the update runs on: a jump lands, bullets and reloads finish.
+    const canMove = this.movementAllowed;
+    this.moveForward = canMove && this.inputManager.isKeyPressed("KeyW");
+    this.moveBackward = canMove && this.inputManager.isKeyPressed("KeyS");
+    this.moveLeft = canMove && this.inputManager.isKeyPressed("KeyA");
+    this.moveRight = canMove && this.inputManager.isKeyPressed("KeyD");
 
     // Handle crouching
     const wasCrouching = this.isCrouching;
@@ -257,7 +260,7 @@ export class PlayerController {
         this.inputManager.isKeyPressed("ShiftRight"));
 
     // Handle jumping
-    if (this.canJump && this.inputManager.isKeyPressed("Space")) {
+    if (canMove && this.canJump && this.inputManager.isKeyPressed("Space")) {
       this.velocity.y = this.jumpStrength;
       this.canJump = false;
     }
@@ -598,6 +601,14 @@ export class PlayerController {
   public setCombatAllowed(allowed: boolean): void {
     this.combatAllowed = allowed;
     this.weaponSystem.setCombatAllowed(allowed);
+  }
+
+  /**
+   * Whether walking and jumping do anything right now. Off between rounds;
+   * the server holds everyone in place regardless.
+   */
+  public setMovementAllowed(allowed: boolean): void {
+    this.movementAllowed = allowed;
   }
 
   /** Adopt an HP value the server reported (e.g. after a health pickup). */

@@ -1533,8 +1533,9 @@ describe("GameRoom", () => {
       expect(room.match.result?.winner).toBe("draw");
     });
 
-    it("turns combat off during the results but lets players move", () => {
+    it("turns combat off during the results", () => {
       const { alice, bob } = activeRound();
+      const car = room.map.cars[1];
       now += SHORT_RULES.roundMs;
       runTicks(1);
       transport.clear();
@@ -1545,16 +1546,24 @@ describe("GameRoom", () => {
       expect(room.grenades.size).toBe(0);
       expect(bob.received(GAME_EVENTS.WEAPON.SHOOT)).toHaveLength(0);
 
-      const car = room.map.cars[1];
-      alice.send(GAME_EVENTS.PLAYER.POSITION, {
-        position: { x: car.position.x, y: 1, z: car.position.z },
-        rotation: 0,
-      });
-      expect(room.players.get("alice")!.position).toEqual({ x: car.position.x, y: 1, z: car.position.z });
+      // Even standing in a car, which hurts in play.
+      room.players.get("alice")!.position = { x: car.position.x, y: 1, z: car.position.z };
       runTicks(20);
       expect(room.players.get("alice")!.hp).toBe(PLAYER_MAX_HP);
       expect(bob.received(GAME_EVENTS.COMBAT.HIT)).toHaveLength(0);
       expect(bob.received(GAME_EVENTS.PICKUP.SPAWNED)).toHaveLength(0);
+    });
+
+    it("holds players in place during the results, but lets them turn and land a jump", () => {
+      const { alice } = activeRound();
+      alice.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 3, y: 1.4, z: 3 }, rotation: 0 });
+      now += SHORT_RULES.roundMs;
+      runTicks(1);
+      expect(room.match.phase).toBe("round-end");
+
+      alice.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 9, y: 1, z: 9 }, rotation: 2 });
+      expect(room.players.get("alice")!.position).toEqual({ x: 3, y: 1, z: 3 });
+      expect(room.players.get("alice")!.rotation).toBe(2);
     });
 
     it("dead players may still respawn during the results", () => {

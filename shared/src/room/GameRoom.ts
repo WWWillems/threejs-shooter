@@ -785,10 +785,15 @@ export class GameRoom {
     const player = this.players.get(playerId);
     if (!player || player.status === "dead") return;
     // Everyone stands still at spawn during the countdown.
-    if (!movementAllowed(this.match.phase)) return;
+    if (this.match.phase === "countdown") return;
 
     // Ingest only; positions reach other clients through the snapshot stream.
-    player.position = payload.position;
+    // At round end players hold their spot: they may still turn and land a
+    // jump, but not travel.
+    const held = movementAllowed(this.match.phase) ? null : player.position;
+    player.position = held
+      ? { x: held.x, y: payload.position.y, z: held.z }
+      : payload.position;
     player.rotation = payload.rotation;
     player.positionAt = this.stampPosition(player, payload.timestamp);
     const pose = payload.pose;

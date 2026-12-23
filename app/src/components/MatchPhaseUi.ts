@@ -1,6 +1,7 @@
 import {
   GAME_EVENTS,
   TEAMS,
+  movementAllowed,
   type LeaderboardEntry,
   type MatchMode,
   type MatchPhase,
@@ -15,8 +16,10 @@ import "../styles/match.css";
 
 /** What the match phase does to the local player; wired up in main.ts. */
 export interface MatchPhaseHost {
-  /** Countdown: nobody moves. */
+  /** Countdown: controls are off altogether. */
   setFrozen(frozen: boolean): void;
+  /** Round end and countdown: nobody walks or jumps (aiming still works at round end). */
+  setMovementAllowed(allowed: boolean): void;
   /** Round end and countdown: no shooting or throwing, for feel (the server rejects anyway). */
   setCombatAllowed(allowed: boolean): void;
   /** The round-end board or the reset replaces the death screen. */
@@ -133,6 +136,7 @@ export class MatchPhaseUi {
     this.phase = match.phase;
     this.phaseEndsAt = match.phaseEndsAt;
     this.mode = match.mode;
+    this.host.setMovementAllowed(movementAllowed(match.phase));
 
     switch (match.phase) {
       case "warmup":

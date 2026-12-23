@@ -135,9 +135,9 @@ const leader = (scores: TeamScores): Team | null => {
   return scores.blue > scores.red ? "blue" : "red";
 };
 
-/** Players may move around (everything but the countdown freeze). */
+/** Players may move around: only while a round is in play, not between rounds. */
 export const movementAllowed = (phase: MatchPhase): boolean =>
-  phase !== "countdown";
+  phase === "warmup" || phase === "active";
 
 /** Shooting, grenades, pickups and damage happen. */
 export const combatAllowed = (phase: MatchPhase): boolean =>
