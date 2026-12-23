@@ -15,9 +15,11 @@ import { GrenadeClouds } from "./components/GrenadeClouds";
 import { GrenadeRenderer } from "./components/GrenadeRenderer";
 import { MainMenu, type GameMode } from "./components/MainMenu";
 import { MatchPhaseUi } from "./components/MatchPhaseUi";
+import { Minimap, type MinimapPlayer } from "./components/Minimap";
 import { PauseMenu } from "./components/PauseMenu";
 import { RemotePlayerManager } from "./components/RemotePlayerManager";
 import { PlayerCollider } from "./components/PlayerCollider";
+import { PlayerSight } from "./components/PlayerSight";
 import type { CollisionDetector } from "./components/CollisionInterface";
 import { GAME_EVENTS, MATCH_MODES, TICK_RATE, type MatchMode, type RoomSummary, type Team } from "@threejs-shooter/shared";
 import { BOT_FILL_PER_TEAM } from "@threejs-shooter/shared/bots";
@@ -123,6 +125,12 @@ const remotePlayerManager = new RemotePlayerManager(
   bulletStops
 );
 
+// Enemies are drawn only while we could see them from where we stand, and what
+// we have no view of is dimmed.
+const sight = new PlayerSight(map, world, replication, player);
+remotePlayerManager.setSight((position) => sight.canSee(position));
+let dimming = 0;
+
 // Shows hits, blasts and where damage came from
 const combatFeedback = new CombatFeedback(
   document.body,
@@ -130,7 +138,7 @@ const combatFeedback = new CombatFeedback(
   player,
   camera,
   controls.getCameraController(),
-  (id) => remotePlayerManager.getPlayers().get(id)?.mesh
+  (id) => remotePlayerManager.locate(id)
 );
 
 // Pickups are server-owned; this renders them and sends claim intents
@@ -166,11 +174,11 @@ const interactions = new WorldInteractions(map, environmentBuilder, world, net, 
 controls.getInputManager().onInteract(()=>interactions.interact());
 remotePlayerManager.setConcealmentTest(position=>interactions.obscuresNameplate(position) || grenadeClouds.obscures(position));
 
-/** Every rendered player mesh by id, ourselves included. */
+/** The mesh of every player whose whereabouts we know by id, ourselves included. Not visible means out of sight. */
 const playerMeshes = () => {
   const meshes = new Map<string, THREE.Object3D>();
   if (net.selfId) meshes.set(net.selfId, player);
-  for (const [id, remote] of remotePlayerManager.getPlayers()) meshes.set(id, remote.mesh);
+  for (const [id, { located, mesh }] of remotePlayerManager.getPlayers()) if (located) meshes.set(id, mesh);
   return meshes;
 };
 const bloodEffects = new BloodEffects(scene, net, playerMeshes);
@@ -190,6 +198,29 @@ const contactShadows = new ContactShadows(scene, function* () {
 const moneyRun = new MoneyRunRenderer(scene, net, player, controls.getPlayerController(), playerMeshes, hud);
 controls.getInputManager().onDropMoney(() => moneyRun.drop());
 
+const minimap = new Minimap(map);
+hud.addWidget(minimap.element);
+net.on(GAME_EVENTS.GAME.STATE, () => minimap.clear());
+function updateMinimap(): void {
+  if (!currentTeam || !net.selfId) return;
+  const teammates: MinimapPlayer[] = [], enemies: MinimapPlayer[] = [];
+  const others = remotePlayerManager.getPlayers();
+  for (const { id, team, isDead, shown, mesh } of others.values()) {
+    if (!team || isDead || !shown) continue;
+    (team === currentTeam ? teammates : enemies).push({ id, team, x: mesh.position.x, z: mesh.position.z, yaw: mesh.rotation.y });
+  }
+  for (const { id, x, z } of replication.latest?.spotted ?? []) {
+    const { team, isDead, shown } = others.get(id) ?? {};
+    if (team && !isDead && !shown) enemies.push({ id, team, x, z });
+  }
+  minimap.update({
+    self: { id: net.selfId, team: currentTeam, x: player.position.x, z: player.position.z, yaw: player.rotation.y },
+    horizon: sight.horizon, teammates, enemies, ...moneyRun.places(),
+    isDead: (id) => others.get(id)?.isDead ?? true,
+    carries: (id) => moneyRun.carries(id),
+  }, performance.now());
+}
+
 // Initialize the game loop
 const gameLoop = new GameLoop(
   scene,
@@ -201,14 +232,17 @@ const gameLoop = new GameLoop(
   remotePlayerManager,
   grenadeRenderer,
   player,
-  () => gameScene.render(),
+  () => gameScene.render(sight.horizon, dimming),
   dt => {
+    sight.update();
+    dimming = THREE.MathUtils.damp(dimming, inWorld ? 1 : 0, 6, dt);
     cityAtmosphere.update(dt);
     bloodEffects.update(dt);
     contactShadows.update();
     if (inWorld) {
       moneyRun.update(dt);
       hud.setCarrying(moneyRun.carrying());
+      updateMinimap();
     }
     interactions.update(dt);
     grenadeClouds.update(dt);

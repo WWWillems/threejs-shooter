@@ -51,6 +51,7 @@ import {
   stepMatch,
   type ClientEventName,
   type ClientPayload,
+  type ServerPayload,
   type ChatMessageIntent,
   type Cloud,
   type CloudSnapshot,
@@ -92,7 +93,8 @@ import {
 } from "@threejs-shooter/shared";
 import type { RoomTransport } from "./transport";
 import type { BotObservation } from "./botObservation";
-import { InteractiveWorld, interactionBoxes } from "@threejs-shooter/shared";
+import { InteractiveWorld, SightLines, interactionBoxes } from "@threejs-shooter/shared";
+import { Footsteps, heardBy, lookAround, type Sightings } from "./sightings";
 import {
   planChangesGeometry,
   resolveArcHit,
@@ -234,6 +236,9 @@ export class GameRoom {
   private readonly matchRules: MatchRules;
   /** Shared solid geometry; crates and players are added per query. */
   private readonly staticColliders: Collider<CombatColliderTag>[];
+  /** What stands between players; decides what each of them is told. */
+  private readonly sightLines: SightLines;
+  private readonly footsteps = new Footsteps();
   private tickCount = 0;
   private nextProjectileId = 1;
   private nextBotId = 1;
@@ -254,6 +259,7 @@ export class GameRoom {
     this.map = options.map ?? generateMap();
     this.matchRules = options.matchRules ?? matchRulesFor(options.mode ?? "deathmatch");
     this.staticColliders = solidColliders(this.map);
+    this.sightLines = new SightLines(this.map);
     this.interactions = new InteractiveWorld(this.map.props);
     this.money = this.matchRules.mode === "money-run" ? this.createMoneyRun() : null;
     this.resetCrates();
@@ -429,8 +435,8 @@ export class GameRoom {
   }
 
   /**
-   * Advance the simulation by `dt` seconds and broadcast the resulting
-   * world snapshot. `now` is the server clock in ms.
+   * Advance the simulation by `dt` seconds and send every player the resulting
+   * world as they may know it. `now` is the server clock in ms.
    */
   tick(dt: number, now: number = this.clock()): void {
     this.tickCount += 1;
@@ -442,16 +448,57 @@ export class GameRoom {
     this.stepPickups(dt, now);
     this.stepMoney(dt, now);
     this.stepMatch(now);
-    this.transport.broadcast(GAME_EVENTS.WORLD.SNAPSHOT, {
+    this.sendSnapshots(dt, now);
+  }
+
+  private sendSnapshots(dt: number, now: number): void {
+    const world = {
       tick: this.tickCount,
       serverTime: now,
-      players: this.snapshotPlayers(),
       grenades: this.snapshotGrenades(),
       clouds: this.snapshotClouds(),
       interactions: this.interactions.snapshot(),
       match: this.snapshotMatch(),
       ...(this.money ? { money: this.money.snapshot() } : {}),
+    };
+    const footsteps = this.footsteps.step(this.players.values(), dt);
+    // Bots observe the room directly (`botObservation`) and look for themselves.
+    const people = [...this.players.values()].filter(({ bot }) => !bot);
+    if (people.length === 0) return;
+    const sightings = this.lookAround();
+    for (const viewer of people) {
+      const heard = heardBy(viewer, footsteps, this.players, sightings);
+      this.transport.send(viewer.id, GAME_EVENTS.WORLD.SNAPSHOT, {
+        ...world,
+        players: this.snapshotPlayers(viewer, sightings),
+        spotted: sightings.spottedFor(viewer),
+        ...(heard.length > 0 ? { footsteps: heard } : {}),
+      });
+    }
+  }
+
+  /** Who can see whom, as things stand. */
+  private lookAround(): Sightings {
+    this.sightLines.refresh({
+      crates: [...this.crates.values()].map(({ spec }) => spec),
+      props: [...this.interactions.states.values()].map((state) => ({ spec: this.interactions.specs.get(state.id)!, state })),
+      clouds: this.clouds.values(),
     });
+    return lookAround([...this.players.values()], this.sightLines);
+  }
+
+  /** Send everyone but `except` an event about `subject`, without the place for those who cannot see them there. */
+  private announce<E extends typeof GAME_EVENTS.PLAYER.RESPAWN | typeof GAME_EVENTS.USER.JOINED>(
+    event: E,
+    subject: ServerPlayer,
+    payload: ServerPayload<E>,
+    except?: string
+  ): void {
+    const sightings = this.lookAround();
+    for (const viewer of this.players.values()) {
+      if (viewer.id === except) continue;
+      this.transport.send(viewer.id, event, sightings.knows(viewer, subject) ? payload : { ...payload, position: undefined });
+    }
   }
 
   // ---- money run ---------------------------------------------------------
@@ -603,8 +650,8 @@ export class GameRoom {
       player.pendingCloudDamage = 0;
     }
 
-    for (const playerId of this.players.keys()) {
-      this.transport.send(playerId, GAME_EVENTS.GAME.STATE, this.gameStateFor(playerId));
+    for (const player of this.players.values()) {
+      this.transport.send(player.id, GAME_EVENTS.GAME.STATE, this.gameStateFor(player));
     }
   }
 
@@ -628,11 +675,11 @@ export class GameRoom {
     return position;
   }
 
-  private gameStateFor(playerId: string): GameStateEvent {
+  private gameStateFor(viewer: ServerPlayer): GameStateEvent {
     return {
-      selfId: playerId,
+      selfId: viewer.id,
       interactions: this.interactions.snapshot(),
-      players: this.snapshotPlayers(),
+      players: this.snapshotPlayers(viewer, this.lookAround()),
       crates: this.snapshotCrates(),
       pickups: [...this.pickups.values()].map((p) => p.spec),
       match: { ...this.snapshotMatch(), result: this.match.result },
@@ -704,7 +751,7 @@ export class GameRoom {
     const position = this.pickSpawnFor(team, playerId);
     const rotation = facingCenterYaw(position);
 
-    this.players.set(playerId, {
+    const player: ServerPlayer = {
       id: playerId,
       userId: playerId,
       name,
@@ -722,7 +769,8 @@ export class GameRoom {
       pendingHazardDamage: 0,
       pendingCloudDamage: 0,
       clockOffset: null,
-    });
+    };
+    this.players.set(playerId, player);
 
     this.leaderBoard[playerId] = {
       id: playerId,
@@ -738,10 +786,11 @@ export class GameRoom {
 
     // Sync the joiner with everyone in the game, themselves included: their
     // own entry tells them which team and spawn the server gave them.
-    this.transport.send(playerId, GAME_EVENTS.GAME.STATE, this.gameStateFor(playerId));
+    this.transport.send(playerId, GAME_EVENTS.GAME.STATE, this.gameStateFor(player));
 
-    this.transport.broadcast(
+    this.announce(
       GAME_EVENTS.USER.JOINED,
+      player,
       {
         id: playerId,
         userId: playerId,
@@ -841,7 +890,7 @@ export class GameRoom {
 
     const position = this.placeAtSpawn(player);
 
-    this.transport.broadcast(GAME_EVENTS.PLAYER.RESPAWN, {
+    this.announce(GAME_EVENTS.PLAYER.RESPAWN, player, {
       playerId,
       position,
       hp: player.hp,
@@ -1422,8 +1471,14 @@ export class GameRoom {
     return colliders;
   }
 
-  private snapshotPlayers(): PlayerSnapshot[] {
-    return [...this.players.values()].map((player) => this.snapshotPlayer(player));
+  /** Everyone in the room as `viewer` may know them: who they all are, but only where the ones in view are. */
+  private snapshotPlayers(viewer: ServerPlayer, sightings: Sightings): PlayerSnapshot[] {
+    return [...this.players.values()].map((player) => {
+      const snapshot = this.snapshotPlayer(player);
+      return sightings.knows(viewer, player)
+        ? snapshot
+        : { ...snapshot, position: undefined, pose: undefined, rotation: 0, positionAt: 0 };
+    });
   }
 
   private snapshotPlayer({

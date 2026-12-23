@@ -44,7 +44,8 @@ export interface UserJoinedEvent extends BaseEvent {
 export interface UserJoinedBroadcast extends BaseEvent {
   name: string;
   team: Team;
-  position: Vec3;
+  /** Absent for an enemy the receiver cannot see. */
+  position?: Vec3;
   rotation: number;
 }
 
@@ -102,7 +103,8 @@ export type RespawnRequestEvent = BaseEvent;
 export interface PlayerRespawnedEvent {
   armor?: number;
   playerId: string;
-  position: Vec3;
+  /** Absent for an enemy the receiver cannot see. */
+  position?: Vec3;
   rotation: number;
   hp: number;
 }
@@ -314,6 +316,7 @@ export interface PlayerSnapshot {
   hp: number;
   /** Remaining damage absorption; omitted by older clients. */
   armor?: number;
+  /** Absent for an enemy the receiver cannot see; then `pose` is too, and `rotation` and `positionAt` say nothing. */
   position?: Vec3;
   rotation: number;
   /**
@@ -365,10 +368,28 @@ export interface GameStateEvent {
   money?: MoneyRunState;
 }
 
-/** Server tick rate in Hz; one WorldSnapshot is broadcast per tick. */
+/** Server tick rate in Hz; every player is sent one WorldSnapshot per tick. */
 export const TICK_RATE = 20;
 
-/** Continuous world state at one server tick. Discrete outcomes travel as events. */
+/** An enemy a teammate can see right now, wherever the receiver is looking. */
+export interface SpottedEnemy {
+  id: string;
+  x: number;
+  z: number;
+}
+
+/** A footstep of an enemy the receiver can hear but not see. No name, and only roughly where. */
+export interface HeardFootstep {
+  x: number;
+  z: number;
+  /** 0..1: crouching is quiet, running is loud. */
+  loudness: number;
+}
+
+/**
+ * Continuous world state at one server tick, as one player may know it.
+ * Discrete outcomes travel as events.
+ */
 export interface WorldSnapshot {
   interactions?: InteractionState[];
   /** Monotonic tick counter. */
@@ -382,6 +403,10 @@ export interface WorldSnapshot {
   match: MatchSnapshot;
   /** Money Run rooms only: every bag, loose or carried. */
   money?: MoneyBagSnapshot[];
+  /** What the receiver's living teammates see, for the minimap. */
+  spotted?: SpottedEnemy[];
+  /** Left out when there is nothing to hear. */
+  footsteps?: HeardFootstep[];
 }
 
 /** One row of the HTTP `/leaderboard` response. */

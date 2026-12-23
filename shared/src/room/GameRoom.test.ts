@@ -356,7 +356,7 @@ describe("GameRoom", () => {
       transport.clear();
       bob.send(GAME_EVENTS.PLAYER.RESPAWN, {});
       const [respawn] = alice.received(GAME_EVENTS.PLAYER.RESPAWN);
-      expect(zoneOf(respawn.payload.position)).toBe("red");
+      expect(zoneOf(respawn.payload.position!)).toBe("red");
     });
 
     it("an enemy kill scores for the killer's team", () => {
@@ -1371,7 +1371,7 @@ describe("GameRoom", () => {
       const [event] = alice.received(GAME_EVENTS.PLAYER.RESPAWN);
       expect(event.payload.playerId).toBe("bob");
       expect(event.payload.position).toEqual(bobPlayer.position);
-      expect(event.payload.rotation).toBeCloseTo(facingCenterYaw(event.payload.position));
+      expect(event.payload.rotation).toBeCloseTo(facingCenterYaw(bobPlayer.position!));
       expect(bob.received(GAME_EVENTS.PLAYER.RESPAWN)).toHaveLength(1);
     });
   });

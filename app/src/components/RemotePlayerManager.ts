@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { AimPlayer } from "./aim";
-import { addCharacterVisual, updateCharacterVisual, removeCharacterVisual, setCharacterDead, setCharacterTeam } from "./CharacterVisual";
+import { addCharacterVisual, updateCharacterVisual, removeCharacterVisual, setCharacterDead, setCharacterTeam, settleCharacter } from "./CharacterVisual";
 import type { NetworkClient } from "../net/NetworkClient";
 import type { Replication, ReplicatedPlayer, ReplicatedWorld } from "../net/Replication";
 import type { HUD } from "./HUD";
@@ -31,7 +31,16 @@ interface RemotePlayer {
   team: Team | null;
   /** Eager event status awaiting confirmation from the snapshot stream. */
   pendingStatus: PlayerStatus | null;
+  /** The server tells us where they are; if not, the mesh stands where we last knew them. */
+  located: boolean;
+  /** Drawn: a teammate, or an enemy in our own line of sight. */
+  shown: boolean;
+  /** When we last had them in view, `performance.now()` ms. */
+  seenAt: number;
 }
+
+/** Someone who slips behind a corner is drawn this much longer, so an edge does not make them flicker, ms. */
+const LINGER_MS = 150;
 
 /**
  * Presentation of other players. Continuous state (position, rotation) is
@@ -49,6 +58,9 @@ export class RemotePlayerManager {
   /** Floating name + health bar above every other player. */
   private concealed: (position: THREE.Vector3) => boolean = () => false;
   public setConcealmentTest(test: (position: THREE.Vector3) => boolean): void { this.concealed = test; }
+  /** Whether the local player has a clear view of a place. */
+  private canSee: (position: THREE.Vector3) => boolean = () => true;
+  public setSight(canSee: (position: THREE.Vector3) => boolean): void { this.canSee = canSee; }
   private readonly nameplates: PlayerNameplates;
 
   constructor(
@@ -81,22 +93,15 @@ export class RemotePlayerManager {
       for (const snapshot of players) {
         if (snapshot.id === selfId) continue;
         const player = this.ensurePlayer(snapshot.id);
-        if (snapshot.position) {
-          player.mesh.position.set(
-            snapshot.position.x,
-            snapshot.position.y,
-            snapshot.position.z
-          );
-          player.mesh.rotation.y = snapshot.rotation;
-        }
+        this.place(player, snapshot.position ?? null, snapshot.rotation);
         this.nameplates.setName(snapshot.id, snapshot.name);
         this.nameplates.setBot(snapshot.id, snapshot.bot);
         this.nameplates.setHealth(snapshot.id, snapshot.hp, PLAYER_MAX_HP);
         this.setTeam(player, snapshot.team);
         if (snapshot.status === "dead") {
           this.markDead(player);
-        } else if (snapshot.position) {
-          this.standUp(player, snapshot.position, snapshot.rotation, snapshot.hp);
+        } else {
+          this.standUp(player, snapshot.position ?? null, snapshot.rotation, snapshot.hp);
         }
         player.pendingStatus = snapshot.status;
       }
@@ -104,8 +109,7 @@ export class RemotePlayerManager {
 
     net.on(GAME_EVENTS.USER.JOINED, ({ userId, name, team, position, rotation }) => {
       const player = this.ensurePlayer(userId);
-      player.mesh.position.set(position.x, position.y, position.z);
-      player.mesh.rotation.y = rotation;
+      this.place(player, position ?? null, rotation);
       this.nameplates.setName(userId, name);
       this.setTeam(player, team);
 
@@ -148,14 +152,19 @@ export class RemotePlayerManager {
       player.currentHealth = hp;
       this.nameplates.setHealth(targetId, hp, PLAYER_MAX_HP);
       if (hp <= 0 && !player.isDead) {
-        sfx.play("death:other", player.mesh.position);
+        sfx.play("death:other", new THREE.Vector3(event.position.x, event.position.y, event.position.z));
         this.handleRemoteDeath(targetId);
       }
     });
 
     net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId, position, rotation, hp }) => {
       if (playerId === net.selfId) return;
-      this.handleRemoteRespawn(playerId, position, rotation, hp);
+      this.handleRemoteRespawn(playerId, position ?? null, rotation, hp);
+    });
+
+    // Enemies out of sight still have feet.
+    net.on(GAME_EVENTS.WORLD.SNAPSHOT, ({ footsteps }) => {
+      for (const { x, z, loudness } of footsteps ?? []) sfx.play("footstep", new THREE.Vector3(x, 1, z), loudness);
     });
 
     net.on(GAME_EVENTS.WEAPON.SWITCH, ({ userId, weaponType }) => {
@@ -223,6 +232,9 @@ export class RemotePlayerManager {
       weaponSystem,
       team: null,
       pendingStatus: null,
+      located: false,
+      shown: false,
+      seenAt: -Infinity,
     };
     this.players.set(userId, player);
     return player;
@@ -266,7 +278,7 @@ export class RemotePlayerManager {
 
   private handleRemoteRespawn(
     userId: string,
-    position: Vec3,
+    position: Vec3 | null,
     rotation: number,
     hp: number
   ): void {
@@ -275,9 +287,19 @@ export class RemotePlayerManager {
     player.pendingStatus = "alive";
   }
 
+  /** Put a player where the server says they are; `null` when it does not say. */
+  private place(player: RemotePlayer, position: Vec3 | null, rotation: number): void {
+    if (position) {
+      player.mesh.position.set(position.x, position.y, position.z);
+      player.mesh.rotation.y = rotation;
+      if (!player.located) settleCharacter(player.mesh);
+    }
+    player.located = position !== null;
+  }
+
   private standUp(
     player: RemotePlayer,
-    position: Vec3,
+    position: Vec3 | null,
     rotation: number,
     hp: number
   ): void {
@@ -287,13 +309,11 @@ export class RemotePlayerManager {
     setCharacterDead(player.mesh, false);
     player.weaponSystem.setDead(false);
     player.currentHealth = hp;
-    this.nameplates.setVisible(player.id, true);
     this.nameplates.setHealth(player.id, hp, PLAYER_MAX_HP);
 
     // Stand back up
     player.mesh.quaternion.identity();
-    player.mesh.rotation.set(0, rotation, 0);
-    player.mesh.position.set(position.x, position.y, position.z);
+    this.place(player, position, rotation);
     player.mesh.updateMatrix();
   }
 
@@ -302,7 +322,8 @@ export class RemotePlayerManager {
    * is, then advance cosmetic bullets and render nameplates.
    */
   public update(delta: number, camera: THREE.Camera): ReplicatedWorld {
-    const world = this.replication.sampleWorld(performance.now());
+    const now = performance.now();
+    const world = this.replication.sampleWorld(now);
     const { players: states } = world;
     const selfId = this.net.selfId;
 
@@ -312,20 +333,29 @@ export class RemotePlayerManager {
     }
 
     for (const player of this.players.values()) {
-      const pose = player.pose ?? { crouched: player.mesh.position.y < .8,
-        grounded: player.mesh.position.y <= 1.03, reload: 0 };
-      updateCharacterVisual(player.mesh, delta, pose);
-      player.weaponSystem.setRemoteReload(pose.reload);
-      player.weaponSystem.setRolling((pose.roll ?? 0) > 0);
-      player.weaponSystem.updatePresentation(delta, pose.crouched);
+      this.updateShown(player, now);
+      if (player.located) {
+        const pose = player.pose ?? { crouched: player.mesh.position.y < .8,
+          grounded: player.mesh.position.y <= 1.03, reload: 0 };
+        updateCharacterVisual(player.mesh, delta, pose);
+        player.weaponSystem.setRemoteReload(pose.reload);
+        player.weaponSystem.setRolling((pose.roll ?? 0) > 0);
+        player.weaponSystem.updatePresentation(delta, pose.crouched);
+      } else player.weaponSystem.updatePresentation(delta, false);
       player.weaponSystem.updateBullets(delta, this.bulletStops);
-    }
-
-    for (const player of this.players.values()) {
-      this.nameplates.setVisible(player.id, !player.isDead && !this.concealed(player.mesh.position));
+      this.nameplates.setVisible(player.id, player.shown && !player.isDead && !this.concealed(player.mesh.position));
     }
     this.nameplates.render(camera);
     return world;
+  }
+
+  /** Teammates always show; enemies only while we have them in view ourselves. */
+  private updateShown(player: RemotePlayer, now: number): void {
+    const friend = player.team !== null && this.isTeammate(player.team);
+    if (player.located && (friend || this.canSee(player.mesh.position))) player.seenAt = now;
+    player.shown = player.located && now - player.seenAt <= LINGER_MS;
+    player.mesh.visible = player.shown;
+    player.weaponSystem.setHidden(!player.shown);
   }
 
   private applyState(state: ReplicatedPlayer): void {
@@ -337,7 +367,9 @@ export class RemotePlayerManager {
 
     if (state.status === 'dead') {
       if (!player.isDead) this.markDead(player);
-      return; // death pose is owned by the status event
+      // The death pose is owned by the status event; a body found later lies where it fell.
+      if (!player.located || !state.position) this.place(player, state.position, state.rotation);
+      return;
     }
     if (player.isDead) {
       this.standUp(player, state.position, state.rotation, state.hp);
@@ -345,12 +377,7 @@ export class RemotePlayerManager {
     player.pose = state.pose;
     player.mesh.userData.crouched = state.pose?.crouched === true;
 
-    player.mesh.position.set(
-      state.position.x,
-      state.position.y,
-      state.position.z
-    );
-    player.mesh.rotation.y = state.rotation;
+    this.place(player, state.position, state.rotation);
 
     this.nameplates.setName(state.id, state.name);
     this.nameplates.setBot(state.id, state.bot);
@@ -358,16 +385,22 @@ export class RemotePlayerManager {
     if (player.team !== state.team) this.setTeam(player, state.team);
   }
 
-  /** Living players the crosshair can be on. */
+  /** Living players the crosshair can be on: not the ones we cannot see. */
   public *aimPlayers(): Iterable<AimPlayer> {
-    for (const { mesh, isDead } of this.players.values()) {
-      if (isDead) continue;
+    for (const { mesh, isDead, shown } of this.players.values()) {
+      if (isDead || !shown) continue;
       yield {
         position: mesh.position,
         yaw: mesh.rotation.y,
         crouched: mesh.userData.crouched === true,
       };
     }
+  }
+
+  /** The mesh of a player whose whereabouts we know, in view or not. */
+  public locate(id: string): THREE.Mesh | undefined {
+    const player = this.players.get(id);
+    return player?.located ? player.mesh : undefined;
   }
 
   public getPlayers(): Map<string, RemotePlayer> {
@@ -381,12 +414,13 @@ export class RemotePlayerManager {
   }
 
   /**
-   * Whether a point is inside any living remote player. Used to stop cosmetic
-   * bullets; damage is the server's call.
+   * Whether a point is inside any living remote player on screen. Used to stop
+   * cosmetic bullets, which must not give away someone out of sight; damage is
+   * the server's call.
    */
   public containsPoint(point: THREE.Vector3): boolean {
     for (const player of this.players.values()) {
-      if (player.isDead) continue;
+      if (player.isDead || !player.shown) continue;
       if (PlayerCollider.containsPoint(player.mesh, point)) return true;
     }
     return false;

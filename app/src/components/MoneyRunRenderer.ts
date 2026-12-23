@@ -97,8 +97,8 @@ export class MoneyRunRenderer {
     });
 
     net.on(GAME_EVENTS.MONEY.BANKED, ({ bagId, playerId, team, value, banked }) => {
-      const entry = this.bags.get(bagId);
-      if (entry) sfx.play("pickup:health", entry.mesh.position);
+      // At the bank rather than at the banker, whom we may not see.
+      if (this.layout) sfx.play("pickup:health", toVector(this.layout.bankZones[team].position));
       this.remove(bagId);
       this.hud?.showMoneyBanked(playerId, team, value, banked);
     });
@@ -112,6 +112,19 @@ export class MoneyRunRenderer {
       if (snapshot.state.kind === "carried" && snapshot.state.carrierId === this.net.selfId) return snapshot.value;
     }
     return null;
+  }
+
+  /** Where the bags on the ground and the banks are. */
+  places(): { bags: Vec3[]; banks: readonly BankZone[] } {
+    return {
+      bags: [...this.bags.values()].flatMap(({ snapshot: { state } }) => (state.kind === "loose" ? [state.position] : [])),
+      banks: this.layout ? TEAMS.map((team) => this.layout!.bankZones[team]) : [],
+    };
+  }
+
+  /** Whether a player walks around with a bag. */
+  carries(playerId: string): boolean {
+    return [...this.bags.values()].some(({ snapshot: { state } }) => state.kind === "carried" && state.carrierId === playerId);
   }
 
   /** Ask the server to put our bag down here. Nothing happens if we carry none. */
@@ -135,7 +148,7 @@ export class MoneyRunRenderer {
         }
         case "carried": {
           const carrier = meshes?.get(snapshot.state.carrierId);
-          mesh.visible = !!carrier;
+          mesh.visible = !!carrier?.visible;
           if (carrier) mesh.position.copy(carrier.position).add(CARRY_OFFSET);
           break;
         }

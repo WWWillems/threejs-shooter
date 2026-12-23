@@ -62,6 +62,11 @@ export function setCharacterDead(player: THREE.Object3D, dead: boolean): void {
   }
   state.dead = dead;
 }
+/** The character was moved, not walked, to where it is now. */
+export function settleCharacter(player: THREE.Object3D): void {
+  const state = visuals.get(player);
+  if (state) state.initialized = false;
+}
 export function pulseCharacterShot(player: THREE.Object3D, strength: number): void {
   visuals.get(player)?.animator?.shoot(strength);
 }

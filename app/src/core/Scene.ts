@@ -6,6 +6,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GradedOutputPass } from "./GradedOutputPass";
+import type { SightHorizon } from "./sightHorizon";
 
 // Lighting-neutral albedos, warm practical keys and restrained cool sky fill.
 // PBR light intensities are candela; exposure is applied once in GradedOutputPass.
@@ -50,6 +51,7 @@ export class GameScene {
   public renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
   private localLights: LocalLights;
+  private readonly output = new GradedOutputPass();
 
   constructor() {
     // Initialize the scene
@@ -96,11 +98,13 @@ export class GameScene {
     // renderer's `antialias` says. Passes swap them, so set both.
     this.composer.renderTarget1.samples = ANTIALIAS_SAMPLES;
     this.composer.renderTarget2.samples = ANTIALIAS_SAMPLES;
+    // The scene is drawn into the read buffer; the output pass needs its depth to know what lies where.
+    this.composer.readBuffer.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.composer.addPass(new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight), .2, .85, .9
     ));
-    this.composer.addPass(new GradedOutputPass());
+    this.composer.addPass(this.output);
 
     // Append renderer to DOM
     const appElement = document.getElementById("app");
@@ -112,8 +116,10 @@ export class GameScene {
     window.addEventListener("resize", this.onWindowResize.bind(this));
   }
 
-  public render(): void {
+  /** Draw a frame. What lies past `horizon` is dimmed by `dimming`, 0..1. */
+  public render(horizon: SightHorizon, dimming: number): void {
     this.localLights.update(this.camera, performance.now());
+    this.output.setSight(this.camera, horizon, dimming);
     this.composer.render();
   }
 

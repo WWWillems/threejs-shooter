@@ -235,9 +235,11 @@ read `BotObservation.money` and act only through `money:claim` and movement.
 (`shared/src/types.ts`). All server physics (projectiles, grenades, car
 contact) advance per tick with a fixed `dt`, independent of wall-clock jitter.
 
-**Snapshot.** `world:snapshot { tick, serverTime, players, grenades, clouds, match, money? }`,
-broadcast once per tick. Carries continuous state only; discrete happenings go
-through outcome events. Snapshots are full, not delta-compressed.
+**Snapshot.** `world:snapshot { tick, serverTime, players, grenades, clouds, match, money?, spotted?, footsteps? }`,
+sent to every player once per tick. Carries continuous state only; discrete
+happenings go through outcome events. Snapshots are not delta-compressed, but
+each player gets their own: everyone is listed in `players`, and enemies out of
+sight without `position` and `pose` (see **Sight**).
 
 **Replication.** The client module (`app/src/net/Replication.ts`) that buffers
 snapshots and answers "where was everything at server time _t_?". Grenades are
@@ -254,6 +256,46 @@ along their last velocity for at most one tick (`maxExtrapolationMs`), then
 holds; never across a teleport, a respawn or a stale track. Grenades never
 extrapolate.
 
+## Sight
+
+Who knows where whom is. Rationale in [ADR 0006](docs/adr/0006-line-of-sight.md).
+
+**Line of sight.** `SightLines.between` (`shared/src/sim/sight.ts`): whether two
+players can see each other, eye to eye or one to the other's shoulder, up to
+`SIGHT_RANGE` (45 m). All around, no cone. Blocked by whatever stops a bullet
+and by smoke; chain-link lets it through, and lamp posts, tree trunks and signs
+are too thin to matter. It is mutual, and the only definition: server and client
+both use it. Bots go by their own, shorter sight (`BotSenses`), so in practice
+nobody is shot by a bot they could not have seen.
+
+**Hidden.** An enemy out of a player's sight. The server leaves their `position`
+and `pose` out of that player's snapshots, `user:joined` and `player:respawn`;
+the client draws no body, gun, muzzle flash or nameplate, and the crosshair does
+not catch on them. Teammates are never hidden. Shots, blasts and hits still reach
+everyone: a gunshot gives you away.
+
+**About to appear.** An enemy who could come into view if both of you moved
+`ABOUT_TO_APPEAR` (2.4 m). The server sends them already, so that they are there
+in time; `PlayerSight` on the client settles the exact moment, frame by frame.
+
+**Spotted.** An enemy a living teammate can see right now. `spotted` in the
+snapshot lists them with x and z, for the minimap only: they are not drawn in the
+street unless you see them yourself.
+
+**Heard footstep.** `footsteps` in the snapshot: steps of hidden enemies within
+earshot (25 m running, less walking, hardly any crouched), rounded to a metre and
+without a name.
+
+**Horizon.** `SightHorizon` (`app/src/core/sightHorizon.ts`): how far the local
+player sees in every direction, for the ground. `GradedOutputPass` dims what lies
+past it, up to head height and a bit, because the camera looks over walls the
+player cannot; the minimap lights up what lies within it.
+
+**Minimap.** `Minimap.ts`, top right: the player in the middle, up is up on the
+screen. Teammates are dots with a nose, pinned to the rim when far; enemies are
+diamonds, solid while you or a teammate see them, then hollow and fading where
+they were last seen. In Money Run also the bags, the banks and who carries.
+
 ## Modules
 
 **Contract.** `shared/src/events.ts` + `types.ts` + `contract.ts`.
@@ -266,7 +308,7 @@ adding it here and nowhere else.
 no Three.js and no sockets. `vec3`, `aabb` (box + swept segment), `projectile`,
 `grenade`, `weapons` (the stat table), `pickups`, `mapLayout` (the deterministic
 map both ends build from a seed), `spawnPoints`, `teams`, `match` (the round
-loop), `moneyRun` (the bags), `inventory`, `navGrid`, `rng`. The room runs it for real; the client
+loop), `moneyRun` (the bags), `sight`, `inventory`, `navGrid`, `rng`. The room runs it for real; the client
 runs parts of it for cosmetics and for building the same map.
 
 **GameRoom.** `shared/src/room/GameRoom.ts`: the whole game state (players,

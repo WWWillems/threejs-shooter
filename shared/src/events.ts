@@ -12,7 +12,7 @@ export const GAME_EVENTS = {
     PHASE: "match:phase",
   },
   WORLD: {
-    /** Server -> all, every tick: continuous state of everything that moves. */
+    /** Server -> each player, every tick: continuous state of everything that moves, as far as they may know it. */
     SNAPSHOT: "world:snapshot",
     INTERACT: "world:interact",
     BLAST: "world:blast",
@@ -21,7 +21,7 @@ export const GAME_EVENTS = {
   USER: {
     /** Server -> others: a socket connected (before it joined the game). */
     CONNECTED: "user:connected",
-    /** Client -> server: join the game. Server -> others: someone joined. */
+    /** Client -> server: join the game. Server -> others: someone joined; where, only to those who can see them. */
     JOINED: "user:joined",
     /** Server -> joining client: the join was refused (room full). */
     JOIN_REJECTED: "user:join-rejected",
@@ -37,7 +37,7 @@ export const GAME_EVENTS = {
   PLAYER: {
     /** Client -> server: my position. Replicated to others via WORLD.SNAPSHOT. */
     POSITION: "player:position",
-    /** Client -> server: I want to respawn. Server -> all: a player respawned here. */
+    /** Client -> server: I want to respawn. Server -> all: a player respawned; where, only to those who can see them. */
     RESPAWN: "player:respawn",
   },
   WEAPON: {

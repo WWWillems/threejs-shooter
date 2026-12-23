@@ -85,7 +85,7 @@ describe("Replication", () => {
     r.push(snapshot(2, 1050, [player("a", 10, 1)]), 1050);
 
     const a = r.sampleAtServerTime(1025).get("a")!;
-    expect(a.position.x).toBeCloseTo(5);
+    expect(a.position!.x).toBeCloseTo(5);
     expect(a.rotation).toBeCloseTo(0.5);
   });
 
@@ -95,9 +95,9 @@ describe("Replication", () => {
     r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
     r.push(snapshot(2, 1050, [player("a", 0.5)]), 1050);
 
-    expect(r.sampleAtServerTime(0).get("a")!.position.x).toBe(0);
+    expect(r.sampleAtServerTime(0).get("a")!.position!.x).toBe(0);
     // Extrapolation is capped at one tick: at most 0.5 further.
-    expect(r.sampleAtServerTime(5000).get("a")!.position.x).toBeCloseTo(1);
+    expect(r.sampleAtServerTime(5000).get("a")!.position!.x).toBeCloseTo(1);
   });
 
   it("renders interpolationDelayMs behind server time", () => {
@@ -107,7 +107,7 @@ describe("Replication", () => {
     r.push(snapshot(2, 1600, [player("a", 10)]), 1100);
 
     // local 1150 -> server 1650 -> render at 1550 -> halfway
-    expect(r.sample(1150).get("a")!.position.x).toBeCloseTo(5);
+    expect(r.sample(1150).get("a")!.position!.x).toBeCloseTo(5);
   });
 
   it("includes players that appear only in the newer snapshot", () => {
@@ -116,7 +116,7 @@ describe("Replication", () => {
     r.push(snapshot(2, 1050, [player("a", 10), player("b", 3)]), 1050);
 
     const states = r.sampleAtServerTime(1025);
-    expect(states.get("b")!.position.x).toBe(3);
+    expect(states.get("b")!.position!.x).toBe(3);
   });
 
   it("ignores out-of-order snapshots", () => {
@@ -138,10 +138,10 @@ describe("Replication", () => {
     r.push(snapshot(5, 1200, [report(20, 1200)]), 1200);
 
     // Linear the whole way: no 50 ms holds between the reports.
-    expect(r.sampleAtServerTime(1025).get("a")!.position.x).toBeCloseTo(2.5);
-    expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBeCloseTo(7.5);
-    expect(r.sampleAtServerTime(1125).get("a")!.position.x).toBeCloseTo(12.5);
-    expect(r.sampleAtServerTime(1175).get("a")!.position.x).toBeCloseTo(17.5);
+    expect(r.sampleAtServerTime(1025).get("a")!.position!.x).toBeCloseTo(2.5);
+    expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBeCloseTo(7.5);
+    expect(r.sampleAtServerTime(1125).get("a")!.position!.x).toBeCloseTo(12.5);
+    expect(r.sampleAtServerTime(1175).get("a")!.position!.x).toBeCloseTo(17.5);
   });
 
   it("holds a player who keeps reporting the same spot, then moves off cleanly", () => {
@@ -152,8 +152,8 @@ describe("Replication", () => {
     r.push(snapshot(3, 1100, [report(0, 1100)]), 1100);
     r.push(snapshot(4, 1150, [report(5, 1150)]), 1150);
 
-    expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(0);
-    expect(r.sampleAtServerTime(1125).get("a")!.position.x).toBeCloseTo(2.5);
+    expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBe(0);
+    expect(r.sampleAtServerTime(1125).get("a")!.position!.x).toBeCloseTo(2.5);
   });
 
   it("holds a corpse until a respawn snaps the player to spawn", () => {
@@ -162,7 +162,7 @@ describe("Replication", () => {
     r.push(snapshot(2, 1050, [player("a", 10, 0, { positionAt: 1050 })]), 1050);
 
     const duringTransition = r.sampleAtServerTime(1025).get("a")!;
-    expect(duringTransition.position.x).toBe(0);
+    expect(duringTransition.position!.x).toBe(0);
     expect(duringTransition.status).toBe("dead");
     expect(r.sampleAtServerTime(1050).get("a")).toMatchObject({
       position: { x: 10 },
@@ -180,7 +180,7 @@ describe("Replication", () => {
     })]), 1050);
 
     const duringDeath = r.sampleAtServerTime(1025).get("a")!;
-    expect(duringDeath.position.x).toBeCloseTo(5);
+    expect(duringDeath.position!.x).toBeCloseTo(5);
     expect(duringDeath.status).toBe("dead");
   });
 
@@ -197,15 +197,15 @@ describe("Replication", () => {
       // A stale repeat does not add a keyframe, so the newest report stays 1050.
       r.push(snapshot(3, 1100, [player("a", 0.5, 1, { positionAt: 1050 })]), 1100);
 
-      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBeCloseTo(0.75);
-      expect(r.sampleAtServerTime(1100).get("a")!.position.x).toBeCloseTo(1);
-      expect(r.sampleAtServerTime(1200).get("a")!.position.x).toBeCloseTo(1);
+      expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBeCloseTo(0.75);
+      expect(r.sampleAtServerTime(1100).get("a")!.position!.x).toBeCloseTo(1);
+      expect(r.sampleAtServerTime(1200).get("a")!.position!.x).toBeCloseTo(1);
     });
 
     it("also extrapolates when render time passes the newest snapshot itself", () => {
       const r = new Replication({ interpolationDelayMs: 0 });
       run(r);
-      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBeCloseTo(0.75);
+      expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBeCloseTo(0.75);
     });
 
     it("snaps rotation and pose to the newest report rather than extrapolating them", () => {
@@ -217,34 +217,34 @@ describe("Replication", () => {
     it("honours maxExtrapolationMs", () => {
       const r = new Replication({ interpolationDelayMs: 0, maxExtrapolationMs: 0 });
       run(r);
-      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(0.5);
+      expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBe(0.5);
     });
 
     it("holds with a single report", () => {
       const r = new Replication({ interpolationDelayMs: 0 });
       r.push(snapshot(1, 1000, [player("a", 3)]), 1000);
-      expect(r.sampleAtServerTime(1025).get("a")!.position.x).toBe(3);
+      expect(r.sampleAtServerTime(1025).get("a")!.position!.x).toBe(3);
     });
 
     it("holds after a teleport (respawn, round reset)", () => {
       const r = new Replication({ interpolationDelayMs: 0 });
       r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
       r.push(snapshot(2, 1050, [player("a", 30)]), 1050); // 600 m/s
-      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(30);
+      expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBe(30);
     });
 
     it("holds when the last two reports are too far apart to be a velocity sample", () => {
       const r = new Replication({ interpolationDelayMs: 0 });
       r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
       r.push(snapshot(2, 1300, [player("a", 0.5)]), 1300); // 300 ms dry spell
-      expect(r.sampleAtServerTime(1325).get("a")!.position.x).toBe(0.5);
+      expect(r.sampleAtServerTime(1325).get("a")!.position!.x).toBe(0.5);
     });
 
     it("holds a corpse and does not extrapolate across a respawn", () => {
       const r = new Replication({ interpolationDelayMs: 0 });
       r.push(snapshot(1, 1000, [player("a", 0, 0, { status: "dead", hp: 0 })]), 1000);
       r.push(snapshot(2, 1050, [player("a", 0.5)]), 1050);
-      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(0.5);
+      expect(r.sampleAtServerTime(1075).get("a")!.position!.x).toBe(0.5);
     });
 
     it("holds grenades at the newest snapshot", () => {
@@ -254,7 +254,7 @@ describe("Replication", () => {
       });
       r.push(snapshot(1, 1000, [player("a", 0)], [g(0)]), 1000);
       r.push(snapshot(2, 1050, [player("a", 0)], [g(0.5)]), 1050);
-      expect(r.sampleWorldAtServerTime(1075).grenades.get("g1")!.position.x).toBe(0.5);
+      expect(r.sampleWorldAtServerTime(1075).grenades.get("g1")!.position!.x).toBe(0.5);
     });
   });
 
@@ -264,6 +264,21 @@ describe("Replication", () => {
     r.push(snapshot(2, 1050, [player("a", 1)]), 1050);
 
     expect(r.sampleAtServerTime(1050).has("b")).toBe(false);
+  });
+
+  it("keeps a hidden player, without a place, and does not slide them there when they show up again", () => {
+    const r = new Replication({ interpolationDelayMs: 0 });
+    const hidden = player("a", 0, 0, { position: undefined, positionAt: 0, hp: 40 });
+    r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
+    r.push(snapshot(2, 1050, [hidden]), 1050);
+    expect(r.sampleAtServerTime(1050).get("a")).toMatchObject({ position: null, status: "alive", hp: 40 });
+
+    r.push(snapshot(3, 1100, [hidden]), 1100);
+    r.push(snapshot(4, 1150, [player("a", 20)]), 1150);
+    r.push(snapshot(5, 1200, [player("a", 21)]), 1200);
+    for (const [time, x] of [[1150, 20], [1175, 20.5], [1200, 21]]) {
+      expect(r.sampleAtServerTime(time).get("a")!.position!.x).toBeCloseTo(x);
+    }
   });
 
   it("interpolates grenade positions and drops grenades that vanished", () => {

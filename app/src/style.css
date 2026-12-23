@@ -677,13 +677,47 @@ canvas {
   }
 }
 
+/* Minimap, top right. The feed below it hangs off the same size. */
+.ui-overlay { --minimap-size: 184px; }
+
+.minimap {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  width: var(--minimap-size);
+  height: var(--minimap-size);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.minimap canvas {
+  position: static; /* the game's own canvas is the fixed one */
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  opacity: 0.92;
+}
+
+.minimap-north {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #14161a;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
 /* FPS counter: dev-only chrome, shown in local dev or while debug mode (B) is
    on. Bare number, no label, to match the noir reference's minimal corner
    readouts. */
 .fps-counter {
   position: absolute;
   top: 20px;
-  right: 20px;
+  right: calc(var(--minimap-size) + 36px);
   background: var(--hud-panel-bg);
   border: 1px solid var(--border);
   padding: 4px 10px;
@@ -1005,6 +1039,10 @@ canvas {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@media (max-width: 900px), (max-height: 560px) {
+  .ui-overlay { --minimap-size: 124px; }
 }
 
 @media (max-width: 560px) {

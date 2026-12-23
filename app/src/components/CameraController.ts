@@ -6,7 +6,7 @@ import * as THREE from "three";
 interface CameraSettings {
   cameraHeight: number;
   cameraDistance: number;
-  angle: number; // Camera angle in radians (default: PI/4)
+  angle: number; // Camera angle in radians (default: CAMERA_ANGLE)
 }
 
 /**
@@ -16,6 +16,8 @@ interface CameraSettings {
  */
 const CAMERA_HEIGHT = 29.2;
 const CAMERA_DISTANCE = 39;
+/** Turn of the view about the vertical: up on the screen is north-west. */
+export const CAMERA_ANGLE = Math.PI / 4;
 /** How quickly the camera catches up with the player, per second. */
 const FOLLOW_RATE = 11;
 /** How quickly the view leans towards the crosshair, per second. */
@@ -72,7 +74,7 @@ export class CameraController {
     // Default settings
     this.cameraHeight = settings?.cameraHeight || CAMERA_HEIGHT;
     this.cameraDistance = settings?.cameraDistance || CAMERA_DISTANCE;
-    this.angle = settings?.angle || Math.PI / 4; // 45 degrees
+    this.angle = settings?.angle || CAMERA_ANGLE;
 
     this.snap(player.position.y);
   }

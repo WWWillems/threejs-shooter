@@ -75,6 +75,7 @@ export class WeaponSystem {
   private dead = false;
   private combatAllowed = true;
   private remoteReload = 0;
+  private hidden = false;
   private readonly muzzleEffect: MuzzleEffect;
   private pickupManager: PickupManager | null = null;
   private aim: AimResult | null = null;
@@ -188,6 +189,9 @@ export class WeaponSystem {
     this.muzzleEffect.update(delta);
   }
 
+  /** Whoever holds it is out of sight: draw no gun and no flash. Shots and their sound stay. */
+  public setHidden(hidden: boolean): void { this.hidden = hidden; }
+
   /** Mid-roll the gun goes with the hands and cannot fire. */
   public setRolling(rolling: boolean): void { this.rolling = rolling; }
 
@@ -206,6 +210,7 @@ export class WeaponSystem {
   public updateWeaponPosition(isCrouching: boolean): void {
     const weapon = this.getCurrentWeapon();
     const model = weapon.model;
+    model.visible = !this.hidden;
     const socket = characterSocket(this.player);
     this.player.updateMatrixWorld(true);
     if (socket) {
@@ -355,7 +360,7 @@ export class WeaponSystem {
     const strength = currentWeapon.id === 'flamethrower' ? .18 : currentWeapon.id === 'rocket' ? 2 : currentWeapon.id === 'precision' ? 1.7 : currentWeapon.id === 'shotgun' ? 1.5 : currentWeapon.id === 'rifle' ? .75 : 1;
     this.recoil = Math.min(.22, this.recoil + .12 * strength);
     pulseCharacterShot(this.player, strength);
-    this.muzzleEffect.fire(position, direction, strength, currentWeapon.id === "arc" ? 0x77ddff : currentWeapon.id === "flamethrower" ? 0xff982e : 0xffd799);
+    if (!this.hidden) this.muzzleEffect.fire(position, direction, strength, currentWeapon.id === "arc" ? 0x77ddff : currentWeapon.id === "flamethrower" ? 0xff982e : 0xffd799);
 
     return primaryBullet;
   }

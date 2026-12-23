@@ -271,6 +271,11 @@ export class HUD {
     }
   }
 
+  /** Put a widget of its own in the HUD: it shows and hides with the rest. */
+  public addWidget(element: HTMLElement): void {
+    this.uiOverlay.appendChild(element);
+  }
+
   private createUIOverlay(): HTMLElement {
     const overlay = document.createElement("div");
     overlay.className = "ui-overlay";
@@ -425,13 +430,13 @@ export class HUD {
     // Add CSS for notifications, death overlay and leaderboard
     const style = document.createElement("style");
     style.textContent = `
-      /* Top-right feed: kill feed rows plus the occasional pickup/hit toast,
+      /* Feed under the minimap: kill feed rows plus the occasional pickup/hit toast,
          all sharing the same compact, dark-glass chrome as the rest of the
          HUD (hud-panel-bg-strong, --border, --hud-radius). Capped to
          MAX_VISIBLE_NOTIFICATIONS rows by pushFeedItem, oldest evicted first. */
       .notification-container {
         position: absolute;
-        top: 20px;
+        top: calc(var(--minimap-size) + 32px);
         right: 20px;
         display: flex;
         flex-direction: column;

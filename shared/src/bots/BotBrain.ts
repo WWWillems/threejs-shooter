@@ -157,7 +157,7 @@ export class BotBrain {
       }
       case GAME_EVENTS.PLAYER.RESPAWN: {
         const respawn = payload as ServerPayload<typeof GAME_EVENTS.PLAYER.RESPAWN>;
-        if (respawn.playerId !== this.id) break;
+        if (respawn.playerId !== this.id || !respawn.position) break;
         this.resetPose(respawn.position, respawn.rotation);
         this.inventory.respawn();
         this.deadAt = null;

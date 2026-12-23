@@ -238,3 +238,79 @@ describe("RemotePlayerManager respawn state", () => {
     expect(hud.showNotification).not.toHaveBeenCalled();
   });
 });
+
+describe("RemotePlayerManager sight", () => {
+  const camera = new THREE.PerspectiveCamera();
+  type Told = Partial<PlayerSnapshot>;
+
+  function match() {
+    const game = setup();
+    const player = game.manager.getPlayers().get(remoteId)!;
+    let tick = 1, time = 1000, inView = true;
+    game.manager.setSight(() => inView);
+    /** The next snapshot, 50 ms on. */
+    const next = (told: Told = {}, sees = inView) => {
+      inView = sees;
+      time += 50;
+      game.replication.push(worldSnapshot(++tick, time, { ...playerSnapshot("alive", 10, 100), ...told }), time);
+      vi.mocked(performance.now).mockReturnValue(time);
+      game.manager.update(1 / 60, camera);
+    };
+    next();
+    return { ...game, player, next };
+  }
+  const nameplateShown = () => {
+    const [{ setVisible }] = nameplateMocks.instances.slice(-1) as { setVisible: ReturnType<typeof vi.fn> }[];
+    return setVisible.mock.lastCall![1];
+  };
+
+  it("draws an enemy only while in view, with a moment's grace at the edge", () => {
+    const { manager, player, next } = match();
+    expect(player.mesh.visible).toBe(true);
+    expect(nameplateShown()).toBe(true);
+    expect([...manager.aimPlayers()]).toHaveLength(1);
+
+    next({}, false);
+    expect(player.mesh.visible).toBe(true);
+    for (let i = 0; i < 4; i++) next();
+    expect(player.mesh.visible).toBe(false);
+    expect(nameplateShown()).toBe(false);
+    expect([...manager.aimPlayers()]).toEqual([]);
+    expect(manager.containsPoint(player.mesh.position)).toBe(false);
+
+    next({}, true);
+    expect(player.mesh.visible).toBe(true);
+  });
+
+  it("always draws a teammate", () => {
+    const { player, next } = match();
+    for (let i = 0; i < 5; i++) next({ team: "blue" }, false);
+    expect(player.mesh.visible).toBe(true);
+  });
+
+  it("hides an enemy the server says nothing about, and puts them right where they turn up", () => {
+    const { manager, player, next } = match();
+    for (let i = 0; i < 5; i++) next({ position: undefined, positionAt: 0 }, true);
+    expect(player.mesh.visible).toBe(false);
+    expect(manager.locate(remoteId)).toBeUndefined();
+
+    next({ position: { x: -30, y: 1, z: 4 } });
+    expect(player.mesh.visible).toBe(true);
+    expect(player.mesh.position).toMatchObject({ x: -30, z: 4 });
+    expect(manager.locate(remoteId)).toBe(player.mesh);
+  });
+
+  it("takes a death and a comeback out of sight in its stride", () => {
+    const { socket, player, next } = match();
+    const hidden = { position: undefined, positionAt: 0 };
+    for (let i = 0; i < 5; i++) next(hidden, false);
+    next({ ...hidden, status: "dead", hp: 0 });
+    expect(player.isDead).toBe(true);
+    expect(player.mesh.visible).toBe(false);
+
+    socket.receive(GAME_EVENTS.PLAYER.RESPAWN, { playerId: remoteId, rotation: 0, hp: 100 });
+    next(hidden);
+    expect(player.isDead).toBe(false);
+    expect(player.mesh.visible).toBe(false);
+  });
+});

@@ -139,7 +139,7 @@ export class PlayerController {
     });
 
     this.net.on(GAME_EVENTS.PLAYER.RESPAWN, ({ playerId, position, rotation, hp }) => {
-      if (playerId !== this.net.selfId) return;
+      if (playerId !== this.net.selfId || !position) return;
       this.applyServerRespawn(position, rotation, hp);
     });
   }

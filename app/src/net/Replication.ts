@@ -34,7 +34,8 @@ export interface ReplicatedPlayer {
   team: Team;
   bot: boolean;
   status: PlayerStatus;
-  position: Vec3;
+  /** Null while the server keeps it from us: an enemy we cannot see. */
+  position: Vec3 | null;
   rotation: number;
   /** Current HP, snapped to the newest snapshot (not interpolated). */
   hp: number;
@@ -197,6 +198,9 @@ export class Replication {
   private recordKeyframes(snapshot: WorldSnapshot): void {
     const present = new Set<string>();
     for (const snap of snapshot.players) {
+      // Out of sight: forget the trail, so they come back where they are rather
+      // than sliding there from where we last saw them.
+      if (!snap.position) continue;
       present.add(snap.id);
       let track = this.tracks.get(snap.id);
       if (!track) {
@@ -233,6 +237,7 @@ export class Replication {
   }
 
   private samplePlayer(fallback: PlayerSnapshot, t: number): ReplicatedPlayer {
+    if (!fallback.position) return toState(fallback);
     const track = this.tracks.get(fallback.id);
     if (!track || track.length === 0) return toState(fallback);
 
@@ -316,7 +321,7 @@ function toState(p: PlayerSnapshot): ReplicatedPlayer {
     team: p.team,
     bot: p.bot,
     status: p.status,
-    position: p.position ?? { x: 0, y: 1, z: 0 },
+    position: p.position ?? null,
     rotation: p.rotation,
     hp: p.hp,
   };
@@ -327,8 +332,7 @@ function lerpPlayer(
   to: PlayerSnapshot,
   alpha: number
 ): ReplicatedPlayer {
-  const a = from.position ?? to.position ?? { x: 0, y: 1, z: 0 };
-  const b = to.position ?? a;
+  const a = from.position ?? to.position, b = to.position ?? a;
   return {
     pose: to.pose && { ...to.pose, roll: lerpRoll(from.pose?.roll, to.pose.roll, alpha) },
     id: to.id,
@@ -338,11 +342,7 @@ function lerpPlayer(
     // Discrete fields snap to the newer snapshot.
     status: to.status,
     hp: to.hp,
-    position: {
-      x: a.x + (b.x - a.x) * alpha,
-      y: a.y + (b.y - a.y) * alpha,
-      z: a.z + (b.z - a.z) * alpha,
-    },
+    position: a && b ? lerpVec3(a, b, alpha) : null,
     rotation: lerpAngle(from.rotation, to.rotation, alpha),
   };
 }

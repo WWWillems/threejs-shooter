@@ -91,6 +91,7 @@ describe("NetworkClient.connectLocal", () => {
     const { room, net } = setup();
     const snapshots = vi.fn();
     const off = net.on(GAME_EVENTS.WORLD.SNAPSHOT, snapshots);
+    net.join("Solo", LOCAL_ROOM_ID);
     room.tick(0.05, 50_050);
     await flush();
     off();
