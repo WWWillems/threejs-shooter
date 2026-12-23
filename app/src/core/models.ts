@@ -78,6 +78,16 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
     material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal,
       normalScale: new THREE.Vector2(.18, .18), roughnessMap: maps.roughness, aoMap: maps.ao,
       aoMapIntensity: .35, roughness: 1 });
+  } else if (slug === 'noir-team-a') {
+    // Unique (non-tiling) character atlas; ORM packs occlusion, roughness and metalness.
+    const base = `/textures/${slug}/${slug}`;
+    const map = loadColorTexture(`${base}_basecolor.jpg`);
+    const normalMap = loadDataTexture(`${base}_normal.jpg`);
+    const orm = loadDataTexture(`${base}_orm.jpg`);
+    for (const texture of [map, normalMap, orm]) { texture.flipY = false; texture.anisotropy = 4; }
+    // Negative Y: the baked map is V-up, glTF UVs run V-down.
+    material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, -1),
+      aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
   } else if (slug === 'weathered-plaster') {
     const map = loadColorTexture('/textures/concrete/concrete_diffuse.jpg', { repeat: [3, 2] });
     const normalMap = loadDataTexture('/textures/concrete/concrete_normal.jpg', { repeat: [3, 2] });

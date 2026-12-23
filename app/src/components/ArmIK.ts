@@ -13,7 +13,7 @@ export function alignSupportHand(player: THREE.Object3D, weapon: THREE.Object3D,
   const shoulder = upper.getWorldPosition(point());
   const elbow = forearm.getWorldPosition(point());
   const wrist = hand.getWorldPosition(point());
-  const target = weapon.localToWorld(new THREE.Vector3(0, pistol ? -.075 : -.065, pistol ? .012 : -.33));
+  const target = weapon.localToWorld(new THREE.Vector3(0, pistol ? -.075 : -.065, pistol ? .012 : -.28));
   target.lerp(wrist, 1 - weight);
   const a = shoulder.distanceTo(elbow), b = elbow.distanceTo(wrist);
   const toward = target.clone().sub(shoulder);
