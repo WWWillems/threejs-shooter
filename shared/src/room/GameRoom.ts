@@ -1,16 +1,20 @@
 import {
   CRATE_DROP_CHANCE,
   CRATE_MAX_HP,
-  DEFAULT_MATCH_RULES,
   GAME_EVENTS,
   CLOUD_EFFECTS,
   GRENADE,
+  BANK_SCORE,
+  MAX_TEAM_SIZE,
+  MoneyRun,
   PICKUP_LIFETIME,
   PICKUP_MAX_COUNT,
   PICKUP_SPAWN_INTERVAL,
   PLAYER_MAX_HP,
   PLAYER_SIZE,
   Rng,
+  NavGrid,
+  TICK_RATE,
   WEAPONS,
   aabbFromCenterSize,
   aabbIntersects,
@@ -18,6 +22,7 @@ import {
   cloudContains,
   combatAllowed,
   crateBox,
+  deriveMoneyRunLayout,
   emptyTeamScores,
   findPickupSpawnPosition,
   facingCenterYaw,
@@ -28,6 +33,7 @@ import {
   isGrenadeKind,
   isWeaponId,
   isWithinPickupReach,
+  matchRulesFor,
   movementAllowed,
   pickSpawnPoint,
   pickTeam,
@@ -58,17 +64,24 @@ import {
   type Leaderboard,
   type LeaderboardResponse,
   type MapLayout,
+  type MatchMode,
   type MatchPhaseEvent,
   type MatchRules,
   type MatchSnapshot,
   type MatchState,
   type MatchTransition,
+  type MoneyClaimEvent,
+  type MoneyDropReason,
+  type MoneyEvent,
+  type MoneyPlayer,
+  type MoneyRunState,
   type PickupClaimEvent,
   type PickupSpec,
   type PlayerPositionEvent,
   type PlayerSnapshot,
   type Projectile,
   type RespawnRequestEvent,
+  type RoomSummary,
   type Team,
   type TeamCounts,
   type TeamScores,
@@ -77,6 +90,7 @@ import {
   type WeaponEvent,
 } from "@threejs-shooter/shared";
 import type { RoomTransport } from "./transport";
+import type { BotObservation } from "./botObservation";
 import { InteractiveWorld, interactionBoxes } from "@threejs-shooter/shared";
 import {
   planChangesGeometry,
@@ -89,6 +103,14 @@ import {
   type CombatWorldView,
 } from "./outcomeResolution";
 
+/** The slice of a player the money world reasons about. */
+const moneyPlayer = (player: PlayerSnapshot): MoneyPlayer => ({
+  id: player.id,
+  team: player.team,
+  alive: player.status === "alive",
+  position: player.position,
+});
+
 interface ServerPlayer extends PlayerSnapshot {
   /** Scheduled server time (ms) of the last accepted shot; see `FIRE_JITTER_MS`. */
   lastShotAt: number;
@@ -100,6 +122,12 @@ interface ServerPlayer extends PlayerSnapshot {
   pendingHazardDamage: number;
   /** Fractional gas or fire damage not yet applied (see stepClouds). */
   pendingCloudDamage: number;
+  /**
+   * Smoothed `serverArrival - clientTimestamp` of this player's position
+   * reports (clock difference plus mean one-way latency). Null until the
+   * first report. See `handlePosition`.
+   */
+  clockOffset: number | null;
 }
 
 interface ServerCrate {
@@ -125,14 +153,36 @@ const CAR_CONTACT_DPS = 20;
 const FIRE_JITTER_MS = 50;
 const CHAT_MESSAGE_MAX_LENGTH = 128;
 const CHAT_RATE_LIMIT_MS = 500;
+/** Smoothing factor for a player's clock offset estimate (see handlePosition). */
+const CLOCK_OFFSET_SMOOTHING = 0.1;
+/**
+ * How far past its arrival a position report may be stamped. The offset is a
+ * mean, so about half of all reports map slightly past their arrival; one
+ * tick of slack keeps that jitter out of the keyframes while still bounding
+ * the damage a client clock jump can do.
+ */
+const POSITION_STAMP_SLACK_MS = 1000 / TICK_RATE;
+
+/** Id and name a room gets when its owner does not name it. */
+export const DEFAULT_ROOM_ID = "room";
+export const DEFAULT_ROOM_NAME = "Deathmatch";
 
 export interface GameRoomOptions {
+  /**
+   * Unique among the rooms one server runs; clients name it on `user:joined`
+   * and in the leaderboard URL. Routing by it is the adapter's job.
+   */
+  id?: string;
+  /** Human-readable, for room lists. */
+  name?: string;
   /** Server clock in ms. Injected for tests. */
   clock?: () => number;
   map?: MapLayout;
   /** Seed for the room's own randomness (pickup rolls). Injected for tests. */
   seed?: number;
-  /** Round length, kill limit and phase durations. Overridden in tests. */
+  /** What the room's rounds are decided on; picks the default `matchRules`. Deathmatch if absent. */
+  mode?: MatchMode;
+  /** Mode, round length, score limit and phase durations. Overrides `mode`; overridden in tests. */
   matchRules?: MatchRules;
 }
 
@@ -149,6 +199,9 @@ export interface GameRoomOptions {
  * match phase (see `shared/sim/match.ts`).
  */
 export class GameRoom {
+  readonly id: string;
+  readonly name: string;
+  private pickupNavigation?: NavGrid;
   /** Last known state of every player who has joined, keyed by player id. */
   readonly players = new Map<string, ServerPlayer>();
   /** This round's per-player rows; zeroed on every round reset. */
@@ -172,6 +225,8 @@ export class GameRoom {
   readonly crates = new Map<string, ServerCrate>();
   /** Pickups lying in the world keyed by pickup id. */
   readonly pickups = new Map<string, ServerPickup>();
+  /** The bags and banks; only a Money Run room has one. */
+  readonly money: MoneyRun | null;
 
   private readonly clock: () => number;
   private readonly rng: Rng;
@@ -180,6 +235,7 @@ export class GameRoom {
   private readonly staticColliders: Collider<CombatColliderTag>[];
   private tickCount = 0;
   private nextProjectileId = 1;
+  private nextBotId = 1;
   private nextPickupId = 1;
   private nextGrenadeId = 1;
   private nextChatMessageId = 1;
@@ -190,14 +246,24 @@ export class GameRoom {
     private readonly transport: RoomTransport,
     options: GameRoomOptions = {}
   ) {
+    this.id = options.id ?? DEFAULT_ROOM_ID;
+    this.name = options.name ?? DEFAULT_ROOM_NAME;
     this.clock = options.clock ?? Date.now;
     this.rng = new Rng(options.seed ?? (Date.now() & 0xffffffff));
     this.map = options.map ?? generateMap();
-    this.matchRules = options.matchRules ?? DEFAULT_MATCH_RULES;
+    this.matchRules = options.matchRules ?? matchRulesFor(options.mode ?? "deathmatch");
     this.staticColliders = solidColliders(this.map);
     this.interactions = new InteractiveWorld(this.map.props);
+    this.money = this.matchRules.mode === "money-run" ? this.createMoneyRun() : null;
     this.resetCrates();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+  }
+
+  /** The level's authored Money Run places, or ones derived from its spawns and nav grid. */
+  private createMoneyRun(): MoneyRun {
+    this.pickupNavigation ??= NavGrid.forMap(this.map);
+    const layout = this.map.moneyRun ?? deriveMoneyRunLayout(this.map, this.pickupNavigation);
+    return new MoneyRun(layout, this.rng);
   }
 
   /** What `GET /leaderboard` serves. */
@@ -209,11 +275,73 @@ export class GameRoom {
     };
   }
 
+  /** One entry of `GET /rooms`: enough for a client to pick this room. */
+  summary(): RoomSummary {
+    return {
+      id: this.id,
+      name: this.name,
+      mode: this.matchRules.mode,
+      players: this.teamCounts(),
+      teamSize: MAX_TEAM_SIZE,
+      phase: this.match.phase,
+    };
+  }
+
   /** How many joined players each team has right now. */
   teamCounts(): TeamCounts {
     const counts: TeamCounts = { blue: 0, red: 0 };
     for (const player of this.players.values()) counts[player.team] += 1;
     return counts;
+  }
+
+  /**
+   * Snapshot the state bots may observe for the next think.
+   *
+   * Bots are clients in authority terms, but they do not wait for a
+   * serialized snapshot over a transport. This is their read-only seam:
+   * every value is copied, and bot actions still return through applyIntent.
+   */
+  botObservation(): BotObservation {
+    return {
+      players: new Map(
+        [...this.players.values()].map((player) => [player.id, this.snapshotPlayer(player)] as const)
+      ),
+      pickups: new Map(
+        [...this.pickups.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } },
+        ] as const)
+      ),
+      crates: new Map(
+        [...this.crates.values()].map(({ spec }) => [
+          spec.id,
+          { spec: { ...spec, position: { ...spec.position } } },
+        ] as const)
+      ),
+      clouds: new Map(
+        [...this.clouds.values()].map((cloud) => [
+          cloud.id,
+          { ...cloud, position: { ...cloud.position } },
+        ] as const)
+      ),
+      interactions: {
+        specs: new Map(
+          [...this.interactions.specs].map(([id, spec]) => [
+            id,
+            { ...spec, position: { ...spec.position } },
+          ] as const)
+        ),
+        states: new Map(
+          [...this.interactions.states].map(([id, state]) => [id, { ...state }] as const)
+        ),
+      },
+      spawnPoints: this.map.spawnPoints.map((point) => ({
+        ...point,
+        position: { ...point.position },
+      })),
+      match: { phase: this.match.phase },
+      money: this.money ? { layout: this.money.layout, bags: this.money.snapshot() } : null,
+    };
   }
 
   /** A transport-level connection was established; the player has not joined yet. */
@@ -225,8 +353,13 @@ export class GameRoom {
     );
   }
 
-  /** The connection dropped; remove the player if they had joined. */
+  /**
+   * The player is out: they quit to the lobby (`user:leave`) or the
+   * connection dropped. Remove them if they had joined.
+   */
   leave(playerId: string): void {
+    const leaving = this.players.get(playerId);
+    if (leaving?.position) this.dropMoney(playerId, leaving.position, "leave");
     const wasPlaying = this.players.delete(playerId);
     delete this.leaderBoard[playerId];
 
@@ -255,6 +388,11 @@ export class GameRoom {
       case GAME_EVENTS.USER.JOINED:
         this.handleJoin(playerId, payload as UserJoinedEvent);
         break;
+      case GAME_EVENTS.USER.LEAVE:
+        // Quitting to the lobby is a disconnect as far as the room cares:
+        // the socket stays open, but the player is gone until they join again.
+        this.leave(playerId);
+        break;
       case GAME_EVENTS.CHAT.MESSAGE:
         this.handleChatMessage(playerId, payload as ChatMessageIntent);
         break;
@@ -276,6 +414,12 @@ export class GameRoom {
       case GAME_EVENTS.GRENADE.THROW:
         this.handleGrenadeThrow(playerId, payload as GrenadeThrowEvent);
         break;
+      case GAME_EVENTS.MONEY.CLAIM:
+        this.handleMoneyClaim(playerId, payload as MoneyClaimEvent);
+        break;
+      case GAME_EVENTS.MONEY.DROP:
+        this.handleMoneyDrop(playerId);
+        break;
       default: {
         const unhandled: never = event;
         throw new Error(`Unhandled intent: ${String(unhandled)}`);
@@ -295,6 +439,7 @@ export class GameRoom {
     this.stepClouds(dt);
     this.stepCarContact(dt);
     this.stepPickups(dt, now);
+    this.stepMoney(dt, now);
     this.stepMatch(now);
     this.transport.broadcast(GAME_EVENTS.WORLD.SNAPSHOT, {
       tick: this.tickCount,
@@ -304,7 +449,95 @@ export class GameRoom {
       clouds: this.snapshotClouds(),
       interactions: this.interactions.snapshot(),
       match: this.snapshotMatch(),
+      ...(this.money ? { money: this.money.snapshot() } : {}),
     });
+  }
+
+  // ---- money run ---------------------------------------------------------
+
+  /** Spawn, bank and expire bags for this tick, and tell everyone what happened. */
+  private stepMoney(dt: number, now: number): void {
+    if (!this.money) return;
+    const active = this.match.phase === "active";
+    const events = this.money.tick(dt, {
+      now,
+      active,
+      roundEndsAt: active ? this.match.phaseEndsAt : null,
+      players: [...this.players.values()].map(moneyPlayer),
+    });
+    for (const event of events) this.publishMoney(event);
+  }
+
+  private handleMoneyClaim(playerId: string, payload: MoneyClaimEvent): void {
+    if (!this.money || !combatAllowed(this.match.phase)) return;
+    const player = this.players.get(playerId);
+    if (!player || typeof payload?.bagId !== "string") return;
+    const event = this.money.claim(moneyPlayer(player), payload.bagId);
+    if (event) this.publishMoney(event);
+  }
+
+  private handleMoneyDrop(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (!player || player.status !== "alive" || !player.position) return;
+    this.dropMoney(playerId, player.position, "drop");
+  }
+
+  /** Whatever `playerId` carries falls where they are. No-op outside Money Run or empty-handed. */
+  private dropMoney(playerId: string, position: Vec3, reason: MoneyDropReason): void {
+    if (!this.money) return;
+    const event = this.money.drop(playerId, position, this.clock(), reason);
+    if (event) this.publishMoney(event);
+  }
+
+  /** Turn a money world event into its broadcast, and score the banker. */
+  private publishMoney(event: MoneyEvent): void {
+    switch (event.type) {
+      case "spawned":
+        this.transport.broadcast(GAME_EVENTS.MONEY.SPAWNED, { bag: event.bag });
+        break;
+      case "taken":
+        this.transport.broadcast(GAME_EVENTS.MONEY.TAKEN, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          value: event.value,
+        });
+        break;
+      case "dropped":
+        this.transport.broadcast(GAME_EVENTS.MONEY.DROPPED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          position: event.position,
+          reason: event.reason,
+        });
+        break;
+      case "banked": {
+        const row = this.leaderBoard[event.playerId];
+        if (row) {
+          row.banked += event.value;
+          row.score += BANK_SCORE;
+        }
+        this.transport.broadcast(GAME_EVENTS.MONEY.BANKED, {
+          bagId: event.bagId,
+          playerId: event.playerId,
+          team: event.team,
+          value: event.value,
+          banked: event.banked,
+        });
+        break;
+      }
+      case "expired":
+        this.transport.broadcast(GAME_EVENTS.MONEY.EXPIRED, { bagId: event.bagId });
+        break;
+      default: {
+        const unhandled: never = event;
+        throw new Error(`Unhandled money event: ${String(unhandled)}`);
+      }
+    }
+  }
+
+  private moneyState(): MoneyRunState | undefined {
+    if (!this.money) return undefined;
+    return { layout: this.money.layout, bags: this.money.snapshot() };
   }
 
   // ---- match pacing ------------------------------------------------------
@@ -313,7 +546,12 @@ export class GameRoom {
   private stepMatch(now: number): void {
     const { state, transition } = stepMatch(
       this.match,
-      { now, teamCounts: this.teamCounts(), teamScores: this.teamScores },
+      {
+        now,
+        teamCounts: this.teamCounts(),
+        teamScores: this.teamScores,
+        objectiveScores: this.objectiveScores(),
+      },
       this.matchRules
     );
     this.match = state;
@@ -345,6 +583,7 @@ export class GameRoom {
       row.kills = 0;
       row.deaths = 0;
       row.score = 0;
+      row.banked = 0;
     }
 
     this.projectiles.length = 0;
@@ -352,6 +591,7 @@ export class GameRoom {
     this.clouds.clear();
     this.pickups.clear();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
+    this.money?.reset();
     this.resetCrates();
 
     for (const player of this.players.values()) {
@@ -395,20 +635,59 @@ export class GameRoom {
       crates: this.snapshotCrates(),
       pickups: [...this.pickups.values()].map((p) => p.spec),
       match: { ...this.snapshotMatch(), result: this.match.result },
+      ...(this.money ? { money: this.moneyState() } : {}),
     };
   }
 
   private snapshotMatch(): MatchSnapshot {
     return {
+      mode: this.matchRules.mode,
       phase: this.match.phase,
       phaseEndsAt: this.match.phaseEndsAt,
       teamScores: { ...this.teamScores },
+      objectiveScores: { ...this.objectiveScores() },
     };
+  }
+
+  /** What this room's rounds are decided on (see `MatchInput.objectiveScores`). */
+  private objectiveScores(): TeamScores {
+    switch (this.matchRules.mode) {
+      case "deathmatch":
+        return this.teamScores;
+      case "money-run":
+        return this.money!.banked;
+      default: {
+        const unhandled: never = this.matchRules.mode;
+        throw new Error(`Unhandled match mode: ${String(unhandled)}`);
+      }
+    }
   }
 
   // ---- intents -----------------------------------------------------------
 
   private handleJoin(playerId: string, payload: UserJoinedEvent): void {
+    // Intents never carry the bot flag; only `addBot` sets it.
+    this.admit(playerId, sanitizeNickname(payload.name), false, payload.timestamp);
+  }
+
+  /**
+   * Seat a room-driven bot. Bots never arrive through an intent: the room
+   * (or whoever owns it, such as the single player match) adds them, so the
+   * `bot` flag is trustworthy. Returns the bot's player id, or null when both
+   * teams are full.
+   */
+  addBot(name: string): string | null {
+    const playerId = `bot-${this.nextBotId++}`;
+    return this.admit(playerId, sanitizeNickname(name), true, this.clock()) ? playerId : null;
+  }
+
+  /** Remove a bot seated with `addBot`. */
+  removeBot(playerId: string): void {
+    this.leave(playerId);
+  }
+
+  /** Put `playerId` on a team and a spawn, sync them, and announce them. */
+  private admit(playerId: string, name: string, bot: boolean, timestamp: number): boolean {
     // A repeated join from the same connection starts over: fresh row, fresh team.
     this.players.delete(playerId);
     delete this.leaderBoard[playerId];
@@ -418,10 +697,9 @@ export class GameRoom {
       this.transport.send(playerId, GAME_EVENTS.USER.JOIN_REJECTED, {
         reason: "room-full",
       });
-      return;
+      return false;
     }
 
-    const name = sanitizeNickname(payload.name);
     const position = this.pickSpawnFor(team, playerId);
     const rotation = facingCenterYaw(position);
 
@@ -430,6 +708,7 @@ export class GameRoom {
       userId: playerId,
       name,
       team,
+      bot,
       status: "alive",
       hp: PLAYER_MAX_HP,
       armor: 0,
@@ -441,6 +720,7 @@ export class GameRoom {
       lastChatAt: -Infinity,
       pendingHazardDamage: 0,
       pendingCloudDamage: 0,
+      clockOffset: null,
     });
 
     this.leaderBoard[playerId] = {
@@ -448,9 +728,11 @@ export class GameRoom {
       userId: playerId,
       name,
       team,
+      bot,
       kills: 0,
       deaths: 0,
       score: 0,
+      banked: 0,
     };
 
     // Sync the joiner with everyone in the game, themselves included: their
@@ -462,7 +744,7 @@ export class GameRoom {
       {
         id: playerId,
         userId: playerId,
-        timestamp: payload.timestamp,
+        timestamp,
         name,
         team,
         position: { ...position },
@@ -470,6 +752,7 @@ export class GameRoom {
       },
       playerId
     );
+    return true;
   }
 
   /** A spawn in `team`'s zone, as far as possible from everyone else. */
@@ -511,13 +794,39 @@ export class GameRoom {
     // Ingest only; positions reach other clients through the snapshot stream.
     player.position = payload.position;
     player.rotation = payload.rotation;
-    player.positionAt = this.clock();
+    player.positionAt = this.stampPosition(player, payload.timestamp);
     const pose = payload.pose;
     player.pose = pose ? {
       crouched: pose.crouched === true, grounded: pose.grounded === true,
       reload: Number.isFinite(pose.reload) ? Math.min(1, Math.max(0, pose.reload)) : 0,
       roll: Number.isFinite(pose.roll) ? Math.min(1, Math.max(0, pose.roll ?? 0)) : 0,
     } : undefined;
+  }
+
+  /**
+   * Server-clock time at which a position report was sampled on the client.
+   *
+   * Stamping with the arrival time would bake send-timer and network jitter
+   * into the spacing between keyframes, which receivers render as uneven
+   * speed. Instead the client's own timestamp is mapped onto the server clock
+   * through a smoothed per-player offset, so the spacing reflects when the
+   * client actually sampled. The result is kept strictly increasing and
+   * within one tick of arrival so a client clock jump cannot push a keyframe
+   * far into the future.
+   */
+  private stampPosition(player: ServerPlayer, clientTimestamp: number): number {
+    const arrival = this.clock();
+    if (!Number.isFinite(clientTimestamp)) return Math.max(arrival, player.positionAt + 1);
+
+    const sample = arrival - clientTimestamp;
+    player.clockOffset =
+      player.clockOffset === null
+        ? sample
+        : player.clockOffset + (sample - player.clockOffset) * CLOCK_OFFSET_SMOOTHING;
+
+    const mapped = clientTimestamp + player.clockOffset;
+    const upper = arrival + POSITION_STAMP_SLACK_MS;
+    return Math.max(player.positionAt + 1, Math.min(mapped, upper));
   }
 
   private handleRespawn(playerId: string, _payload: RespawnRequestEvent): void {
@@ -810,7 +1119,12 @@ export class GameRoom {
     for (const player of this.players.values()) {
       if (player.position) playerPositions.push(player.position);
     }
-    const position = findPickupSpawnPosition(this.rng, blockers, playerPositions);
+    // A stepped perimeter encloses less than its bounding rectangle. Only
+    // spawn loot on navigation connected to a player spawn, never outside it.
+    this.pickupNavigation ??= NavGrid.forMap(this.map);
+    const origin = this.map.spawnPoints[0]?.position;
+    const position = findPickupSpawnPosition(this.rng, blockers, playerPositions, 30,
+      candidate => !!origin && this.pickupNavigation!.isWalkable(candidate) && !!this.pickupNavigation!.findPath(origin, candidate));
     if (!position) return;
 
     this.spawnPickup(rollPickupContents(this.rng, this.allocatePickupId(), position));
@@ -927,6 +1241,7 @@ export class GameRoom {
           const target = this.players.get(operation.victimId);
           if (!target) break;
           target.status = "dead";
+          if (target.position) this.dropMoney(target.id, target.position, "death");
           const killer = this.leaderBoard[operation.killerId];
           if (killer && operation.killerTeam) {
             const delta = operation.teamKill ? -1 : 1;
@@ -1095,21 +1410,37 @@ export class GameRoom {
   }
 
   private snapshotPlayers(): PlayerSnapshot[] {
-    return [...this.players.values()].map(
-      ({ id, userId, name, team, status, hp, armor, position, rotation, positionAt, pose }) => ({
-        pose,
-        id,
-        userId,
-        name,
-        team,
-        status,
-        hp,
-        armor: armor ?? 0,
-        position,
-        rotation,
-        positionAt,
-      })
-    );
+    return [...this.players.values()].map((player) => this.snapshotPlayer(player));
+  }
+
+  private snapshotPlayer({
+    id,
+    userId,
+    name,
+    team,
+    bot,
+    status,
+    hp,
+    armor,
+    position,
+    rotation,
+    positionAt,
+    pose,
+  }: ServerPlayer): PlayerSnapshot {
+    return {
+      pose: pose ? { ...pose } : undefined,
+      id,
+      userId,
+      name,
+      team,
+      bot,
+      status,
+      hp,
+      armor: armor ?? 0,
+      position: position ? { ...position } : undefined,
+      rotation,
+      positionAt,
+    };
   }
 }
 

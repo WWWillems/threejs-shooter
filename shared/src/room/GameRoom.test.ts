@@ -14,7 +14,6 @@ import {
   WEAPONS,
   aabbFromCenterSize,
   facingCenterYaw,
-  generateMap,
   vec3,
   type CrateSpec,
   type GrenadeKind,
@@ -24,17 +23,20 @@ import {
   type WeaponId,
 } from "@threejs-shooter/shared";
 import { GameRoom } from "./GameRoom";
-import { MemoryClient, MemoryTransport } from "../adapters/memory";
-import { loadServerLevel } from "../levelLoader";
+import { MemoryClient, MemoryTransport } from "./memoryTransport";
+import { loadServerLevel } from "../../../server/src/levelLoader";
 
 const DT = 1 / 20;
+/** Routing only: the room under test never looks at it. */
+const ROOM = "test-room";
 
 /**
  * Rules for the mechanics tests: the round starts as soon as both teams are
  * present (two ticks: warmup -> countdown -> active) and never ends on its own.
  */
 const OPEN_ENDED_RULES: MatchRules = {
-  killLimit: 1_000,
+  mode: "deathmatch",
+  scoreLimit: 1_000,
   roundMs: 60 * 60_000,
   roundEndMs: 2_000,
   countdownMs: 0,
@@ -42,7 +44,8 @@ const OPEN_ENDED_RULES: MatchRules = {
 
 /** Short rules for the match pacing tests themselves. */
 const SHORT_RULES: MatchRules = {
-  killLimit: 2,
+  mode: "deathmatch",
+  scoreLimit: 2,
   roundMs: 60_000, // a kill down range takes ~6 s of simulated time
 
   roundEndMs: 2_000,
@@ -123,7 +126,9 @@ describe("GameRoom", () => {
   let transport: MemoryTransport;
   let room: GameRoom;
   let now: number;
-  const client = (id: string) => new MemoryClient(id, room, transport);
+  // Clients share the room's fake clock, so a report's `timestamp` is its
+  // arrival time unless a test says otherwise (see "position timing").
+  const client = (id: string) => new MemoryClient(id, room, transport, () => now);
   const origin = { x: 0, y: 1, z: 0 };
 
   /**
@@ -133,8 +138,8 @@ describe("GameRoom", () => {
   const twoPlayers = () => {
     const alice = client("alice").connect();
     const bob = client("bob").connect();
-    alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-    bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+    alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+    bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
     startRound();
     alice.send(GAME_EVENTS.PLAYER.POSITION, { position: origin, rotation: 0 });
     bob.send(GAME_EVENTS.PLAYER.POSITION, {
@@ -182,9 +187,9 @@ describe("GameRoom", () => {
       map: loadServerLevel("default"),
     });
 
-    // The checked-in JSON is the serialized generator output; regenerate it
-    // (`npm run generate:default-level`) whenever `generateMap` changes.
-    expect(loadedRoom.map).toEqual(generateMap());
+    // The curated district is loaded from JSON, beyond the procedural seed map.
+    expect(loadedRoom.map.props.some(p => p.type === "bank")).toBe(true);
+    expect(loadedRoom.map.props.some(p => p.type === "pawn-store")).toBe(true);
     expect(loadedRoom.map.spawnPoints).toHaveLength(10);
     expect(loadedRoom.crates.size).toBe(loadedRoom.map.crates.length);
   });
@@ -206,6 +211,7 @@ describe("GameRoom", () => {
 
       attacker.send(GAME_EVENTS.USER.JOINED, {
         name: `<script>${"x".repeat(40)}</script>`,
+        roomId: ROOM,
       });
 
       const player = room.players.get("attacker");
@@ -217,10 +223,10 @@ describe("GameRoom", () => {
 
     it("sends a late joiner the players already in the game, themselves included", () => {
       const alice = client("alice").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
 
       const bob = client("bob").connect();
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
 
       const [state] = bob.received(GAME_EVENTS.GAME.STATE);
       expect(state.payload.selfId).toBe("bob");
@@ -238,13 +244,48 @@ describe("GameRoom", () => {
       });
       expect(bob.received(GAME_EVENTS.USER.JOINED)).toHaveLength(0);
     });
+
+    it("drops a player who quits to the lobby and tells the others", () => {
+      const { alice, bob } = twoPlayers();
+
+      alice.send(GAME_EVENTS.USER.LEAVE, {});
+
+      expect(room.players.has("alice")).toBe(false);
+      expect(room.leaderBoard.alice).toBeUndefined();
+      expect(room.teamCounts()).toEqual({ blue: 0, red: 1 });
+      expect(bob.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(1);
+      expect(alice.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(0);
+    });
+
+    it("takes a lobby leaver back as a new player on the emptier team", () => {
+      const { alice } = twoPlayers(); // alice blue, bob red
+
+      alice.send(GAME_EVENTS.USER.LEAVE, {});
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+
+      const player = room.players.get("alice");
+      expect(player?.team).toBe("blue");
+      expect(player?.hp).toBe(PLAYER_MAX_HP);
+      expect(room.leaderBoard.alice).toMatchObject({ kills: 0, deaths: 0, score: 0 });
+    });
+
+    it("ignores a leave from a connection that never joined", () => {
+      const { alice } = twoPlayers();
+      const stranger = client("stranger").connect();
+      transport.clear();
+
+      stranger.send(GAME_EVENTS.USER.LEAVE, {});
+
+      expect(room.players.size).toBe(2);
+      expect(alice.received(GAME_EVENTS.USER.DISCONNECTED)).toHaveLength(0);
+    });
   });
 
   describe("teams", () => {
     const joinMany = (count: number) =>
       Array.from({ length: count }, (_, i) => {
         const c = client(`p${i}`).connect();
-        c.send(GAME_EVENTS.USER.JOINED, { name: `P${i}` });
+        c.send(GAME_EVENTS.USER.JOINED, { name: `P${i}`, roomId: ROOM });
         return c;
       });
 
@@ -261,7 +302,7 @@ describe("GameRoom", () => {
       players[0].disconnect();
       players[2].disconnect(); // blue is now empty
       const late = client("late").connect();
-      late.send(GAME_EVENTS.USER.JOINED, { name: "Late" });
+      late.send(GAME_EVENTS.USER.JOINED, { name: "Late", roomId: ROOM });
       expect(room.players.get("late")!.team).toBe("blue");
     });
 
@@ -270,7 +311,7 @@ describe("GameRoom", () => {
       expect(room.teamCounts()).toEqual({ blue: MAX_TEAM_SIZE, red: MAX_TEAM_SIZE });
 
       const extra = client("extra").connect();
-      extra.send(GAME_EVENTS.USER.JOINED, { name: "Extra" });
+      extra.send(GAME_EVENTS.USER.JOINED, { name: "Extra", roomId: ROOM });
 
       expect(room.players.has("extra")).toBe(false);
       expect(room.leaderBoard.extra).toBeUndefined();
@@ -289,7 +330,7 @@ describe("GameRoom", () => {
       // A slot frees up and the next join goes through
       room.leave("p0");
       const next = client("next").connect();
-      next.send(GAME_EVENTS.USER.JOINED, { name: "Next" });
+      next.send(GAME_EVENTS.USER.JOINED, { name: "Next", roomId: ROOM });
       expect(room.players.get("next")!.team).toBe("blue");
     });
 
@@ -299,8 +340,8 @@ describe("GameRoom", () => {
 
       const alice = client("alice").connect();
       const bob = client("bob").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
 
       // Initial spawns are server-picked, one per zone
       expect(zoneOf(room.players.get("alice")!.position!)).toBe("blue");
@@ -324,7 +365,13 @@ describe("GameRoom", () => {
       expect(room.leaderboardResponse()).toEqual({
         players: room.leaderBoard,
         teams: { blue: 1, red: 0 },
-        match: { phase: "active", phaseEndsAt: room.match.phaseEndsAt, teamScores: { blue: 1, red: 0 } },
+        match: {
+          mode: "deathmatch",
+          phase: "active",
+          phaseEndsAt: room.match.phaseEndsAt,
+          teamScores: { blue: 1, red: 0 },
+          objectiveScores: { blue: 1, red: 0 },
+        },
       });
     });
 
@@ -332,7 +379,7 @@ describe("GameRoom", () => {
       const { alice, bob } = twoPlayers();
       // Carol is blue like Alice; stand her where Bob was and move Bob away.
       const carol = client("carol").connect();
-      carol.send(GAME_EVENTS.USER.JOINED, { name: "Carol" });
+      carol.send(GAME_EVENTS.USER.JOINED, { name: "Carol", roomId: ROOM });
       expect(room.players.get("carol")!.team).toBe("blue");
       carol.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 0, y: 1, z: -10 }, rotation: 0 });
       bob.send(GAME_EVENTS.PLAYER.POSITION, { position: { x: 10, y: 1, z: 10 }, rotation: 0 });
@@ -404,6 +451,7 @@ describe("GameRoom", () => {
     it("stamps each player's position with the time it was reported", () => {
       const { alice, bob } = twoPlayers();
 
+      now += 10;
       const reportedAt = now;
       alice.send(GAME_EVENTS.PLAYER.POSITION, {
         position: { x: 1, y: 1, z: 0 },
@@ -418,6 +466,65 @@ describe("GameRoom", () => {
         expect(a.positionAt).toBe(reportedAt);
         expect(payload.serverTime).toBeGreaterThan(reportedAt);
       }
+    });
+
+    describe("position timing", () => {
+      /** Both players joined and the round active, but no position reported yet. */
+      const joinedOnly = () => {
+        client("alice").connect().send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+        client("bob").connect().send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
+        startRound();
+      };
+
+      /** Report at client time `sentAt`, arriving on the server clock at `arrivesAt`. */
+      const report = (sentAt: number, arrivesAt: number, x = 0) => {
+        now = arrivesAt;
+        room.applyIntent("alice", GAME_EVENTS.PLAYER.POSITION, {
+          position: { x, y: 1, z: 0 },
+          rotation: 0,
+          timestamp: sentAt,
+        });
+        return room.players.get("alice")!.positionAt;
+      };
+
+      it("keeps evenly spaced reports evenly spaced despite arrival jitter", () => {
+        joinedOnly();
+        const base = now + 100;
+        // Client clock runs 5 s behind the server; one-way latency 40 ms
+        // plus jitter that would show up as 30/70/30 ms gaps if we stamped
+        // on arrival.
+        const clockSkew = -5_000;
+        const jitter = [0, -10, 10, -10, 10, 0, 0, -5, 5, 0];
+        const stamps = jitter.map((j, i) =>
+          report(base + clockSkew + i * 50, base + i * 50 + 40 + j)
+        );
+
+        // Ignore the first few while the offset estimate settles.
+        const gaps = stamps.slice(3).map((at, i) => at - stamps[i + 2]);
+        // Arrival stamping would give gaps of 30..70 ms; the smoothed offset
+        // lets through at most a tenth of the jitter.
+        for (const gap of gaps) expect(Math.abs(gap - 50)).toBeLessThan(3);
+      });
+
+      it("never stamps a report more than a tick past its arrival, and stays increasing", () => {
+        joinedOnly();
+        const base = now + 100;
+        const arrival = base + 40;
+        report(base, arrival);
+        // Client clock jumps 10 s ahead: the mapped time is clamped.
+        const jumped = report(base + 10_050, arrival + 50);
+        expect(jumped).toBeLessThanOrEqual(arrival + 50 + 1000 / 20);
+
+        // The clock then jumps back: stamps still move forward.
+        const back = report(base + 100, arrival + 100);
+        expect(back).toBeGreaterThan(jumped);
+      });
+
+      it("falls back to arrival time when the client timestamp is missing", () => {
+        joinedOnly();
+        const arrival = now + 100;
+        expect(report(Number.NaN, arrival)).toBe(arrival);
+      });
     });
 
     it("numbers ticks monotonically", () => {
@@ -705,7 +812,7 @@ describe("GameRoom", () => {
       room.damageCrate("crate-1", CRATE_MAX_HP);
 
       const alice = client("alice").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
 
       const [state] = alice.received(GAME_EVENTS.GAME.STATE);
       const ids = state.payload.crates.map((c) => c.id);
@@ -1213,8 +1320,8 @@ describe("GameRoom", () => {
       room = new GameRoom(transport, { clock: () => now, seed: 1, map: testMap(), matchRules: SHORT_RULES });
       const alice = client("alice").connect();
       const bob = client("bob").connect();
-      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice" });
-      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob" });
+      alice.send(GAME_EVENTS.USER.JOINED, { name: "Alice", roomId: ROOM });
+      bob.send(GAME_EVENTS.USER.JOINED, { name: "Bob", roomId: ROOM });
       runTicks(1); // warmup -> countdown
       runTicks(SHORT_RULES.countdownMs / (DT * 1000)); // countdown -> active
       expect(room.match.phase).toBe("active");
@@ -1273,7 +1380,7 @@ describe("GameRoom", () => {
 
     const join = (id: string) => {
       const c = client(id).connect();
-      c.send(GAME_EVENTS.USER.JOINED, { name: id });
+      c.send(GAME_EVENTS.USER.JOINED, { name: id, roomId: ROOM });
       return c;
     };
 
@@ -1309,9 +1416,11 @@ describe("GameRoom", () => {
       expect(alice.received(GAME_EVENTS.MATCH.PHASE)).toHaveLength(0);
       const [snapshot] = alice.received(GAME_EVENTS.WORLD.SNAPSHOT);
       expect(snapshot.payload.match).toEqual({
+        mode: "deathmatch",
         phase: "warmup",
         phaseEndsAt: null,
         teamScores: { blue: 0, red: 0 },
+        objectiveScores: { blue: 0, red: 0 },
       });
       const [state] = alice.received(GAME_EVENTS.GAME.STATE);
       expect(state.payload.match).toMatchObject({ phase: "warmup", result: null });
@@ -1323,9 +1432,11 @@ describe("GameRoom", () => {
       expect(room.match.phase).toBe("countdown");
       const [phase] = alice.received(GAME_EVENTS.MATCH.PHASE);
       expect(phase.payload).toEqual({
+        mode: "deathmatch",
         phase: "countdown",
         phaseEndsAt: now + SHORT_RULES.countdownMs,
         teamScores: { blue: 0, red: 0 },
+        objectiveScores: { blue: 0, red: 0 },
       });
     });
 
@@ -1423,7 +1534,7 @@ describe("GameRoom", () => {
     it("ends the round at the kill limit and publishes the result", () => {
       const { alice, bob } = activeRound();
 
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
 
       expect(room.match.phase).toBe("round-end");
       expect(room.teamScores).toEqual({ blue: 2, red: 0 });
@@ -1486,7 +1597,7 @@ describe("GameRoom", () => {
 
     it("dead players may still respawn during the results", () => {
       const { alice, bob } = activeRound();
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
       expect(room.players.get("bob")!.status).toBe("dead");
       bob.send(GAME_EVENTS.PLAYER.RESPAWN, {});
       expect(room.players.get("bob")!.status).toBe("alive");
@@ -1494,7 +1605,7 @@ describe("GameRoom", () => {
 
     it("loops into a fresh countdown after the results, or back to warmup if a team left", () => {
       const { alice, bob } = activeRound();
-      killBob(alice, bob, SHORT_RULES.killLimit);
+      killBob(alice, bob, SHORT_RULES.scoreLimit!);
       now = room.match.phaseEndsAt!;
       transport.clear();
       runTicks(1);

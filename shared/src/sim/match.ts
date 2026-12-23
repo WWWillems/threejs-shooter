@@ -7,16 +7,30 @@ import type { Team, TeamCounts, TeamScores } from "./teams";
  *
  * and falls back to warmup whenever a team has nobody on it. The state
  * machine is a pure reducer over the server clock, the team head-count and
- * the team kill totals; `GameRoom` performs the side effects (world reset,
+ * the team scores; `GameRoom` performs the side effects (world reset,
  * broadcasts, intent gating) for each transition it reports.
+ *
+ * What a round is *about* is the mode. Every mode keeps the kill totals
+ * (`teamScores`); the **objective score** is what decides the round: kills
+ * again in deathmatch, banked money in Money Run. The reducer only compares
+ * numbers; the room knows where they come from.
  */
 export type MatchPhase = "warmup" | "countdown" | "active" | "round-end";
 
 export type RoundWinner = Team | "draw";
 
+/** The rule set a room plays by. Fixed for the life of the room. */
+export type MatchMode = "deathmatch" | "money-run";
+
+export const MATCH_MODES: readonly MatchMode[] = ["deathmatch", "money-run"];
+
+export const isMatchMode = (value: unknown): value is MatchMode =>
+  MATCH_MODES.includes(value as MatchMode);
+
 export interface MatchRules {
-  /** Team kills that end the round immediately. */
-  killLimit: number;
+  mode: MatchMode;
+  /** Objective score that ends the round immediately; `null` for timeboxed only. */
+  scoreLimit: number | null;
   /** Length of the active round, ms. */
   roundMs: number;
   /** How long the results screen stays up, ms. */
@@ -25,17 +39,45 @@ export interface MatchRules {
   countdownMs: number;
 }
 
-export const DEFAULT_MATCH_RULES: MatchRules = {
-  killLimit: 30,
+export const DEATHMATCH_RULES: MatchRules = {
+  mode: "deathmatch",
+  scoreLimit: 30,
   roundMs: 8 * 60_000,
   roundEndMs: 8_000,
   countdownMs: 5_000,
 };
 
+/** Money Run is timeboxed: the round always runs its full length. */
+export const MONEY_RUN_RULES: MatchRules = {
+  mode: "money-run",
+  scoreLimit: null,
+  roundMs: 8 * 60_000,
+  roundEndMs: 8_000,
+  countdownMs: 5_000,
+};
+
+export const DEFAULT_MATCH_RULES: MatchRules = DEATHMATCH_RULES;
+
+/** The rules a mode plays by, by default. */
+export function matchRulesFor(mode: MatchMode): MatchRules {
+  switch (mode) {
+    case "deathmatch":
+      return DEATHMATCH_RULES;
+    case "money-run":
+      return MONEY_RUN_RULES;
+    default: {
+      const unhandled: never = mode;
+      throw new Error(`Unhandled match mode: ${String(unhandled)}`);
+    }
+  }
+}
+
 export interface RoundResult {
   winner: RoundWinner;
   /** Team kills when the round ended. */
   teamScores: TeamScores;
+  /** The mode's objective score when the round ended (kills in deathmatch). */
+  objectiveScores: TeamScores;
 }
 
 export interface MatchState {
@@ -50,7 +92,10 @@ export interface MatchInput {
   /** Server clock, ms. */
   now: number;
   teamCounts: TeamCounts;
+  /** Kills per team. */
   teamScores: TeamScores;
+  /** What the round is decided on; the same object as `teamScores` in deathmatch. */
+  objectiveScores: TeamScores;
 }
 
 export interface MatchTransition {
@@ -76,11 +121,19 @@ export const initialMatchState = (): MatchState => ({
 export const canPlayRound = (counts: TeamCounts): boolean =>
   counts.blue > 0 && counts.red > 0;
 
-/** The team with more kills, or a draw. */
-export function roundWinner(scores: TeamScores): RoundWinner {
-  if (scores.blue === scores.red) return "draw";
-  return scores.blue > scores.red ? "blue" : "red";
+/**
+ * The team ahead on the objective; on a tie the team ahead on kills; else a
+ * draw. In deathmatch both scores are the kills, so this is just "more kills".
+ */
+export function roundWinner(objectiveScores: TeamScores, teamScores: TeamScores = objectiveScores): RoundWinner {
+  const lead = leader(objectiveScores) ?? leader(teamScores);
+  return lead ?? "draw";
 }
+
+const leader = (scores: TeamScores): Team | null => {
+  if (scores.blue === scores.red) return null;
+  return scores.blue > scores.red ? "blue" : "red";
+};
 
 /** Players may move around (everything but the countdown freeze). */
 export const movementAllowed = (phase: MatchPhase): boolean =>
@@ -96,7 +149,7 @@ export function stepMatch(
   input: MatchInput,
   rules: MatchRules = DEFAULT_MATCH_RULES
 ): MatchStep {
-  const { now, teamCounts, teamScores } = input;
+  const { now, teamCounts, teamScores, objectiveScores } = input;
   const playable = canPlayRound(teamCounts);
   const expired = state.phaseEndsAt !== null && now >= state.phaseEndsAt;
 
@@ -113,11 +166,14 @@ export function stepMatch(
       if (!playable) return go("warmup", null, false);
       return expired ? go("active", now + rules.roundMs, false) : stay;
     case "active": {
-      const limitReached = Math.max(teamScores.blue, teamScores.red) >= rules.killLimit;
+      const limitReached =
+        rules.scoreLimit !== null &&
+        Math.max(objectiveScores.blue, objectiveScores.red) >= rules.scoreLimit;
       if (!limitReached && !expired) return stay;
       return go("round-end", now + rules.roundEndMs, false, {
-        winner: roundWinner(teamScores),
+        winner: roundWinner(objectiveScores, teamScores),
         teamScores: { ...teamScores },
+        objectiveScores: { ...objectiveScores },
       });
     }
     case "round-end":

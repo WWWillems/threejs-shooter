@@ -1,3 +1,5 @@
+import { PLAYER_SPEED } from "@threejs-shooter/shared";
+
 /**
  * How the Local player's velocity answers input: momentum, direction- and
  * action-dependent speed, and the dodge roll. Pure state and maths on the XZ
@@ -22,7 +24,7 @@ export interface LocomotionInput {
 
 /** Metres, seconds. The player is two metres tall. */
 export const LOCOMOTION = {
-  runSpeed: 6,
+  runSpeed: PLAYER_SPEED,
   sprintSpeed: 10,
   crouchSpeed: 3.5,
   /** Standing start to run speed in 0.1 s. */

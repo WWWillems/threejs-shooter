@@ -1,8 +1,8 @@
 import {
-  DEFAULT_MATCH_RULES,
   GAME_EVENTS,
   TEAMS,
   type LeaderboardEntry,
+  type MatchMode,
   type MatchPhase,
   type MatchSnapshot,
   type RoundResult,
@@ -10,6 +10,7 @@ import {
 } from "@threejs-shooter/shared";
 import type { NetworkClient } from "../net/NetworkClient";
 import { renderTeamTable, teamTableMarkup } from "./leaderboardTable";
+import { formatObjectiveScore, objectiveHint } from "./scoreFormat";
 import "../styles/match.css";
 
 /** What the match phase does to the local player; wired up in main.ts. */
@@ -42,17 +43,21 @@ const GO_FLASH_MS = 900;
 export class MatchPhaseUi {
   private phase: MatchPhase | null = null;
   private phaseEndsAt: number | null = null;
-  private killLimit = DEFAULT_MATCH_RULES.killLimit;
+  /** The room's mode, from the first match block we see. */
+  private mode: MatchMode = "deathmatch";
   /** Latest server clock we heard, and when we heard it, to extrapolate between snapshots. */
   private serverTime = 0;
   private serverTimeAt = performance.now();
   private goFlashTimeout: number | null = null;
 
+  /** Wrapper around the clock, countdown and board, so all three hide together. */
+  private readonly root: HTMLElement;
   private readonly clockElement: HTMLElement;
   private readonly countdownElement: HTMLElement;
   private readonly boardElement: HTMLElement;
   private readonly boardTitle: HTMLElement;
   private readonly boardScore: HTMLElement;
+  private readonly boardKills: HTMLElement;
   private readonly boardFooter: HTMLElement;
 
   constructor(
@@ -60,14 +65,16 @@ export class MatchPhaseUi {
     private readonly net: NetworkClient,
     private readonly host: MatchPhaseHost
   ) {
-    this.clockElement = this.mount(container, "match-clock", "match-clock hidden");
-    this.countdownElement = this.mount(container, "match-countdown", "match-countdown hidden");
-    this.boardElement = this.mount(container, "match-board", "match-board hidden");
+    this.root = this.mount(container, "match-ui", "match-ui");
+    this.clockElement = this.mount(this.root, "match-clock", "match-clock hidden");
+    this.countdownElement = this.mount(this.root, "match-countdown", "match-countdown hidden");
+    this.boardElement = this.mount(this.root, "match-board", "match-board hidden");
     this.boardElement.innerHTML = `
       <div class="match-board-panel">
         <div class="match-board-kicker">Round over</div>
         <h1 class="match-board-title" id="match-board-title"></h1>
         <div class="match-board-score" id="match-board-score"></div>
+        <div class="match-board-kills" id="match-board-kills"></div>
         <div class="leaderboard-columns">
           ${teamTableMarkup("blue", TEAM_LABEL.blue, "match-board-body-blue")}
           ${teamTableMarkup("red", TEAM_LABEL.red, "match-board-body-red")}
@@ -76,10 +83,20 @@ export class MatchPhaseUi {
       </div>`;
     this.boardTitle = this.boardElement.querySelector("#match-board-title") as HTMLElement;
     this.boardScore = this.boardElement.querySelector("#match-board-score") as HTMLElement;
+    this.boardKills = this.boardElement.querySelector("#match-board-kills") as HTMLElement;
     this.boardFooter = this.boardElement.querySelector("#match-board-footer") as HTMLElement;
 
     this.listen();
     window.setInterval(() => this.renderClock(), 200);
+  }
+
+  /**
+   * Show or hide the round clock, countdown and board together. Snapshots
+   * reach the client before it joins, so this stays hidden while the main
+   * menu is up rather than announcing a match the player is not in yet.
+   */
+  public setVisible(visible: boolean): void {
+    this.root.classList.toggle("hidden", !visible);
   }
 
   private mount(container: HTMLElement, id: string, className: string): HTMLElement {
@@ -115,6 +132,7 @@ export class MatchPhaseUi {
     const previous = this.phase;
     this.phase = match.phase;
     this.phaseEndsAt = match.phaseEndsAt;
+    this.mode = match.mode;
 
     switch (match.phase) {
       case "warmup":
@@ -179,7 +197,7 @@ export class MatchPhaseUi {
         this.countdownElement.textContent = String(Math.max(1, seconds));
         break;
       case "active":
-        this.clockElement.textContent = `${formatClock(remaining ?? 0)} · first to ${this.killLimit}`;
+        this.clockElement.textContent = `${formatClock(remaining ?? 0)} · ${objectiveHint(this.mode)}`;
         break;
       case "round-end":
         this.clockElement.textContent = `Next round in ${seconds}`;
@@ -226,10 +244,16 @@ export class MatchPhaseUi {
     if (result) {
       this.boardTitle.textContent = WINNER_TITLE[result.winner];
       this.boardTitle.dataset.winner = result.winner;
+      const { blue, red } = result.objectiveScores;
       this.boardScore.innerHTML = `
-        <span class="team-blue">${TEAM_LABEL.blue} ${result.teamScores.blue}</span>
+        <span class="team-blue">${TEAM_LABEL.blue} ${formatObjectiveScore(this.mode, blue)}</span>
         <span class="match-board-score-separator">:</span>
-        <span class="team-red">${result.teamScores.red} ${TEAM_LABEL.red}</span>`;
+        <span class="team-red">${formatObjectiveScore(this.mode, red)} ${TEAM_LABEL.red}</span>`;
+      // In deathmatch the objective *is* the kills; elsewhere they are the tiebreak.
+      this.boardKills.textContent =
+        this.mode === "deathmatch"
+          ? ""
+          : `Kills ${result.teamScores.blue} : ${result.teamScores.red}`;
     }
     if (leaderboard) {
       this.renderBoardRows(leaderboard);

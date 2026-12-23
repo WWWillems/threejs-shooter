@@ -60,10 +60,15 @@ export class MemoryTransport implements RoomTransport {
 
 /** A fake client driving a GameRoom through the same calls the socket.io adapter makes. */
 export class MemoryClient {
+  /**
+   * `clock` stamps outgoing events like `NetworkClient.send` does. Tests that
+   * assert on position timing pass the same fake clock the room uses.
+   */
   constructor(
     readonly id: string,
     private readonly room: GameRoom,
-    private readonly transport: MemoryTransport
+    private readonly transport: MemoryTransport,
+    private readonly clock: () => number = Date.now
   ) {}
 
   connect(): this {
@@ -73,7 +78,7 @@ export class MemoryClient {
   }
 
   send<E extends ClientEventName>(event: E, payload: OutgoingPayload<E>): this {
-    const stamped = { ...payload, timestamp: Date.now() } as ClientPayload<E>;
+    const stamped = { ...payload, timestamp: this.clock() } as ClientPayload<E>;
     this.room.applyIntent(this.id, event, stamped);
     return this;
   }

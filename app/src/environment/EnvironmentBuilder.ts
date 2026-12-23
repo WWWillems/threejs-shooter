@@ -9,6 +9,8 @@ import { Tree } from "../components/Tree";
 import { addYardProp } from "../components/YardProp";
 import { Bush } from "../components/Bush";
 import { Building } from "../components/Building";
+import { batchStaticScenery } from "./StaticBatches";
+import { whenModelsReady } from "../core/models";
 import { surface } from "../core/models";
 
 const toVector3 = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
@@ -40,6 +42,7 @@ interface WallBay {
 
 /** Alternating brick/fence bays that fill `length` exactly, brick on both ends. */
 function layoutBays(length: number): WallBay[] {
+  if (length < FENCE_BAY_LENGTH + 4) return [{ kind: "brick", length }];
   const fenceBays = Math.max(
     1,
     Math.floor(length / (TARGET_BRICK_BAY_LENGTH + FENCE_BAY_LENGTH))
@@ -92,14 +95,17 @@ export class EnvironmentBuilder {
     for (const prop of this.map.props) {
       const visual = addYardProp(this.scene, prop.type, toVector3(prop.position));
       this.propVisuals.set(prop.id, visual);
+      visual.userData.staticScenery = ['shipping-container', 'sedan', 'minivan', 'minibus', 'signpost', 'tarp-crates', 'roadblock', 'concrete-wall', 'graffiti-wall', 'pallet', 'stairs', 'bank', 'trash-bag', 'oil-barrel', 'forklift', 'fence'].includes(prop.type);
       visual.rotation.y = prop.rotation;
       visual.scale.setScalar(prop.scale);
     }
+    void whenModelsReady().then(() => batchStaticScenery(this.scene));
   }
 
   private placeCars(): void {
     for (const spec of this.map.cars) {
       const car = Car.addToScene(this.scene, toVector3(spec.position));
+      car.userData.staticScenery = true;
       car.rotation.y = spec.rotation;
       car.rotation.z = spec.tiltZ;
       car.scale.setScalar(spec.scale);
@@ -112,6 +118,7 @@ export class EnvironmentBuilder {
         this.scene,
         toVector3(light.position)
       );
+      streetLight.userData.staticScenery = true;
       streetLight.scale.setScalar(light.scale);
       streetLight.rotation.y = light.rotation;
     }
@@ -124,6 +131,7 @@ export class EnvironmentBuilder {
   private placeBuildings(): void {
     for (const spec of this.map.buildings) {
       const building = new Building(spec.type, toVector3(spec.position), this.scene);
+      building.getObject3D().userData.staticScenery = true;
       building.getObject3D().rotation.y = spec.rotation;
       building.getObject3D().scale.setScalar(spec.scale);
     }
@@ -136,7 +144,8 @@ export class EnvironmentBuilder {
         toVector3(spec.position),
         spec.size,
         spec.rotation,
-        spec.id
+        spec.id,
+        true
       );
       this.crates.set(spec.id, crate);
     }
@@ -149,19 +158,21 @@ export class EnvironmentBuilder {
         this.scene,
         cone.rotation
       );
+      trafficCone.getObject3D().userData.staticScenery = true;
       trafficCone.getObject3D().scale.setScalar(cone.scale);
     }
   }
 
   private placeTrees(): void {
     for (const tree of this.map.trees) {
-      new Tree(toVector3(tree.position), this.scene, tree.rotation, tree.scale);
+      new Tree(toVector3(tree.position), this.scene, tree.rotation, tree.scale).getObject3D().userData.staticScenery = true;
     }
   }
 
   private placeBushes(): void {
     for (const bush of this.map.bushes) {
       const bushMesh = new Bush(toVector3(bush.position), this.scene, bush.rotation);
+      bushMesh.getObject3D().userData.staticScenery = true;
       bushMesh.getObject3D().scale.setScalar(bush.scale);
     }
   }
@@ -215,6 +226,7 @@ export class EnvironmentBuilder {
       applyWorldUnitUV(geometry, size);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.copy(position);
+      mesh.userData.staticScenery = true;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.scene.add(mesh);

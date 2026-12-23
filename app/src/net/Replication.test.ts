@@ -19,6 +19,7 @@ const player = (
   userId: id,
   name: id,
   team: "blue",
+  bot: false,
   status: "alive",
   hp: 100,
   position: { x, y: 1, z: 0 },
@@ -40,7 +41,13 @@ const snapshot = (
   ),
   grenades,
   clouds: [],
-  match: { phase: "active", phaseEndsAt: null, teamScores: { blue: 0, red: 0 } },
+  match: {
+    mode: "deathmatch",
+    phase: "active",
+    phaseEndsAt: null,
+    teamScores: { blue: 0, red: 0 },
+    objectiveScores: { blue: 0, red: 0 },
+  },
 });
 
 describe("Replication", () => {
@@ -82,13 +89,15 @@ describe("Replication", () => {
     expect(a.rotation).toBeCloseTo(0.5);
   });
 
-  it("clamps to the newest snapshot instead of extrapolating", () => {
+  it("holds at the first report before it and at the newest one long after it", () => {
     const r = new Replication({ interpolationDelayMs: 0 });
+    // 0.5 units per 50 ms = 10 m/s, a plausible run.
     r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
-    r.push(snapshot(2, 1050, [player("a", 10)]), 1050);
+    r.push(snapshot(2, 1050, [player("a", 0.5)]), 1050);
 
-    expect(r.sampleAtServerTime(5000).get("a")!.position.x).toBe(10);
     expect(r.sampleAtServerTime(0).get("a")!.position.x).toBe(0);
+    // Extrapolation is capped at one tick: at most 0.5 further.
+    expect(r.sampleAtServerTime(5000).get("a")!.position.x).toBeCloseTo(1);
   });
 
   it("renders interpolationDelayMs behind server time", () => {
@@ -147,13 +156,106 @@ describe("Replication", () => {
     expect(r.sampleAtServerTime(1125).get("a")!.position.x).toBeCloseTo(2.5);
   });
 
-  it("does not extrapolate past the newest report", () => {
+  it("holds a corpse until a respawn snaps the player to spawn", () => {
     const r = new Replication({ interpolationDelayMs: 0 });
-    r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
-    r.push(snapshot(2, 1050, [player("a", 10)]), 1050);
-    r.push(snapshot(3, 1100, [player("a", 10, 0, { positionAt: 1050 })]), 1100);
+    r.push(snapshot(1, 1000, [player("a", 0, 0, { status: "dead", hp: 0, positionAt: 1000 })]), 1000);
+    r.push(snapshot(2, 1050, [player("a", 10, 0, { positionAt: 1050 })]), 1050);
 
-    expect(r.sampleAtServerTime(1200).get("a")!.position.x).toBe(10);
+    const duringTransition = r.sampleAtServerTime(1025).get("a")!;
+    expect(duringTransition.position.x).toBe(0);
+    expect(duringTransition.status).toBe("dead");
+    expect(r.sampleAtServerTime(1050).get("a")).toMatchObject({
+      position: { x: 10 },
+      status: "alive",
+    });
+  });
+
+  it("still interpolates when a living player is killed", () => {
+    const r = new Replication({ interpolationDelayMs: 0 });
+    r.push(snapshot(1, 1000, [player("a", 0, 0, { positionAt: 1000 })]), 1000);
+    r.push(snapshot(2, 1050, [player("a", 10, 0, {
+      status: "dead",
+      hp: 0,
+      positionAt: 1050,
+    })]), 1050);
+
+    const duringDeath = r.sampleAtServerTime(1025).get("a")!;
+    expect(duringDeath.position.x).toBeCloseTo(5);
+    expect(duringDeath.status).toBe("dead");
+  });
+
+  describe("past the newest report", () => {
+    const run = (r: Replication) => {
+      // 0.5 units per 50 ms = 10 m/s.
+      r.push(snapshot(1, 1000, [player("a", 0, 0, { positionAt: 1000 })]), 1000);
+      r.push(snapshot(2, 1050, [player("a", 0.5, 1, { positionAt: 1050 })]), 1050);
+    };
+
+    it("keeps moving along the last velocity for up to one tick, then holds", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      run(r);
+      // A stale repeat does not add a keyframe, so the newest report stays 1050.
+      r.push(snapshot(3, 1100, [player("a", 0.5, 1, { positionAt: 1050 })]), 1100);
+
+      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBeCloseTo(0.75);
+      expect(r.sampleAtServerTime(1100).get("a")!.position.x).toBeCloseTo(1);
+      expect(r.sampleAtServerTime(1200).get("a")!.position.x).toBeCloseTo(1);
+    });
+
+    it("also extrapolates when render time passes the newest snapshot itself", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      run(r);
+      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBeCloseTo(0.75);
+    });
+
+    it("snaps rotation and pose to the newest report rather than extrapolating them", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      run(r);
+      expect(r.sampleAtServerTime(1075).get("a")!.rotation).toBe(1);
+    });
+
+    it("honours maxExtrapolationMs", () => {
+      const r = new Replication({ interpolationDelayMs: 0, maxExtrapolationMs: 0 });
+      run(r);
+      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(0.5);
+    });
+
+    it("holds with a single report", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      r.push(snapshot(1, 1000, [player("a", 3)]), 1000);
+      expect(r.sampleAtServerTime(1025).get("a")!.position.x).toBe(3);
+    });
+
+    it("holds after a teleport (respawn, round reset)", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
+      r.push(snapshot(2, 1050, [player("a", 30)]), 1050); // 600 m/s
+      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(30);
+    });
+
+    it("holds when the last two reports are too far apart to be a velocity sample", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      r.push(snapshot(1, 1000, [player("a", 0)]), 1000);
+      r.push(snapshot(2, 1300, [player("a", 0.5)]), 1300); // 300 ms dry spell
+      expect(r.sampleAtServerTime(1325).get("a")!.position.x).toBe(0.5);
+    });
+
+    it("holds a corpse and does not extrapolate across a respawn", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      r.push(snapshot(1, 1000, [player("a", 0, 0, { status: "dead", hp: 0 })]), 1000);
+      r.push(snapshot(2, 1050, [player("a", 0.5)]), 1050);
+      expect(r.sampleAtServerTime(1075).get("a")!.position.x).toBe(0.5);
+    });
+
+    it("holds grenades at the newest snapshot", () => {
+      const r = new Replication({ interpolationDelayMs: 0 });
+      const g = (x: number): GrenadeSnapshot => ({
+        id: "g1", kind: "frag", ownerId: "a", position: { x, y: 1, z: 0 },
+      });
+      r.push(snapshot(1, 1000, [player("a", 0)], [g(0)]), 1000);
+      r.push(snapshot(2, 1050, [player("a", 0)], [g(0.5)]), 1050);
+      expect(r.sampleWorldAtServerTime(1075).grenades.get("g1")!.position.x).toBe(0.5);
+    });
   });
 
   it("forgets a player's track once they leave the snapshots", () => {

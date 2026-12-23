@@ -4,6 +4,7 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   BUSH_SIZE,
+  propBoxes,
   CAR_SIZE,
   CONE_SIZE,
   SHOP_SIZE,
@@ -33,6 +34,8 @@ import { StreetLight } from "../components/StreetLight";
 import { TrafficCone } from "../components/TrafficCone";
 import { Tree } from "../components/Tree";
 import { WoodenCrate } from "../components/WoodenCrate";
+import { surface } from "../core/models";
+import { loadTextureSet } from "../core/textures";
 import { loadClientLevelDocument } from "../levelLoader";
 
 /** A spawn point in the palette: one entry per team. */
@@ -80,6 +83,41 @@ const GIZMO_MAX_RING_RADIUS = 3.5;
 const GIZMO_MIN_SIZE = 0.08;
 const GIZMO_MAX_SIZE = 2.5;
 const ORTHO_HALF_HEIGHT = 35;
+
+const THUMBNAIL_MODEL_URLS: Record<string, string> = {
+  "tire-stack": "/models/noir-tire-stack.glb",
+  "cover-panel": "/models/noir-cover-panel.glb",
+  "fire-barrel": "/models/noir-fire-barrel.glb",
+  "explosive-barrel": "/models/noir-explosive-barrel.glb",
+  "smoke-zone": "/models/noir-smoke-zone.glb",
+  "alarm-zone": "/models/noir-alarm-zone.glb",
+  "warning-light": "/models/noir-warning-light.glb",
+  "pawn-store": "/models/noir-pawn-store.glb",
+  bank: "/models/noir-bank.glb",
+  stairs: "/models/noir-stairs.glb",
+  "shipping-container": "/models/noir-shipping-container.glb",
+  sedan: "/models/noir-sedan.glb",
+  minivan: "/models/noir-minivan.glb",
+  minibus: "/models/noir-minibus.glb",
+  signpost: "/models/noir-signpost.glb",
+  "tarp-crates": "/models/noir-tarp-crates.glb",
+  roadblock: "/models/noir-roadblock.glb",
+  "concrete-wall": "/models/noir-concrete-wall.glb",
+  "graffiti-wall": "/models/noir-graffiti-wall.glb",
+  pallet: "/models/noir-pallet.glb",
+  "trash-bag": "/models/noir-trash-bag.glb",
+  "oil-barrel": "/models/noir-oil-barrel.glb",
+  forklift: "/models/noir-forklift.glb",
+  fence: "/models/noir-fence.glb",
+  car: "/models/noir-pickup.glb",
+  shop: "/models/noir-shop.glb",
+  warehouse: "/models/noir-warehouse.glb",
+  tenement: "/models/noir-tenement.glb",
+  crate: "/models/crate.glb",
+  tree: "/models/noir-pine.glb",
+  bush: "/models/noir-shrub.glb",
+  "street-light": "/models/noir-lightpole.glb",
+};
 
 const defaultTransform = (
   type: LevelObjectType,
@@ -129,7 +167,20 @@ const defaultTransform = (
     case "fence-gate":
     case "trash-bag":
     case "oil-barrel":
-    case "forklift":
+          case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
+      case "forklift":
     case "car":
     case "street-light":
     case "tree":
@@ -336,12 +387,21 @@ export class EditorApp {
       this.activeControls.enabled = !dragging;
     });
 
+    const floorMaps = loadTextureSet("weathered-concrete", {
+      repeat: this.level.groundSize,
+    });
+    for (const texture of Object.values(floorMaps)) texture.flipY = false;
     this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(this.level.groundSize, this.level.groundSize),
       new THREE.MeshStandardMaterial({
-        color: 0x252a2e,
-        roughness: 0.92,
-        metalness: 0.05,
+        map: floorMaps.basecolor,
+        normalMap: floorMaps.normal,
+        roughnessMap: floorMaps.roughness,
+        aoMap: floorMaps.ao,
+        aoMapIntensity: 0.7,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughness: 0.95,
+        metalness: 0.02,
       })
     );
     this.ground.rotation.x = -Math.PI / 2;
@@ -420,6 +480,8 @@ export class EditorApp {
   private configureCameraControls(controls: OrbitControls): void {
     controls.mouseButtons.LEFT = -1 as THREE.MOUSE;
     controls.mouseButtons.MIDDLE = THREE.MOUSE.ROTATE;
+    controls.minPolarAngle = 0;
+    controls.maxPolarAngle = Math.PI / 2;
   }
 
   private handleResize = (): void => {
@@ -754,9 +816,27 @@ export class EditorApp {
       case "oil-barrel":
         addBox(new THREE.Vector3(1, 1, 1), 0.5);
         break;
-      case "forklift":
-        addBox(new THREE.Vector3(2, 2.5, 3), 1.25);
+            case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
+      case "forklift": {
+        for (const box of propBoxes({ id: 'preview', type, position: {x:0,y:0,z:0}, rotation: 0, scale: 1 })) {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(box.max.x-box.min.x,box.max.y-box.min.y,box.max.z-box.min.z), material);
+          mesh.position.set((box.min.x+box.max.x)/2,(box.min.y+box.max.y)/2,(box.min.z+box.max.z)/2);
+          ghost.add(mesh);
+        }
         break;
+      }
       case "spawn-blue":
       case "spawn-red": {
         const spawn = new THREE.Mesh(
@@ -809,6 +889,19 @@ export class EditorApp {
       case "fence-gate":
       case "trash-bag":
       case "oil-barrel":
+            case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
       case "forklift":
         visual = addYardProp(this.scene, object.type, vector);
         visual.scale.set(scale.x, scale.y, scale.z);
@@ -823,6 +916,9 @@ export class EditorApp {
         );
         visual.position.copy(vector);
         visual.scale.copy(new THREE.Vector3(scale.x, scale.y, scale.z));
+        visual.castShadow = true;
+        visual.receiveShadow = true;
+        this.scene.add(visual);
         break;
       }
       case "shop": {
@@ -1090,6 +1186,7 @@ export class EditorApp {
     thumbnailScene.add(key);
 
     const object = await this.createThumbnailObject(type);
+    await this.waitForThumbnailTextures(object);
     thumbnailScene.add(object);
     const bounds = new THREE.Box3().setFromObject(object);
     const center = bounds.getCenter(new THREE.Vector3());
@@ -1108,34 +1205,18 @@ export class EditorApp {
     if(type === 'fence-gate') {
       const group=new THREE.Group();
       const [frame,panel]=await Promise.all([this.thumbnailLoader.loadAsync('/models/noir-lift-gate-frame.glb'),this.thumbnailLoader.loadAsync('/models/noir-lift-gate-panel.glb')]);
-      group.add(frame.scene.clone(true),panel.scene.clone(true));return group;
+      const frameModel = frame.scene.clone(true);
+      const panelModel = panel.scene.clone(true);
+      this.applyThumbnailMaterials(frameModel);
+      this.applyThumbnailMaterials(panelModel);
+      group.add(frameModel, panelModel);return group;
     }
-    const modelUrls: Partial<Record<PaletteType, string>> = {
-      "tire-stack": "/models/noir-tire-stack.glb",
-      "cover-panel": "/models/noir-cover-panel.glb",
-      "fire-barrel": "/models/noir-fire-barrel.glb",
-      "explosive-barrel": "/models/noir-explosive-barrel.glb",
-      "smoke-zone": "/models/noir-smoke-zone.glb",
-      "alarm-zone": "/models/noir-alarm-zone.glb",
-      "warning-light": "/models/noir-warning-light.glb",
-      car: "/models/noir-pickup.glb",
-      shop: "/models/noir-shop.glb",
-      warehouse: "/models/noir-warehouse.glb",
-      tenement: "/models/noir-tenement.glb",
-      crate: "/models/crate.glb",
-      tree: "/models/noir-pine.glb",
-      bush: "/models/noir-shrub.glb",
-      "trash-bag": "/models/noir-trash-bag.glb",
-      "oil-barrel": "/models/noir-oil-barrel.glb",
-      forklift: "/models/noir-forklift.glb",
-      fence: "/models/noir-fence.glb",
-      "fence-gate": "/models/noir-fence-gate.glb",
-      "street-light": "/models/noir-lightpole.glb",
-    };
-    const modelUrl = modelUrls[type];
+    const modelUrl = THUMBNAIL_MODEL_URLS[type];
     if (modelUrl) {
       const gltf = await this.thumbnailLoader.loadAsync(modelUrl);
-      return gltf.scene.clone(true);
+      const model = gltf.scene.clone(true);
+      this.applyThumbnailMaterials(model);
+      return model;
     }
 
     switch (type) {
@@ -1190,6 +1271,19 @@ export class EditorApp {
     case "fence":
       case "trash-bag":
       case "oil-barrel":
+            case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
       case "forklift":
       case "car":
       case "shop":
@@ -1207,6 +1301,59 @@ export class EditorApp {
         throw new Error(`Unhandled thumbnail type: ${String(unhandled)}`);
       }
     }
+  }
+
+  private applyThumbnailMaterials(model: THREE.Object3D): void {
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const resolve = (material: THREE.Material): THREE.Material =>
+        surface(material.name) ?? material;
+      object.material = Array.isArray(object.material)
+        ? object.material.map(resolve)
+        : resolve(object.material);
+    });
+  }
+
+  private async waitForThumbnailTextures(model: THREE.Object3D): Promise<void> {
+    const textures = new Set<THREE.Texture>();
+    model.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material];
+      for (const material of materials) {
+        if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+        for (const texture of [
+          material.map,
+          material.normalMap,
+          material.roughnessMap,
+          material.aoMap,
+          material.emissiveMap,
+        ]) {
+          if (texture) textures.add(texture);
+        }
+      }
+    });
+
+    await Promise.all(
+      [...textures].map(
+        (texture) =>
+          new Promise<void>((resolve) => {
+            const image = texture.image as HTMLImageElement | undefined;
+            if (!image || image.complete) {
+              resolve();
+              return;
+            }
+            const done = (): void => {
+              image.removeEventListener("load", done);
+              image.removeEventListener("error", done);
+              resolve();
+            };
+            image.addEventListener("load", done, { once: true });
+            image.addEventListener("error", done, { once: true });
+          })
+      )
+    );
   }
 
   private selectedEntries(): SelectionEntry[] {

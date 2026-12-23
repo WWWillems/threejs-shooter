@@ -1,5 +1,6 @@
 export { GAME_EVENTS } from "./events";
 export { TICK_RATE } from "./types";
+export { CLIENT_EVENT_NAMES, isClientEventName } from "./contract";
 export type {
   ClientEventName,
   ClientPayload,
@@ -28,6 +29,14 @@ export type {
   LeaderboardResponse,
   MatchPhaseEvent,
   MatchSnapshot,
+  MoneyBankedEvent,
+  MoneyClaimEvent,
+  MoneyDropIntent,
+  MoneyDroppedEvent,
+  MoneyExpiredEvent,
+  MoneyRunState,
+  MoneySpawnedEvent,
+  MoneyTakenEvent,
   PickupClaimEvent,
   PickupExpiredEvent,
   PickupKind,
@@ -39,6 +48,8 @@ export type {
   PlayerSnapshot,
   PlayerStatus,
   RespawnRequestEvent,
+  RoomListResponse,
+  RoomSummary,
   ServerStamped,
   Stamped,
   UserConnectionEvent,

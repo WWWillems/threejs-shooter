@@ -1,8 +1,9 @@
 import type { WeaponId } from "./sim/weapons";
 import type { CloudSnapshot, GrenadeKind, GrenadeSnapshot } from "./sim/grenade";
 import type { InteractionState } from "./sim/interactions";
-import type { Team, TeamScores } from "./sim/teams";
-import type { MatchPhase, RoundResult } from "./sim/match";
+import type { Team, TeamCounts, TeamScores } from "./sim/teams";
+import type { MatchMode, MatchPhase, RoundResult } from "./sim/match";
+import type { MoneyBagSnapshot, MoneyDropReason, MoneyRunLayout } from "./sim/moneyRun";
 
 /** Plain serializable 3D vector used by the socket protocol. */
 export interface Vec3 {
@@ -28,19 +29,33 @@ export interface ServerStamped {
 
 export type Stamped<T> = T & ServerStamped;
 
-/** Client -> server: join the game under `name`. The server picks team and spawn. */
+/**
+ * Client -> server: join room `roomId` under `name`. The server picks team
+ * and spawn. The room id is routing: the adapter uses it to find the room and
+ * answers `user:join-rejected { reason: "no-such-room" }` when there is none;
+ * the room itself never looks at it.
+ */
 export interface UserJoinedEvent extends BaseEvent {
   name: string;
+  roomId: string;
 }
 
 /** Server -> others: a player joined; where the server put them. */
-export interface UserJoinedBroadcast extends UserJoinedEvent {
+export interface UserJoinedBroadcast extends BaseEvent {
+  name: string;
   team: Team;
   position: Vec3;
   rotation: number;
 }
 
-export type JoinRejectedReason = "room-full";
+/**
+ * Client -> server: leave the game while staying connected, as when a player
+ * quits to the lobby. Removes them exactly as a dropped connection would; a
+ * later join comes back as a new player. No payload beyond the timestamp.
+ */
+export type UserLeaveIntent = BaseEvent;
+
+export type JoinRejectedReason = "room-full" | "no-such-room";
 
 /** Server -> joining client: the join intent was refused; the client is not in the game. */
 export interface UserJoinRejectedEvent {
@@ -233,6 +248,56 @@ export interface PickupExpiredEvent {
   pickupId: string;
 }
 
+// ---- Money Run -------------------------------------------------------------
+
+/** Client -> server: I'm within reach of this bag and want to carry it. */
+export interface MoneyClaimEvent extends BaseEvent {
+  bagId: string;
+}
+
+/** Client -> server: put the bag I carry down where I stand. No payload beyond the timestamp. */
+export type MoneyDropIntent = BaseEvent;
+
+/** Server -> all: a bag appeared. */
+export interface MoneySpawnedEvent {
+  bag: MoneyBagSnapshot;
+}
+
+/** Server -> all: `playerId` now carries `bagId`. */
+export interface MoneyTakenEvent {
+  bagId: string;
+  playerId: string;
+  value: number;
+}
+
+/** Server -> all: `playerId` no longer carries `bagId`; it lies at `position`. */
+export interface MoneyDroppedEvent {
+  bagId: string;
+  playerId: string;
+  position: Vec3;
+  reason: MoneyDropReason;
+}
+
+/** Server -> all: `playerId` banked `bagId` for `team`. `banked` is the new objective score. */
+export interface MoneyBankedEvent {
+  bagId: string;
+  playerId: string;
+  team: Team;
+  value: number;
+  banked: TeamScores;
+}
+
+/** Server -> all: a dropped bag is gone. */
+export interface MoneyExpiredEvent {
+  bagId: string;
+}
+
+/** The money world as a joiner needs it: where things are and what is in play. */
+export interface MoneyRunState {
+  layout: MoneyRunLayout;
+  bags: MoneyBagSnapshot[];
+}
+
 /** Last known state of one player, as tracked by the server. */
 export interface PlayerSnapshot {
   pose?: PlayerPose;
@@ -240,6 +305,11 @@ export interface PlayerSnapshot {
   userId: string;
   name: string;
   team: Team;
+  /**
+   * A room-driven bot rather than a person. Set only by the room when it
+   * adds the bot itself; no client intent can claim it. UIs tag bots with it.
+   */
+  bot: boolean;
   status: PlayerStatus;
   hp: number;
   /** Remaining damage absorption; omitted by older clients. */
@@ -256,11 +326,15 @@ export interface PlayerSnapshot {
 
 /** Where the match stands; rides along in every snapshot and full sync. */
 export interface MatchSnapshot {
+  /** What this room's rounds are decided on. Fixed for the room. */
+  mode: MatchMode;
   phase: MatchPhase;
   /** Server clock at which the phase ends; `null` in warmup. */
   phaseEndsAt: number | null;
   /** Team kills this round. */
   teamScores: TeamScores;
+  /** The mode's objective score this round: kills in deathmatch, banked money in Money Run. */
+  objectiveScores: TeamScores;
 }
 
 /**
@@ -287,6 +361,8 @@ export interface GameStateEvent {
   pickups: PickupSpec[];
   /** `result` is set while the match is in `round-end`, so a late joiner sees the board. */
   match: MatchSnapshot & { result: RoundResult | null };
+  /** Money Run rooms only: the mode's places and the bags in play. */
+  money?: MoneyRunState;
 }
 
 /** Server tick rate in Hz; one WorldSnapshot is broadcast per tick. */
@@ -304,6 +380,8 @@ export interface WorldSnapshot {
   /** Smoke and gas clouds still lingering. */
   clouds: CloudSnapshot[];
   match: MatchSnapshot;
+  /** Money Run rooms only: every bag, loose or carried. */
+  money?: MoneyBagSnapshot[];
 }
 
 /** One row of the HTTP `/leaderboard` response. */
@@ -312,16 +390,41 @@ export interface LeaderboardEntry {
   userId: string;
   name: string;
   team: Team;
+  /** See `PlayerSnapshot.bot`. */
+  bot: boolean;
   kills: number;
   deaths: number;
   score: number;
+  /** Money this player banked this round. Zero outside Money Run. */
+  banked: number;
 }
 
 export type Leaderboard = Record<string, LeaderboardEntry>;
 
-/** The HTTP `/leaderboard` response: this round's players, team totals and match phase. */
+/** The HTTP `/leaderboard/:roomId` response: this round's players, team totals and match phase. */
 export interface LeaderboardResponse {
   players: Leaderboard;
   teams: TeamScores;
   match: MatchSnapshot;
+}
+
+/**
+ * One room as the server lists it: what a client needs to pick one before
+ * joining. The id goes on `user:joined` and in the leaderboard URL.
+ */
+export interface RoomSummary {
+  id: string;
+  /** Human-readable, for the menu. */
+  name: string;
+  mode: MatchMode;
+  /** Joined players per team right now. */
+  players: TeamCounts;
+  /** Seats per team. */
+  teamSize: number;
+  phase: MatchPhase;
+}
+
+/** The HTTP `/rooms` response: every room this server runs. */
+export interface RoomListResponse {
+  rooms: RoomSummary[];
 }

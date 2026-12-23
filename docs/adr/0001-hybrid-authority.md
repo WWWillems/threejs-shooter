@@ -33,7 +33,11 @@ Split authority by what a message affects:
 - **Replication is a snapshot stream plus events.** Continuous state (players,
   grenades) goes in one `world:snapshot` per tick; discrete outcomes go as
   events (`combat:hit`, `combat:kill`, `crate:destroyed`, `grenade:exploded`,
-  …). Clients interpolate between snapshots ~100 ms behind server time.
+  …). Clients interpolate between snapshots ~100 ms behind server time. Player
+  positions are keyed on the reporting client's own sample time (mapped onto
+  the server clock), not on arrival, and are extrapolated for at most one tick
+  when a snapshot is late, so jitter shows up neither as uneven speed nor as
+  a freeze.
 - **Client bullets are cosmetic.** They render immediately for feel, stop at
   the first thing they touch, and never deal damage. The server's bullet is
   the only one that counts and is never replicated.

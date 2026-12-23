@@ -2,34 +2,69 @@ import "../styles/menu.css";
 import {
   MAX_NICKNAME_LENGTH,
   sanitizeNickname,
+  type MatchMode,
+  type RoomSummary,
 } from "@threejs-shooter/shared";
 import { renderControlsList } from "./controlsDisplay";
+import { objectiveHint } from "./scoreFormat";
 
-type MenuScreenName = "mode-select" | "nickname";
+const MENU_SCREENS = ["mode-select", "rooms", "controls", "nickname"] as const;
+
+type MenuScreenName = (typeof MENU_SCREENS)[number];
+
+/** How the next match is played: against others online, or offline against bots. */
+export type GameMode = "multiplayer" | "single-player";
+
+const MODE_TITLES: Record<GameMode, string> = {
+  multiplayer: "Multiplayer",
+  "single-player": "Single Player",
+};
+
+/** What Start Game reports: who, how, which room and how it is won. */
+export interface StartRequest {
+  nickname: string;
+  mode: GameMode;
+  /** The server room to join; `null` for single player, whose room is built in the tab. */
+  roomId: string | null;
+  /** The match mode of the chosen room. Offline it is what the tab's room is built with. */
+  matchMode: MatchMode;
+}
+
+export interface MainMenuOptions {
+  /**
+   * The rooms to list for `mode`: the game server's for Multiplayer, one
+   * offline room per match mode for Single Player.
+   */
+  fetchRooms: (mode: GameMode) => Promise<RoomSummary[]>;
+  onStart: (request: StartRequest) => void;
+}
 
 /**
- * The pre-game menu. Shows a mode-select landing screen (Single Player -
- * disabled, coming soon; Multiplayer - active) with the controls list, then
- * the nickname/Start Game step once Multiplayer is picked.
+ * The pre-game menu: a full-screen title screen over the darkened map. The
+ * landing screen lists the game modes (Multiplayer, Single Player) plus a
+ * Controls screen. Both game modes lead to a room list (the server's rooms,
+ * or the offline rooms, one per match mode), then to the nickname/Start Game
+ * step. Start Game reports the mode, the nickname and the chosen room.
  */
 export class MainMenu {
   private container: HTMLElement;
   private overlay: HTMLElement;
   private isVisible = true;
-  private onStartCallback: ((nickname: string) => void) | null = null;
+  private mode: GameMode = "multiplayer";
+  private roomId: string | null = null;
+  private roomName: string | null = null;
+  private matchMode: MatchMode = "deathmatch";
+  private readonly options: MainMenuOptions;
 
-  constructor(
-    container: HTMLElement,
-    onStartCallback?: (nickname: string) => void
-  ) {
+  constructor(container: HTMLElement, options: MainMenuOptions) {
     this.container = container;
-    if (onStartCallback) {
-      this.onStartCallback = onStartCallback;
-    }
+    this.options = options;
     this.overlay = this.createOverlay();
     this.container.appendChild(this.overlay);
 
     this.bindModeSelectScreen();
+    this.bindRoomsScreen();
+    this.bindControlsScreen();
     this.bindNicknameScreen();
   }
 
@@ -37,38 +72,66 @@ export class MainMenu {
     const overlay = document.createElement("div");
     overlay.className = "main-menu";
     overlay.innerHTML = `
-      <div class="menu-panel">
-        <div class="menu-screen menu-screen-mode-select" id="menu-screen-mode-select">
-          <div class="logo-container">
-            <img src="/logo.png" alt="Bang Bang" class="game-logo">
-          </div>
-          <div class="controls-panel">
-            <div class="controls-panel-title">Controls</div>
-            ${renderControlsList()}
-          </div>
-          <div class="mode-cards">
-            <button type="button" class="mode-card" id="mode-card-single-player" disabled>
-              <span class="mode-card-badge">Coming soon</span>
-              <span class="mode-card-title">Single Player</span>
-              <span class="mode-card-subtitle">Practice offline</span>
+      <div class="menu-frame">
+        <header class="menu-header">
+          <img src="/logo.png" alt="Bang Bang" class="game-logo">
+          <p class="menu-tagline">Isometric team shooter &middot; 5 v 5</p>
+        </header>
+
+        <div class="menu-screen" id="menu-screen-mode-select">
+          <nav class="menu-list">
+            <button type="button" class="menu-entry menu-entry-primary" id="menu-entry-multiplayer">
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Multiplayer</span>
+                <span class="menu-entry-note">Play with others online</span>
+              </span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
             </button>
-            <button type="button" class="mode-card mode-card-primary" id="mode-card-multiplayer">
-              <span class="mode-card-title">Multiplayer</span>
-              <span class="mode-card-subtitle">Play with others online</span>
+            <button type="button" class="menu-entry" id="menu-entry-single-player">
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Single Player</span>
+                <span class="menu-entry-note">Offline, 5 v 5 against bots</span>
+              </span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
             </button>
-          </div>
+            <button type="button" class="menu-entry" id="menu-entry-controls">
+              <span class="menu-entry-body">
+                <span class="menu-entry-title">Controls</span>
+                <span class="menu-entry-note">Keyboard &amp; mouse bindings</span>
+              </span>
+              <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
+            </button>
+          </nav>
         </div>
-        <div class="menu-screen menu-screen-nickname" id="menu-screen-nickname" hidden>
+
+        <div class="menu-screen" id="menu-screen-rooms" hidden>
+          <button type="button" class="menu-back-button" id="menu-rooms-back-button">&larr; Back</button>
+          <section class="menu-section">
+            <h2 class="menu-section-title">Pick a room</h2>
+            <nav class="menu-list" id="menu-room-list"></nav>
+            <p class="menu-note" id="menu-rooms-status" hidden></p>
+          </section>
+        </div>
+
+        <div class="menu-screen" id="menu-screen-controls" hidden>
+          <button type="button" class="menu-back-button" id="menu-controls-back-button">&larr; Back</button>
+          <section class="menu-section">
+            <h2 class="menu-section-title">Controls</h2>
+            ${renderControlsList()}
+          </section>
+        </div>
+
+        <div class="menu-screen" id="menu-screen-nickname" hidden>
           <button type="button" class="menu-back-button" id="menu-back-button">&larr; Back</button>
-          <div class="logo-container">
-            <img src="/logo.png" alt="Bang Bang" class="game-logo">
-          </div>
-          <div class="nickname-container">
-            <label for="nickname-input">Enter your nickname:</label>
-            <input type="text" id="nickname-input" class="nickname-input" placeholder="Your nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
-          </div>
+          <section class="menu-section">
+            <h2 class="menu-section-title" id="menu-nickname-title">Multiplayer</h2>
+            <label class="menu-field" for="nickname-input">
+              <span class="menu-field-label">Your name</span>
+              <input type="text" id="nickname-input" class="nickname-input" placeholder="Enter a nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
+            </label>
+          </section>
           <p class="menu-error" id="menu-error" role="alert" hidden></p>
-          <button type="button" id="start-button" class="start-button" disabled>START GAME</button>
+          <button type="button" id="start-button" class="start-button" disabled>Start Game</button>
         </div>
       </div>
     `;
@@ -77,46 +140,125 @@ export class MainMenu {
   }
 
   private bindModeSelectScreen(): void {
-    const multiplayerCard = document.getElementById("mode-card-multiplayer");
-    if (multiplayerCard) {
-      multiplayerCard.addEventListener(
-        "click",
-        this.showScreen.bind(this, "nickname")
-      );
+    document
+      .getElementById("menu-entry-multiplayer")
+      ?.addEventListener("click", () => this.pickMode("multiplayer"));
+    document
+      .getElementById("menu-entry-single-player")
+      ?.addEventListener("click", () => this.pickMode("single-player"));
+    document
+      .getElementById("menu-entry-controls")
+      ?.addEventListener("click", this.showScreen.bind(this, "controls"));
+  }
+
+  /** Remember the mode and list its rooms: the server's online, one per match mode offline. */
+  private pickMode(mode: GameMode): void {
+    this.mode = mode;
+    this.roomId = null;
+    this.roomName = null;
+    this.showScreen("rooms");
+    void this.loadRooms();
+  }
+
+  private bindRoomsScreen(): void {
+    document
+      .getElementById("menu-rooms-back-button")
+      ?.addEventListener("click", this.showScreen.bind(this, "mode-select"));
+  }
+
+  /** Fetch the server's rooms and list them; a failed fetch says so. */
+  private async loadRooms(): Promise<void> {
+    const list = document.getElementById("menu-room-list");
+    const status = document.getElementById("menu-rooms-status");
+    if (!list || !status) return;
+    list.replaceChildren();
+    status.textContent = "Looking for rooms…";
+    status.hidden = false;
+
+    const mode = this.mode;
+    const rooms = await this.options.fetchRooms(mode);
+    // The player may have gone back (or picked the other mode) meanwhile; don't repaint.
+    if (this.getScreen("rooms").hidden || this.mode !== mode) return;
+    if (rooms.length === 0) {
+      status.textContent = mode === "multiplayer" ? "No rooms found. Is the server up?" : "No offline rooms.";
+      return;
     }
-    // The single player card stays disabled - no listener needed until the
-    // mode ships.
+    status.hidden = true;
+    for (const room of rooms) list.appendChild(this.roomEntry(room, mode));
+  }
+
+  private roomEntry(room: RoomSummary, mode: GameMode): HTMLElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "menu-entry";
+    button.dataset.roomId = room.id;
+    button.innerHTML = `
+      <span class="menu-entry-body">
+        <span class="menu-entry-title"></span>
+        <span class="menu-entry-note"></span>
+      </span>
+      <span class="menu-entry-cue" aria-hidden="true">&rsaquo;</span>
+    `;
+    button.querySelector(".menu-entry-title")!.textContent = room.name;
+    button.querySelector(".menu-entry-note")!.textContent = roomNote(room, mode);
+    button.addEventListener("click", () => this.pickRoom(room));
+    return button;
+  }
+
+  private pickRoom(room: RoomSummary): void {
+    this.roomId = room.id;
+    this.roomName = room.name;
+    this.matchMode = room.mode;
+    this.showNickname();
+  }
+
+  private showNickname(): void {
+    const title = document.getElementById("menu-nickname-title");
+    if (title) title.textContent = this.roomName ?? MODE_TITLES[this.mode];
+    this.showScreen("nickname");
+  }
+
+  private bindControlsScreen(): void {
+    document
+      .getElementById("menu-controls-back-button")
+      ?.addEventListener("click", this.showScreen.bind(this, "mode-select"));
   }
 
   private bindNicknameScreen(): void {
-    const backButton = document.getElementById("menu-back-button");
-    if (backButton) {
-      backButton.addEventListener(
-        "click",
-        this.showScreen.bind(this, "mode-select")
-      );
-    }
+    document
+      .getElementById("menu-back-button")
+      ?.addEventListener("click", () => this.showScreen("rooms"));
 
-    const startButton = document.getElementById("start-button");
-    if (startButton) {
-      startButton.addEventListener(
-        "click",
-        this.onStartButtonClick.bind(this)
-      );
-    }
+    document
+      .getElementById("start-button")
+      ?.addEventListener("click", this.onStartButtonClick.bind(this));
 
     const nicknameInput = document.getElementById("nickname-input");
     if (nicknameInput) {
-      nicknameInput.addEventListener(
-        "input",
-        this.validateNickname.bind(this)
-      );
+      nicknameInput.addEventListener("input", this.validateNickname.bind(this));
+      nicknameInput.addEventListener("keydown", this.onNicknameKeyDown.bind(this));
     }
   }
 
+  /** Enter in the nickname field starts the game, as in any title screen. */
+  private onNicknameKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Enter") return;
+    const startButton = document.getElementById(
+      "start-button"
+    ) as HTMLButtonElement | null;
+    if (!startButton || startButton.disabled) return;
+    event.preventDefault();
+    this.onStartButtonClick();
+  }
+
   private showScreen(name: MenuScreenName): void {
-    this.getScreen("mode-select").hidden = name !== "mode-select";
-    this.getScreen("nickname").hidden = name !== "nickname";
+    for (const screen of MENU_SCREENS) {
+      this.getScreen(screen).hidden = screen !== name;
+    }
+    // Only the controls reference is wide enough to need the roomier frame.
+    this.overlay
+      .querySelector(".menu-frame")
+      ?.classList.toggle("menu-frame-wide", name === "controls");
     if (name === "nickname") {
       document.getElementById("nickname-input")?.focus();
     }
@@ -141,10 +283,12 @@ export class MainMenu {
     ) as HTMLInputElement;
     const nickname = sanitizeNickname(nicknameInput?.value);
 
-    // Call the start callback if provided
-    if (this.onStartCallback) {
-      this.onStartCallback(nickname);
-    }
+    this.options.onStart({
+      nickname,
+      mode: this.mode,
+      roomId: this.mode === "multiplayer" ? this.roomId : null,
+      matchMode: this.matchMode,
+    });
   }
 
   private validateNickname(): void {
@@ -187,6 +331,26 @@ export class MainMenu {
     if (!this.isVisible) {
       this.overlay.style.display = "flex";
       this.isVisible = true;
+    }
+  }
+}
+
+/** The second line of a room entry: occupancy online, "against bots" offline, and how it is won. */
+function roomNote(room: RoomSummary, mode: GameMode): string {
+  const objective = objectiveHint(room.mode);
+  switch (mode) {
+    case "multiplayer": {
+      const players = room.players.blue + room.players.red;
+      const seats = room.teamSize * 2;
+      const full = players >= seats;
+      const phase = room.phase === "active" ? "Round in progress" : "Waiting for players";
+      return `${players} / ${seats} players · ${full ? "Full" : phase} · ${objective}`;
+    }
+    case "single-player":
+      return `Offline, ${room.teamSize} v ${room.teamSize} against bots · ${objective}`;
+    default: {
+      const unhandled: never = mode;
+      throw new Error(`Unknown game mode: ${String(unhandled)}`);
     }
   }
 }

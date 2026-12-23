@@ -24,6 +24,7 @@
   z-index: 10;
 }
 
+.match-ui.hidden,
 .match-clock.hidden,
 .match-countdown.hidden,
 .match-board.hidden {
@@ -157,6 +158,15 @@
 
 .match-board-score-separator {
   color: var(--text-dim);
+}
+
+/* The tiebreak line under an objective score (empty in deathmatch). */
+.match-board-kills {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 1em;
 }
 
 .match-board-footer {

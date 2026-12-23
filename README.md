@@ -56,7 +56,8 @@ changing its level environment variable.
 ## Generating game textures
 
 The `generate-game-textures` skill creates tileable PBR surface materials and transparent
-decals using `gpt-image-2`. It also derives normal, roughness, height, and ambient-occlusion
+decals using GPT-Image-2.6 (`gpt-image-2.6-flare` for drafts,
+`gpt-image-2.6-sunburst` for finals). It also derives normal, roughness, height, and ambient-occlusion
 maps from the generated basecolor image.
 
 Set the OpenAI key in the root `.env` file:

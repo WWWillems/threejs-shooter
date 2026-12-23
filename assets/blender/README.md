@@ -124,3 +124,22 @@ A preserves its base rig generator; B refines the already loaded B workshop.
 Use `preview-refined-team-a.py` and `preview-team-b-professional.py` to review.
 Both exports retain nine clips and eighteen bones; A is 12,268 triangles and
 B is 14,903 triangles. The original base generator is not the final geometry.
+
+### Riverton district expansion
+
+`model-noir-district.py` builds `noir-district.blend` through Blender MCP and
+exports thirteen static GLBs: pawn-store, bank, stairs, shipping-container,
+sedan, minivan, minibus, signpost, tarp-crates, roadblock, concrete-wall,
+graffiti-wall, pallet. Each model has metre-based UVs and at most eight material
+primitives; the largest is under 4,000 triangles. Approved `dock-tarpaulin`
+PBR maps are reused by Blender and Three.js. Other surfaces reuse the existing
+brick/concrete/wood/rust maps. `noir-district-preview.png` is the asset catalogue.
+
+`shared/levels/default.json` is now a curated district, extending the procedural
+seed map. Do not regenerate that file merely to sync procedural changes: doing
+so discards the authored landmark and cover placements. New types are available
+in the editor and have shared collision in `props.ts`. Stairs have stepped
+collision volumes; automatic stair climbing and enterable buildings are not
+part of these static assets. New vehicles are parked cover, without driving AI.
+The pawn sign owns a cloned emissive material and one unshadowed light per store.
+`NightSky.ts` adds a camera-centred procedural skybox with drifting clouds/moon.

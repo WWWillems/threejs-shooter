@@ -10,6 +10,7 @@ import {
   type Team,
   type Vec3,
   type PlayerPose,
+  type PlayerStatus,
   type WeaponId,
 } from "@threejs-shooter/shared";
 import type { CollisionDetector } from "./CollisionInterface";
@@ -28,6 +29,8 @@ interface RemotePlayer {
   pose?: PlayerPose;
   /** Null until the first snapshot or join event names it. */
   team: Team | null;
+  /** Eager event status awaiting confirmation from the snapshot stream. */
+  pendingStatus: PlayerStatus | null;
 }
 
 /**
@@ -87,11 +90,15 @@ export class RemotePlayerManager {
           player.mesh.rotation.y = snapshot.rotation;
         }
         this.nameplates.setName(snapshot.id, snapshot.name);
+        this.nameplates.setBot(snapshot.id, snapshot.bot);
         this.nameplates.setHealth(snapshot.id, snapshot.hp, PLAYER_MAX_HP);
         this.setTeam(player, snapshot.team);
         if (snapshot.status === "dead") {
           this.markDead(player);
+        } else if (snapshot.position) {
+          this.standUp(player, snapshot.position, snapshot.rotation, snapshot.hp);
         }
+        player.pendingStatus = snapshot.status;
       }
     });
 
@@ -215,6 +222,7 @@ export class RemotePlayerManager {
       isDead: false,
       weaponSystem,
       team: null,
+      pendingStatus: null,
     };
     this.players.set(userId, player);
     return player;
@@ -253,12 +261,7 @@ export class RemotePlayerManager {
     if (!player || player.isDead) return;
 
     this.markDead(player);
-    this.hud.showNotification(
-      `status-${userId}`,
-      "Player Died",
-      "Player has died",
-      "💀"
-    );
+    player.pendingStatus = "dead";
   }
 
   private handleRemoteRespawn(
@@ -268,30 +271,30 @@ export class RemotePlayerManager {
     hp: number
   ): void {
     const player = this.ensurePlayer(userId);
-    const wasDead = player.isDead;
+    this.standUp(player, position, rotation, hp);
+    player.pendingStatus = "alive";
+  }
+
+  private standUp(
+    player: RemotePlayer,
+    position: Vec3,
+    rotation: number,
+    hp: number
+  ): void {
     player.isDead = false;
     player.pose = undefined;
     player.mesh.userData.crouched = false;
     setCharacterDead(player.mesh, false);
     player.weaponSystem.setDead(false);
     player.currentHealth = hp;
-    this.nameplates.setVisible(userId, true);
-    this.nameplates.setHealth(userId, hp, PLAYER_MAX_HP);
+    this.nameplates.setVisible(player.id, true);
+    this.nameplates.setHealth(player.id, hp, PLAYER_MAX_HP);
 
     // Stand back up
     player.mesh.quaternion.identity();
     player.mesh.rotation.set(0, rotation, 0);
     player.mesh.position.set(position.x, position.y, position.z);
     player.mesh.updateMatrix();
-
-    if (wasDead) {
-      this.hud.showNotification(
-        `status-${userId}`,
-        "Player Respawned",
-        "Player has respawned",
-        "🔄"
-      );
-    }
   }
 
   /**
@@ -327,8 +330,18 @@ export class RemotePlayerManager {
 
   private applyState(state: ReplicatedPlayer): void {
     const player = this.ensurePlayer(state.id);
-    if (state.status === 'dead' && !player.isDead) this.markDead(player);
-    if (player.isDead) return; // death pose is owned by the status event
+    if (player.pendingStatus !== null) {
+      if (state.status !== player.pendingStatus) return;
+      player.pendingStatus = null;
+    }
+
+    if (state.status === 'dead') {
+      if (!player.isDead) this.markDead(player);
+      return; // death pose is owned by the status event
+    }
+    if (player.isDead) {
+      this.standUp(player, state.position, state.rotation, state.hp);
+    }
     player.pose = state.pose;
     player.mesh.userData.crouched = state.pose?.crouched === true;
 
@@ -340,6 +353,7 @@ export class RemotePlayerManager {
     player.mesh.rotation.y = state.rotation;
 
     this.nameplates.setName(state.id, state.name);
+    this.nameplates.setBot(state.id, state.bot);
     this.nameplates.setHealth(state.id, state.hp, PLAYER_MAX_HP);
     if (player.team !== state.team) this.setTeam(player, state.team);
   }

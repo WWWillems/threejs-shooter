@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { GAME_EVENTS } from "./events";
+import { CLIENT_EVENT_NAMES, isClientEventName } from "./contract";
 import type {
   ClientEventName,
   ClientPayload,
@@ -13,7 +14,9 @@ import type {
   ChatMessageEvent,
   ChatMessageIntent,
   CombatHitEvent,
+  LeaderboardEntry,
   PlayerPositionEvent,
+  PlayerSnapshot,
   Stamped,
   UserJoinRejectedEvent,
   UserJoinedBroadcast,
@@ -53,6 +56,20 @@ describe("event contract", () => {
     expectTypeOf<ServerPayload<"chat:message">>().toEqualTypeOf<ChatMessageEvent>();
   });
 
+  it("snapshots and leaderboard rows carry the room-set bot flag, and no intent can set it", () => {
+    expectTypeOf<PlayerSnapshot>().toHaveProperty("bot");
+    expectTypeOf<PlayerSnapshot["bot"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<LeaderboardEntry["bot"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ClientPayload<"user:joined">>().not.toHaveProperty("bot");
+  });
+
+  it("lists every intent name once, for adapters that route by name", () => {
+    expect(new Set(CLIENT_EVENT_NAMES).size).toBe(CLIENT_EVENT_NAMES.length);
+    for (const name of CLIENT_EVENT_NAMES) expect(allEventNames).toContain(name);
+    expect(isClientEventName(GAME_EVENTS.WEAPON.SHOOT)).toBe(true);
+    expect(isClientEventName(GAME_EVENTS.WORLD.SNAPSHOT)).toBe(false);
+  });
+
   it("outgoing payloads omit the transport-added timestamp", () => {
     expectTypeOf<OutgoingPayload<"player:respawn">>().not.toHaveProperty(
       "timestamp"
@@ -68,6 +85,7 @@ describe("event contract", () => {
     const client: ClientEventName[] = [
       GAME_EVENTS.WORLD.INTERACT,
       GAME_EVENTS.USER.JOINED,
+      GAME_EVENTS.USER.LEAVE,
       GAME_EVENTS.CHAT.MESSAGE,
       GAME_EVENTS.PLAYER.POSITION,
       GAME_EVENTS.PLAYER.RESPAWN,

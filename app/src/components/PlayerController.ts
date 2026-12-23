@@ -13,9 +13,8 @@ import type { Weapon } from "./Weapon";
 import {
   GAME_EVENTS,
   GRENADE,
-  GRENADE_KINDS,
-  GRENADE_LOADOUT,
   type GrenadeKind,
+  type Inventory,
   type PlayerPose,
   type Vec3,
 } from "@threejs-shooter/shared";
@@ -55,13 +54,6 @@ export interface GrenadeInfo {
   isReady: boolean;
 }
 
-/** The spawn loadout, as a fresh mutable count per kind. */
-const startingThrowables = (): Record<GrenadeKind, number> =>
-  Object.fromEntries(GRENADE_KINDS.map((kind) => [kind, GRENADE_LOADOUT[kind].start])) as Record<
-    GrenadeKind,
-    number
-  >;
-
 /** Armor cap, mirroring the server's clamp in `GameRoom.ts` (`Math.min(50, ...)`). */
 const MAX_ARMOR = 50;
 
@@ -97,12 +89,12 @@ export class PlayerController {
   private readonly raycaster = new THREE.Raycaster();
   /** What the crosshair is on; null before the first update. */
   private aim: AimResult | null = null;
-  /** Local clock (ms) of the last grenade throw, for the client-side cooldown. */
-  private lastGrenadeThrowAt = -Infinity;
-  /** Which throwable F throws next; X cycles through the kinds we carry. */
-  private grenadeKind: GrenadeKind = "frag";
-  /** How many of each kind we carry. Client-trusted, like ammo; crates drop more. */
-  private throwables: Record<GrenadeKind, number> = startingThrowables();
+
+  /**
+   * What we carry (weapons, ammo, throwables) and the rules for using it;
+   * the shared model the bots run too. Owned by the weapon system.
+   */
+  private readonly inventory: Inventory;
 
   constructor(
     private player: THREE.Mesh,
@@ -124,6 +116,7 @@ export class PlayerController {
 
     // Store reference to this controller in player's userData
     this.player.userData.controller = this;
+    this.inventory = this.weaponSystem.inventory;
 
     // Setup input callbacks
     this.setupInputCallbacks();
@@ -403,49 +396,32 @@ export class PlayerController {
    * Get the selected grenade kind and throw cooldown state for the HUD's throwables slot.
    */
   public getGrenadeInfo(): GrenadeInfo {
-    const elapsed = (performance.now() - this.lastGrenadeThrowAt) / 1000;
-    const cooldownDuration = GRENADE.throwCooldown;
-    const cooldownRemaining = Math.max(0, cooldownDuration - elapsed);
-    const count = this.throwables[this.grenadeKind];
+    const now = performance.now();
+    const cooldownRemaining = this.inventory.grenadeCooldownRemaining(now);
+    const count = this.inventory.throwables[this.inventory.grenadeKind];
     return {
-      kind: this.grenadeKind,
+      kind: this.inventory.grenadeKind,
       count,
       cooldownRemaining,
-      cooldownDuration,
-      isReady: cooldownRemaining <= 0 && count > 0,
+      cooldownDuration: GRENADE.throwCooldown,
+      isReady: this.inventory.canThrow(now),
     };
   }
 
-  /**
-   * Select the next grenade kind we still carry, in `GRENADE_KINDS` order.
-   * With nothing left of any kind the selection stays put.
-   */
+  /** X: select the next grenade kind we still carry. */
   private cycleGrenadeKind(): void {
     if (this.isDead) return;
-    const start = GRENADE_KINDS.indexOf(this.grenadeKind);
-    for (let step = 1; step <= GRENADE_KINDS.length; step++) {
-      const kind = GRENADE_KINDS[(start + step) % GRENADE_KINDS.length];
-      if (this.throwables[kind] <= 0) continue;
-      if (kind !== this.grenadeKind) {
-        this.grenadeKind = kind;
-        sfx.play("switch");
-      }
-      return;
-    }
+    if (this.inventory.cycleGrenadeKind()) sfx.play("switch");
   }
 
-  /**
-   * Gain `amount` throwables of `kind` (a crate drop). If the selected kind
-   * had run out, switch to what we just picked up so F does something.
-   */
+  /** Gain `amount` throwables of `kind` (a crate drop). */
   public addThrowables(kind: GrenadeKind, amount: number): void {
-    this.throwables[kind] += amount;
-    if (this.throwables[this.grenadeKind] <= 0) this.grenadeKind = kind;
+    this.inventory.addThrowables(kind, amount);
   }
 
   /** Throwables carried, per kind. */
   public getThrowables(): Readonly<Record<GrenadeKind, number>> {
-    return this.throwables;
+    return this.inventory.throwables;
   }
 
   /**
@@ -547,11 +523,9 @@ export class PlayerController {
    */
   private throwGrenade(): void {
     if (this.isDead || !this.combatAllowed || this.locomotion.isRolling) return;
-    if (this.throwables[this.grenadeKind] <= 0) return;
-    const now = performance.now();
-    if (now - this.lastGrenadeThrowAt < GRENADE.throwCooldown * 1000) return;
-    this.lastGrenadeThrowAt = now;
-    this.throwables[this.grenadeKind] -= 1;
+    // Cooldown, count and the selection moving on are the inventory's rules.
+    const kind = this.inventory.throwGrenade(performance.now());
+    if (kind === null) return;
 
     // Release from chest height, just in front of the player
     const origin = this.player.position.clone();
@@ -569,13 +543,10 @@ export class PlayerController {
     direction.normalize();
 
     this.net.send(GAME_EVENTS.GRENADE.THROW, {
-      kind: this.grenadeKind,
+      kind,
       position: { x: origin.x, y: origin.y, z: origin.z },
       direction: { x: direction.x, y: direction.y, z: direction.z },
     });
-
-    // That was the last one: move on to something we can still throw.
-    if (this.throwables[this.grenadeKind] <= 0) this.cycleGrenadeKind();
   }
 
   /**
@@ -607,12 +578,8 @@ export class PlayerController {
     setCharacterDead(this.player, false);
     setCharacterCrouch(this.player, false);
     this.weaponSystem.setDead(false);
-
-    // Top throwables back up to the spawn loadout; loot picked up earlier is kept.
-    for (const kind of GRENADE_KINDS) {
-      this.throwables[kind] = Math.max(this.throwables[kind], GRENADE_LOADOUT[kind].start);
-    }
-    if (this.throwables[this.grenadeKind] <= 0) this.cycleGrenadeKind();
+    // Throwables top back up to the spawn loadout; loot picked up earlier is kept.
+    this.inventory.respawn();
 
     // Re-enable input
     this.inputManager.enableKeyboardInput();

@@ -32,6 +32,7 @@ import {
   TREE_TRUNK_SIZE,
 } from "./mapLayout";
 import { initialInteractions, interactionBoxes } from "./interactions";
+import { BANK_ZONE_RADIUS, type BankZone, type MoneyRunLayout } from "./moneyRun";
 import { PROP_TYPES, type PropSpec } from "./props";
 import { PLAYER_SIZE, SPAWN_POINTS } from "./spawnPoints";
 import { MAX_TEAM_SIZE, TEAMS, isTeam, type Team } from "./teams";
@@ -73,6 +74,28 @@ export interface LevelSpawnPoint {
   team: Team;
 }
 
+/** Where Money Run bags appear in this level. */
+export interface LevelMoneySpawn {
+  id: string;
+  position: Vec3;
+}
+
+/** Where a team banks in this level. `radius` defaults to `BANK_ZONE_RADIUS`. */
+export interface LevelBankZone {
+  team: Team;
+  position: Vec3;
+  radius?: number;
+}
+
+/**
+ * Money Run's places, authored. Optional: a level without it gets them
+ * derived from its spawn points and walkable ground at room start.
+ */
+export interface LevelMoneyRun {
+  spawns: LevelMoneySpawn[];
+  bankZones: LevelBankZone[];
+}
+
 export interface LevelDocument {
   schemaVersion: typeof LEVEL_SCHEMA_VERSION;
   id: string;
@@ -81,6 +104,7 @@ export interface LevelDocument {
   groundSize: number;
   objects: LevelObject[];
   spawnPoints: LevelSpawnPoint[];
+  moneyRun?: LevelMoneyRun;
 }
 
 export interface LevelDiagnostic {
@@ -250,6 +274,18 @@ export function levelFromMap(
       position: copyVec3(spawn.position),
       team: spawn.team,
     })),
+    ...(map.moneyRun
+      ? {
+          moneyRun: {
+            spawns: map.moneyRun.spawns.map((s) => ({ id: s.id, position: copyVec3(s.position) })),
+            bankZones: TEAMS.map((team) => ({
+              team,
+              position: copyVec3(map.moneyRun!.bankZones[team].position),
+              radius: map.moneyRun!.bankZones[team].radius,
+            })),
+          },
+        }
+      : {}),
   };
 }
 
@@ -296,6 +332,19 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
       case "fence-gate":
       case "trash-bag":
       case "oil-barrel":
+            case "pawn-store":
+      case "bank":
+      case "stairs":
+      case "shipping-container":
+      case "sedan":
+      case "minivan":
+      case "minibus":
+      case "signpost":
+      case "tarp-crates":
+      case "roadblock":
+      case "concrete-wall":
+      case "graffiti-wall":
+      case "pallet":
       case "forklift":
         props.push({ id: object.id, type: object.type, position,
           rotation: objectTransform.rotation.y,
@@ -390,7 +439,7 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
 
   if (!shop) throw new Error("A level must contain one shop");
 
-  return {
+  const map: MapLayout = {
     seed: level.seed,
     walls,
     shop,
@@ -406,6 +455,23 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
       position: copyVec3(spawn.position),
       team: spawn.team,
     })),
+  };
+  if (level.moneyRun) map.moneyRun = moneyRunFromLevel(level.moneyRun);
+  return map;
+}
+
+function moneyRunFromLevel(authored: LevelMoneyRun): MoneyRunLayout {
+  const bankZones = {} as Record<Team, BankZone>;
+  for (const zone of authored.bankZones) {
+    bankZones[zone.team] = {
+      team: zone.team,
+      position: copyVec3(zone.position),
+      radius: zone.radius ?? BANK_ZONE_RADIUS,
+    };
+  }
+  return {
+    spawns: authored.spawns.map((spawn) => ({ id: spawn.id, position: copyVec3(spawn.position) })),
+    bankZones,
   };
 }
 
@@ -693,6 +759,8 @@ export function validateLevel(
     }
   }
 
+  if (value.moneyRun !== undefined) validateMoneyRun(value.moneyRun, value.groundSize, diagnostics);
+
   if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return diagnostics;
 
   try {
@@ -718,6 +786,85 @@ export function validateLevel(
   }
 
   return diagnostics;
+}
+
+/**
+ * An authored Money Run block must be complete: at least one spawn and one
+ * bank zone per team, all on the ground. Positions overlapping collision
+ * are the derivation's problem to avoid, not the author's to prove.
+ */
+function validateMoneyRun(value: unknown, groundSize: unknown, diagnostics: LevelDiagnostic[]): void {
+  if (!isRecord(value)) {
+    diagnostics.push({ path: "moneyRun", message: "Expected a Money Run record", severity: "error" });
+    return;
+  }
+  const onGround = (position: Vec3): boolean =>
+    !isFiniteNumber(groundSize) ||
+    (Math.abs(position.x) <= groundSize / 2 && Math.abs(position.z) <= groundSize / 2);
+
+  const spawns = Array.isArray(value.spawns) ? value.spawns : [];
+  if (!Array.isArray(value.spawns) || spawns.length === 0) {
+    diagnostics.push({
+      path: "moneyRun.spawns",
+      message: "Money Run needs at least one money spawn",
+      severity: "error",
+    });
+  }
+  const spawnIds = new Set<string>();
+  spawns.forEach((spawn, index) => {
+    const path = `moneyRun.spawns[${index}]`;
+    if (!isRecord(spawn)) {
+      diagnostics.push({ path, message: "Expected a money spawn record", severity: "error" });
+      return;
+    }
+    if (typeof spawn.id !== "string" || spawn.id.trim() === "") {
+      diagnostics.push({ path: `${path}.id`, message: "Money spawn ID must be non-empty", severity: "error" });
+    } else if (spawnIds.has(spawn.id)) {
+      diagnostics.push({ path: `${path}.id`, message: `Duplicate money spawn ID "${spawn.id}"`, severity: "error" });
+    } else {
+      spawnIds.add(spawn.id);
+    }
+    if (validateVec3(spawn.position, `${path}.position`, diagnostics) && !onGround(spawn.position)) {
+      diagnostics.push({ path: `${path}.position`, message: "Money spawn is outside the playable ground", severity: "error" });
+    }
+  });
+
+  const zones = Array.isArray(value.bankZones) ? value.bankZones : [];
+  if (!Array.isArray(value.bankZones)) {
+    diagnostics.push({ path: "moneyRun.bankZones", message: "Bank zones must be an array", severity: "error" });
+  }
+  const zonesPerTeam: Record<Team, number> = { blue: 0, red: 0 };
+  zones.forEach((zone, index) => {
+    const path = `moneyRun.bankZones[${index}]`;
+    if (!isRecord(zone)) {
+      diagnostics.push({ path, message: "Expected a bank zone record", severity: "error" });
+      return;
+    }
+    if (!isTeam(zone.team)) {
+      diagnostics.push({
+        path: `${path}.team`,
+        message: `Bank zone team must be one of ${TEAMS.map((team) => `"${team}"`).join(", ")}`,
+        severity: "error",
+      });
+    } else {
+      zonesPerTeam[zone.team] += 1;
+    }
+    if (zone.radius !== undefined && (!isFiniteNumber(zone.radius) || zone.radius <= 0)) {
+      diagnostics.push({ path: `${path}.radius`, message: "Bank zone radius must be positive", severity: "error" });
+    }
+    if (validateVec3(zone.position, `${path}.position`, diagnostics) && !onGround(zone.position)) {
+      diagnostics.push({ path: `${path}.position`, message: "Bank zone is outside the playable ground", severity: "error" });
+    }
+  });
+  for (const team of TEAMS) {
+    if (zonesPerTeam[team] !== 1) {
+      diagnostics.push({
+        path: "moneyRun.bankZones",
+        message: `Money Run needs exactly one ${team} bank zone, found ${zonesPerTeam[team]}`,
+        severity: "error",
+      });
+    }
+  }
 }
 
 export function parseLevelDocument(input: unknown): LevelDocument {
@@ -751,6 +898,19 @@ export function levelObjectLabel(type: LevelObjectType): string {
     case "fence-gate": return "Chain-link gate";
     case "trash-bag": return "Trash bag";
     case "oil-barrel": return "Oil barrel";
+        case "pawn-store": return "Pawn Store";
+    case "bank": return "Bank";
+    case "stairs": return "Stairs";
+    case "shipping-container": return "Shipping Container";
+    case "sedan": return "Sedan";
+    case "minivan": return "Minivan";
+    case "minibus": return "Minibus";
+    case "signpost": return "Signpost";
+    case "tarp-crates": return "Tarp Crates";
+    case "roadblock": return "Roadblock";
+    case "concrete-wall": return "Concrete Wall";
+    case "graffiti-wall": return "Graffiti Wall";
+    case "pallet": return "Pallet";
     case "forklift": return "Forklift";
     case "wall":
       return "Wall";

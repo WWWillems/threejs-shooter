@@ -39,6 +39,9 @@ export class InputManager {
   private keyboardEnabled = true;
   private interactCallbacks: InputCallback[] = [];
   public onInteract(callback: InputCallback): void {this.interactCallbacks.push(callback);}
+  private dropMoneyCallbacks: InputCallback[] = [];
+  /** Register callback for the drop-money-bag key (B). Money Run only. */
+  public onDropMoney(callback: InputCallback): void {this.dropMoneyCallbacks.push(callback);}
   private mouseEnabled = true;
 
   constructor(private domElement: HTMLCanvasElement) {
@@ -123,6 +126,9 @@ export class InputManager {
       switch (event.code) {
         case "KeyV":
           if (!event.repeat) this.interactCallbacks.forEach(cb=>cb());
+          break;
+        case "KeyB":
+          if (!event.repeat) this.dropMoneyCallbacks.forEach(cb=>cb());
           break;
         case "KeyR":
           for (const callback of this.onReloadCallbacks) {
@@ -219,6 +225,20 @@ export class InputManager {
         this.releaseMouse();
       }
     });
+
+    // Mouse wheel cycles through available weapons while in gameplay.
+    this.domElement.addEventListener(
+      "wheel",
+      (event) => {
+        if (!this.mouseEnabled || event.deltaY === 0) return;
+        event.preventDefault();
+        const direction = event.deltaY < 0 ? -1 : -2;
+        for (const callback of this.onWeaponSwitchCallbacks) {
+          callback(direction);
+        }
+      },
+      { passive: false }
+    );
 
     // Also handle mouse leaving the window. `mouseout` bubbles from every
     // element the pointer crosses; only a null target means it left the page.

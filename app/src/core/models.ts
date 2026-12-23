@@ -17,7 +17,11 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
   const cached = materials.get(slug);
   if (cached) return cached;
   let material: THREE.MeshStandardMaterial;
-  if (slug === 'gang-charcoal-canvas' || slug === 'gang-cargo-canvas') {
+  if (slug === 'dock-tarpaulin') {
+    const maps = loadTextureSet(slug);
+    for (const texture of Object.values(maps)) texture.flipY = false;
+    material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal, roughnessMap: maps.roughness, aoMap: maps.ao, normalScale: new THREE.Vector2(.3,.3) });
+  } else if (slug === 'gang-charcoal-canvas' || slug === 'gang-cargo-canvas') {
     const maps = loadTextureSet('gang-charcoal-canvas', { repeat: 3 });
     for (const texture of Object.values(maps)) texture.flipY = false;
     material = new THREE.MeshStandardMaterial({
@@ -74,6 +78,16 @@ export function surface(name: string): THREE.MeshStandardMaterial | undefined {
     material = new THREE.MeshStandardMaterial({ map: maps.basecolor, normalMap: maps.normal,
       normalScale: new THREE.Vector2(.18, .18), roughnessMap: maps.roughness, aoMap: maps.ao,
       aoMapIntensity: .35, roughness: 1 });
+  } else if (slug === 'noir-team-a') {
+    // Unique (non-tiling) character atlas; ORM packs occlusion, roughness and metalness.
+    const base = `/textures/${slug}/${slug}`;
+    const map = loadColorTexture(`${base}_basecolor.jpg`);
+    const normalMap = loadDataTexture(`${base}_normal.jpg`);
+    const orm = loadDataTexture(`${base}_orm.jpg`);
+    for (const texture of [map, normalMap, orm]) { texture.flipY = false; texture.anisotropy = 4; }
+    // Negative Y: the baked map is V-up, glTF UVs run V-down.
+    material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, -1),
+      aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1 });
   } else if (slug === 'weathered-plaster') {
     const map = loadColorTexture('/textures/concrete/concrete_diffuse.jpg', { repeat: [3, 2] });
     const normalMap = loadDataTexture('/textures/concrete/concrete_normal.jpg', { repeat: [3, 2] });
@@ -107,4 +121,9 @@ export function attachModel(parent: THREE.Object3D, name: string, onReady?: (mod
     parent.add(model);
     onReady?.(model);
   }).catch((error: unknown) => console.error(`Could not load ${name}`, error));
+}
+
+/** Wait for currently requested static models and their attachment callbacks. */
+export async function whenModelsReady(): Promise<void> {
+  await Promise.allSettled([...sources.values()]);
 }

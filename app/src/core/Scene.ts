@@ -1,3 +1,5 @@
+import { LocalLights } from './LocalLights';
+import { addNightSky } from '../environment/NightSky';
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -38,10 +40,13 @@ export class GameScene {
   public camera: THREE.PerspectiveCamera;
   public renderer: THREE.WebGLRenderer;
   private composer: EffectComposer;
+  private localLights: LocalLights;
 
   constructor() {
     // Initialize the scene
     this.scene = new THREE.Scene();
+    addNightSky(this.scene);
+    this.localLights = new LocalLights(this.scene);
     this.scene.background = new THREE.Color(NIGHT_HORIZON_COLOR);
 
     // Exponential fog in the same colour as the horizon so distance fades to
@@ -91,7 +96,10 @@ export class GameScene {
     window.addEventListener("resize", this.onWindowResize.bind(this));
   }
 
-  public render(): void { this.composer.render(); }
+  public render(): void {
+    this.localLights.update(this.camera, performance.now());
+    this.composer.render();
+  }
 
   private onWindowResize(): void {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -112,7 +120,8 @@ export class GameScene {
 
     const moon = new THREE.DirectionalLight(MOON_COLOR, MOON_INTENSITY);
     moon.position.copy(MOON_DIRECTION);
-    moon.castShadow = true;
+    // The weak moon is fill; nearby practicals provide contact shadows.
+    moon.castShadow = false;
 
     // Configure shadow properties
     moon.shadow.mapSize.width = 2048;
