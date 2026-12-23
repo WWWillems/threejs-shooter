@@ -1,5 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import {
+  CLIENT_EVENT_NAMES,
   GAME_EVENTS,
   type ClientEventName,
   type ClientPayload,
@@ -46,17 +47,10 @@ export class SocketIOTransport implements RoomTransport {
   }
 }
 
-/** Every intent other than the join, which the adapter handles itself. */
-const ROUTED_INTENTS: readonly ClientEventName[] = [
-  GAME_EVENTS.WORLD.INTERACT,
-  GAME_EVENTS.CHAT.MESSAGE,
-  GAME_EVENTS.PLAYER.POSITION,
-  GAME_EVENTS.PLAYER.RESPAWN,
-  GAME_EVENTS.WEAPON.SHOOT,
-  GAME_EVENTS.WEAPON.SWITCH,
-  GAME_EVENTS.PICKUP.CLAIM,
-  GAME_EVENTS.GRENADE.THROW,
-];
+/** Every intent other than joining and leaving, which the adapter handles itself. */
+const ROUTED_INTENTS: readonly ClientEventName[] = CLIENT_EVENT_NAMES.filter(
+  (name) => name !== GAME_EVENTS.USER.JOINED && name !== GAME_EVENTS.USER.LEAVE
+);
 
 /**
  * Wire socket.io connection lifecycle and inbound events into the rooms.
