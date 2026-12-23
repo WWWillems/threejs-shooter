@@ -4,12 +4,17 @@
  */
 
 const API = "https://api.openai.com/v1";
-export const MODEL = "gpt-image-2";
+
+/** Flare is the fast model for low-quality drafts, Sunburst the detailed one for finals and mask edits. */
+export const MODELS = {
+  draft: "gpt-image-2.6-flare",
+  final: "gpt-image-2.6-sunburst",
+};
 
 /** USD per 1M tokens. Approximate; override via env if pricing changes. */
 const PRICE = {
-  outPerM: Number(process.env.GGT_PRICE_OUT_PER_M ?? 40),
-  inImagePerM: Number(process.env.GGT_PRICE_IN_IMAGE_PER_M ?? 10),
+  outPerM: Number(process.env.GGT_PRICE_OUT_PER_M ?? 30),
+  inImagePerM: Number(process.env.GGT_PRICE_IN_IMAGE_PER_M ?? 8),
   inTextPerM: Number(process.env.GGT_PRICE_IN_TEXT_PER_M ?? 5),
 };
 
@@ -71,6 +76,7 @@ function toResult(json, requestId) {
 /**
  * @param {object} p
  * @param {string} p.apiKey
+ * @param {string} p.model one of MODELS
  * @param {string} p.prompt
  * @param {string} p.size e.g. "1024x1024"
  * @param {"low"|"medium"|"high"} p.quality
@@ -78,9 +84,9 @@ function toResult(json, requestId) {
  * @param {"transparent"|"opaque"} [p.background]
  * @param {CallBudget} p.budget
  */
-export async function generateImage({ apiKey, prompt, size, quality, n = 1, background, budget }) {
+export async function generateImage({ apiKey, model, prompt, size, quality, n = 1, background, budget }) {
   budget.take("generate");
-  const body = { model: MODEL, prompt, size, quality, n, output_format: "png" };
+  const body = { model, prompt, size, quality, n, output_format: "png" };
   if (background) body.background = background;
   const { json, requestId } = await request(
     "/images/generations",
@@ -96,6 +102,7 @@ export async function generateImage({ apiKey, prompt, size, quality, n = 1, back
  *
  * @param {object} p
  * @param {string} p.apiKey
+ * @param {string} p.model one of MODELS
  * @param {string} p.prompt
  * @param {{name:string,type:string,data:Buffer}[]} p.images
  * @param {Buffer} [p.mask] RGBA PNG, alpha 0 where the model may paint
@@ -108,6 +115,7 @@ export async function generateImage({ apiKey, prompt, size, quality, n = 1, back
  */
 export async function editImage({
   apiKey,
+  model,
   prompt,
   images,
   mask,
@@ -120,7 +128,7 @@ export async function editImage({
 }) {
   budget.take(label);
   const form = new FormData();
-  form.append("model", MODEL);
+  form.append("model", model);
   form.append("prompt", prompt);
   form.append("size", size);
   form.append("quality", quality);

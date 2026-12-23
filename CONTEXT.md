@@ -399,7 +399,7 @@ foe.
 **Texture set.** One surface material as files the game and Blender both
 read: `app/public/textures/<slug>/<slug>_{basecolor,roughness,ao}.jpg` and
 `<slug>_{normal,height}.png`, plus a `<slug>.texture.json` sidecar recording
-how it was made. The basecolor is generated (gpt-image-2, via the
+how it was made. The basecolor is generated (GPT-Image-2.6, via the
 `generate-game-textures` skill); the other maps are derived from it, never
 generated separately, so they always line up. Tileable by contract. The
 basecolor is a lighting-neutral mid-tone albedo (how the material looks in

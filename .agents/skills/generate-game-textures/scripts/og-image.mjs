@@ -3,7 +3,7 @@
  * One-off promotional Open Graph hero image for "Bang bang".
  *
  * This is NOT one of the skill's two supported kinds (material/decal) — it
- * (ab)uses the same gpt-image-2 client and call-budget guard from ./lib to
+ * (ab)uses the same OpenAI image client and call-budget guard from ./lib to
  * produce a single wide key-art banner, then composites the game's real
  * logo on top with sharp. Do not extend generate.mjs's kind system for
  * this; it stays a standalone script.
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { loadApiKey, REPO_ROOT, SKILL_DIR } from "./lib/env.mjs";
-import { CallBudget, MODEL, editImage, formatUsage, mimeFor } from "./lib/openai.mjs";
+import { CallBudget, MODELS, editImage, formatUsage, mimeFor } from "./lib/openai.mjs";
 
 const USAGE = `usage: og-image.mjs [--draft | --final] [options]
 
@@ -58,6 +58,7 @@ if (a.draft && a.final) {
 const scratchDir = join(SKILL_DIR, "out", "og-image");
 const mode = a.final ? "final" : "draft";
 const quality = mode === "final" ? "high" : "low";
+const model = MODELS[mode];
 const variants = mode === "final" ? 1 : Math.max(1, Number(a.variants) || 2);
 const budget = new CallBudget(Math.max(1, Number(a["max-calls"]) || 4));
 
@@ -83,7 +84,7 @@ const refs = a.lock
   : [{ name: "mockup-001.png", type: mimeFor(mockupPath), data: readFileSync(mockupPath) }];
 const prompt = a.lock ? `${PROMPT}${LOCK_PROMPT_SUFFIX}` : PROMPT;
 
-console.log(`${MODEL} · og-image · ${mode} · ${SIZE} · quality ${quality} · variants ${variants}`);
+console.log(`${model} · og-image · ${mode} · ${SIZE} · quality ${quality} · variants ${variants}`);
 console.log(`refs: ${refs.map((r) => r.name).join(", ")}`);
 console.log(`prompt:\n${prompt}\n`);
 
@@ -201,6 +202,7 @@ mkdirSync(scratchDir, { recursive: true });
 
 const result = await editImage({
   apiKey,
+  model,
   prompt,
   images: refs,
   size: SIZE,

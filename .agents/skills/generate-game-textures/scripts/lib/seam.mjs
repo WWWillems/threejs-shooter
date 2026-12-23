@@ -71,13 +71,16 @@ export async function offsetHalf(buf) {
     .toBuffer();
 }
 
+/** Width in pixels of the repainted cross along an edge of length `size`. */
+const crossWidth = (size) => Math.max(16, Math.round(size * 0.06));
+
 /**
  * RGBA PNG mask: opaque everywhere except a transparent cross through the
  * centre (the API repaints transparent pixels only).
  */
-export async function seamMask(width, height, fraction = 0.06) {
-  const bw = Math.max(16, Math.round(width * fraction));
-  const bh = Math.max(16, Math.round(height * fraction));
+export async function seamMask(width, height) {
+  const bw = crossWidth(width);
+  const bh = crossWidth(height);
   const x0 = Math.floor(width / 2 - bw / 2);
   const x1 = x0 + bw;
   const y0 = Math.floor(height / 2 - bh / 2);
@@ -89,6 +92,34 @@ export async function seamMask(width, height, fraction = 0.06) {
     }
   }
   return sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer();
+}
+
+/**
+ * Take only the centre cross from `repaired` and keep `shifted` everywhere
+ * else. The mask is guidance to the model, not a guarantee: GPT-Image-2.6
+ * redraws the whole image, which can break the outer edges that already tile.
+ * The cross fades out inside the mask, so no pixel outside it changes.
+ */
+export async function blendRepair(shifted, repaired) {
+  const { data: base, info } = await sharp(shifted).removeAlpha().toColourspace("srgb").raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const paint = await sharp(repaired).resize(width, height, { fit: "fill" }).removeAlpha().toColourspace("srgb").raw().toBuffer();
+  // 1 over the middle half of the band, down to 0 at the mask's edge.
+  const weight = (pos, size) => {
+    const half = crossWidth(size) / 2;
+    return Math.min(1, Math.max(0, (half - Math.abs(pos + 0.5 - size / 2)) / (half / 2)));
+  };
+  const out = Buffer.from(base);
+  for (let y = 0; y < height; y++) {
+    const wy = weight(y, height);
+    for (let x = 0; x < width; x++) {
+      const t = Math.max(wy, weight(x, width));
+      if (t === 0) continue;
+      const i = (y * width + x) * 3;
+      for (let c = 0; c < 3; c++) out[i + c] = Math.round(base[i + c] * (1 - t) + paint[i + c] * t);
+    }
+  }
+  return sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer();
 }
 
 /** 2x2 repeat preview, downscaled so the whole thing fits in `maxSize`. */

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate a game texture with gpt-image-2.
+ * Generate a game texture with GPT-Image-2.6 (Flare for drafts, Sunburst for finals).
  *
  *   node generate.mjs --slug <slug> --prompt "<what the surface is>" [--kind material|decal]
  *        [--draft | --final] [--size 1024x1024] [--variants N]
@@ -20,9 +20,9 @@ import { basename, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { loadApiKey, REPO_ROOT, SKILL_DIR } from "./lib/env.mjs";
-import { CallBudget, MODEL, editImage, formatUsage, generateImage, mimeFor } from "./lib/openai.mjs";
+import { CallBudget, MODELS, editImage, formatUsage, generateImage, mimeFor } from "./lib/openai.mjs";
 import { REPAIR_PROMPT, buildPrompt } from "./lib/prompts.mjs";
-import { offsetHalf, seamMask, seamScore, tileCheck } from "./lib/seam.mjs";
+import { blendRepair, offsetHalf, seamMask, seamScore, tileCheck } from "./lib/seam.mjs";
 import { measureAlbedoMean, normalizeAlbedo } from "./lib/albedo.mjs";
 import {
   DERIVE_ARG_OPTIONS,
@@ -92,6 +92,7 @@ if (a.draft && a.final) fail("choose --draft or --final, not both");
 const kind = /** @type {"material"|"decal"} */ (a.kind);
 const mode = a.final ? "final" : "draft";
 const quality = mode === "final" ? "high" : "low";
+const model = MODELS[mode];
 const variants = mode === "final" ? 1 : Math.max(1, Number(a.variants) || 1);
 const seamThreshold = Number(a["seam-threshold"]);
 const budget = new CallBudget(Math.max(1, Number(a["max-calls"]) || 4));
@@ -126,7 +127,7 @@ const scratchDir = join(SKILL_DIR, "out", a.slug);
 const finalDir = kind === "material" ? join(outRoot, "app", "public", "textures", a.slug) : join(outRoot, "app", "public", "decals");
 const rel = (p) => relative(outRoot, p);
 
-console.log(`${MODEL} · ${kind} · ${mode} · ${a.size} · quality ${quality} · variants ${variants}`);
+console.log(`${model} · ${kind} · ${mode} · ${a.size} · quality ${quality} · variants ${variants}`);
 console.log(`refs: ${refs.length ? refs.map((r) => r.name).join(", ") : "none (images.generate)"}`);
 console.log(`prompt:\n${fullPrompt}\n`);
 
@@ -139,7 +140,7 @@ const apiKey = loadApiKey();
 const requests = [];
 
 async function produce(n) {
-  const common = { apiKey, prompt: fullPrompt, size: a.size, quality, n, budget };
+  const common = { apiKey, model, prompt: fullPrompt, size: a.size, quality, n, budget };
   if (kind === "decal") common.background = "transparent";
   const result = refs.length ? await editImage({ ...common, images: refs, label: "reference" }) : await generateImage(common);
   requests.push({ step: refs.length ? "edit" : "generate", requestId: result.requestId, usage: result.usage });
@@ -182,6 +183,7 @@ if (kind === "material") {
     const mask = await seamMask(w, h);
     const repaired = await editImage({
       apiKey,
+      model,
       prompt: REPAIR_PROMPT,
       images: [{ name: "tile.png", type: "image/png", data: shifted }],
       mask,
@@ -192,7 +194,7 @@ if (kind === "material") {
     });
     requests.push({ step: "repair", requestId: repaired.requestId, usage: repaired.usage });
     console.log(`repair ok · request ${repaired.requestId} · ${formatUsage(repaired.usage)}`);
-    image = repaired.images[0];
+    image = await blendRepair(shifted, repaired.images[0]);
     const after = await seamScore(image);
     seam.after = after.ratio;
     seam.repaired = true;
@@ -237,7 +239,7 @@ const sidecarPath = join(finalDir, `${a.slug}.texture.json`);
 const sidecar = {
   slug: a.slug,
   kind,
-  model: MODEL,
+  model,
   createdAt: new Date().toISOString(),
   size: a.size,
   quality,
