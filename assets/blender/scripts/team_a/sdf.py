@@ -120,8 +120,9 @@ def _hash(i, j, k, seed):
 
 
 def noise(x, y, z, seed=0):
-    """Smooth value noise in -1..1."""
+    """Gradient noise in about -1..1, sampled on a rotated lattice so no axis shows through."""
     x, y, z = np.broadcast_arrays(np.asarray(x, F), np.asarray(y, F), np.asarray(z, F))
+    x, y, z = (F(.36) * x + F(.48) * y - F(.80) * z + F(.37), F(-.80) * x + F(.60) * y + F(.61), F(.48) * x + F(.64) * y + F(.60) * z + F(.13))
     fi = [np.floor(v) for v in (x, y, z)]
     f = [v - q for v, q in zip((x, y, z), fi)]
     i, j, k = [q.astype(np.int32) for q in fi]
@@ -130,8 +131,10 @@ def noise(x, y, z, seed=0):
     for a in (0, 1):
         for b in (0, 1):
             for c in (0, 1):
-                out = out + _hash(i + a, j + b, k + c, seed) * (u if a else 1 - u) * (v if b else 1 - v) * (w if c else 1 - w)
-    return out
+                h = (_hash(i + a, j + b, k + c, seed) * F(32767.5) + F(32767.5)).astype(np.int32)
+                g = ((h & 15) - F(7.5)) * (f[0] - a) + ((h >> 4 & 15) - F(7.5)) * (f[1] - b) + ((h >> 8 & 15) - F(7.5)) * (f[2] - c)
+                out = out + g * (u if a else 1 - u) * (v if b else 1 - v) * (w if c else 1 - w)
+    return np.clip(out * F(.26), -1, 1)
 
 
 def fbm(x, y, z, seed=0, octaves=4):
@@ -144,7 +147,7 @@ def fbm(x, y, z, seed=0, octaves=4):
 
 def crease(v):
     """Turns smooth noise into cloth folds: soft ridges with tight valleys."""
-    return 1 - 2 * np.sqrt(np.abs(v) + .02)
+    return 1 - 2 * (v * v + .0016) ** .25
 
 
 def groove(d, width):

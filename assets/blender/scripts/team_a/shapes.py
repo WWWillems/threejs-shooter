@@ -44,7 +44,7 @@ def cloth(x, y, z, base, wear, seed, dust=.35):
     mottled = fbm(x * 60, y * 60, z * 60, seed + 9, 3)
     tone = 1 + broad * .34 + mottled * .30 + fibre * .13
     c = base * tone[..., None]
-    c = mix(c, base * 1.6 + rgb(9, 7, 5), np.clip(wear, 0, 1) * .55)
+    c = mix(c, base * 1.6 + rgb(8, 7, 6), np.clip(wear, 0, 1) * .55)
     c = mix(c, base * .42, np.clip(-wear, 0, 1) * .6)
     return mix(c, rgb(92, 82, 70), dust * smooth(.18, .62, broad + mottled * .5) * .35)
 
@@ -63,7 +63,7 @@ COAT_W = profile([(.44, .335), (.55, .315), (.70, .275), (.90, .222), (1.04, .18
                   (1.44, .198), (1.50, .155), (1.56, .096), (1.62, .080)], .02)
 COAT_F = profile([(.44, .225), (.70, .195), (.90, .172), (1.05, .158), (1.15, .156), (1.33, .164), (1.43, .150), (1.51, .116), (1.58, .085)], .02)
 COAT_B = profile([(.44, .235), (.70, .205), (.90, .172), (1.05, .148), (1.15, .142), (1.33, .152), (1.43, .140), (1.51, .108), (1.58, .085)], .02)
-LAPEL = [(.04, 1.10), (.128, 1.16), (.150, 1.27), (.196, 1.405), (.156, 1.432), (.168, 1.470), (.128, 1.540), (.04, 1.58)]
+LAPEL = [(.02, 1.10), (.128, 1.16), (.150, 1.27), (.196, 1.405), (.156, 1.432), (.168, 1.470), (.128, 1.540), (.04, 1.58)]
 HEM = .465
 BUTTONS = [(.170, 1.115), (.182, .985), (.196, .850)]
 CUFF0, CUFF1 = .628, .716
@@ -74,7 +74,7 @@ def sleeve_folds(ax, y, z, sx):
     env = .55 * bump(ax, .27, .06) + 1.0 * bump(ax, ELBOW, .085) + .7 * bump(ax, .612, .035) + .22
     n = noise(ax * 21 + np.sin(a) * 1.3, np.cos(a) * 1.5 + sx * 7, np.sin(a) * 1.5, 11)
     m = noise(ax * 40 - np.cos(a) * 1.6, np.cos(a) * 2 + sx * 3, np.sin(a) * 2, 12)
-    return (crease(n) * .0085 + crease(m) * .003) * env * smooth(.20, .27, ax) * (1 - .8 * smooth(.62, .64, ax))
+    return (crease(n) * .0075 + crease(m) * .0022) * env * smooth(.20, .27, ax) * (1 - .8 * smooth(.62, .64, ax))
 
 
 def coat_body(x, y, z, fine):
@@ -90,7 +90,7 @@ def coat_body(x, y, z, fine):
     d = d - crease(n) * .0045 * smooth(1.0, 1.1, y) * smooth(1.50, 1.42, y)
     gather = np.sin(th * 24 + noise(x * 9, 0, z * 9, 5) * 2)
     d = d - gather * .0013 * bump(y, 1.10, .075) * ~front
-    d = smin(d, capsule(ax, y, z, (.05, 1.512, .004), (SHOULDER, ARM_Y - .004, 0), .058, .076), .075)
+    d = smin(d, capsule(ax, y, z, (.05, 1.512, .004), (SHOULDER, ARM_Y - .004, 0), .058, .070), .070)
     return d
 
 
@@ -107,7 +107,7 @@ def coat(x, y, z, fine=False):
     ax, sx = np.abs(x), np.sign(x)
     body = coat_body(x, y, z, fine)
     outer = body
-    slv = smin(capsule(ax, y, z, (SHOULDER - .02, ARM_Y, 0), (ELBOW, ARM_Y, 0), .083, .069),
+    slv = smin(capsule(ax, y, z, (SHOULDER - .02, ARM_Y, 0), (ELBOW, ARM_Y, 0), .077, .069),
                capsule(ax, y, z, (ELBOW, ARM_Y, 0), (CUFF1 + .06, ARM_Y, 0), .069, .065), .02)
     slv = slv - sleeve_folds(ax, y, z, sx)
     cuff = np.maximum(length(y - ARM_Y, z) - .0735 - .002 * noise(ax * 30, y * 20, z * 20 + sx, 8), np.abs(ax - (CUFF0 + CUFF1) / 2) - .044)
@@ -136,16 +136,16 @@ def coat(x, y, z, fine=False):
     zz = z - .010
     r = length(ax, zz * .94)
     want = .088 + .30 * np.clip(y - 1.50, 0, .2) + .7 * np.clip(y - 1.55, 0, .2) ** 2 + .004 * noise(x * 14, y * 14, z * 14, 31)
-    top = 1.650 - .022 * smooth(.02, -.10, z)
+    top = 1.640 - .018 * smooth(.02, -.10, z)
     col = smax(np.abs(r - want) - .0075, np.maximum(y - top, 1.49 - y), .006)
     col = smax(col, np.where(z < .02, .044 + .62 * np.clip(y - 1.515, 0, 1) - ax, -1), .006)
     d = smin(d, col, .014)
 
-    for bx, by in BUTTONS:
-        d = np.minimum(d, np.where(z < 0, np.maximum(length(ax - bx, y - by) - .0125, outer - .0075), 1))
-    d = np.minimum(d, np.where(z > 0, np.maximum(length(ax - .122, y - 1.180) - .0125, outer - .0165), 1))
     if fine:
         d = d + coat_detail(x, y, z, ax, outer, lap, belt, flap, r)
+        for bx, by in BUTTONS:
+            d = np.minimum(d, np.where(z < 0, np.maximum(length(ax - bx, y - by) - .0125, outer - .0045), 1))
+        d = np.minimum(d, np.where(z > 0, np.maximum(length(ax - .122, y - 1.180) - .0125, outer - .0125), 1))
     return d
 
 
@@ -175,7 +175,7 @@ def coat_detail(x, y, z, ax, outer, lap, belt, flap, r):
     e = e - .0007 * stitches(np.arctan2(z, y - ARM_Y) * .07, np.where(ax > .3, ax - CUFF1 + .012, 1), .007, .0011)
     e = e - .0007 * stitches(x + z, y - HEM - .022, .007, .0011)
     # Crumpled, heavy wool: medium wrinkles, small creases and a twill nap.
-    e = e - .0016 * crease(fbm(x * 26, y * 20, z * 26, 41, 2)) - .0006 * crease(noise(x * 85, y * 70, z * 85, 43))
+    e = e - .0011 * crease(fbm(x * 26, y * 20, z * 26, 41, 2)) - .0004 * crease(noise(x * 85, y * 70, z * 85, 43))
     e = e - .00030 * noise(x * 330, y * 330, z * 330, 44) - .00025 * noise(x * 150 + y * 90, y * 60 - x * 40, z * 150, 45)
     return e
 
@@ -184,9 +184,9 @@ def coat_paint(x, y, z, wear):
     ax = np.abs(x)
     outer = coat_body(x, y, z, False)
     lap, belt, flap = coat_layers(ax, y, z)
-    c = cloth(x, y, z, rgb(55, 52, 51), wear, 51, .2)
+    c = cloth(x, y, z, rgb(61, 60, 61), wear, 51, .14)
     c = mix(c, c * .78, smooth(.002, -.002, np.minimum(np.minimum(lap, belt), flap)) * .7)
-    c = mix(c, rgb(68, 58, 50), smooth(.75, .46, y) * (.25 + .5 * fbm(x * 12, y * 12, z * 12, 53, 3).clip(0, 1)) * .6)
+    c = mix(c, rgb(71, 64, 57), smooth(.75, .46, y) * (.25 + .5 * fbm(x * 12, y * 12, z * 12, 53, 3).clip(0, 1)) * .6)
     c = mix(c, c * .45, ((outer < -.0085) & (y < 1.09) & (ax < .4)) * .8)           # lining
     rough = .86 + .08 * noise(x * 40, y * 40, z * 40, 55) - .16 * np.clip(wear, 0, 1)
     metal = np.zeros_like(x)
@@ -241,8 +241,8 @@ PELVIS_B = profile([(.86, .125), (.95, .130), (1.05, .115), (1.10, .112)])
 
 
 def trousers_paint(x, y, z, wear):
-    c = cloth(x, y, z, rgb(54, 49, 46), wear, 71, .22)
-    c = mix(c, rgb(70, 60, 51), smooth(.45, .16, y) * .45)
+    c = cloth(x, y, z, rgb(58, 55, 52), wear, 71, .16)
+    c = mix(c, rgb(75, 66, 56), smooth(.45, .16, y) * .45)
     return c, .88 + .06 * noise(x * 40, y * 40, z * 40, 72), np.zeros_like(x)
 
 
@@ -250,9 +250,9 @@ def trousers_paint(x, y, z, wear):
 TORSO_W = profile([(1.02, .160), (1.15, .160), (1.32, .172), (1.44, .150), (1.52, .092), (1.60, .070)])
 TORSO_F = profile([(1.02, .130), (1.15, .134), (1.32, .143), (1.44, .122), (1.50, .096), (1.54, .078), (1.60, .070)])
 TORSO_B = profile([(1.02, .06), (1.60, .06)])
-COLLAR = [(.006, 1.548), (.020, 1.520), (.055, 1.468), (.083, 1.515), (.078, 1.575), (.045, 1.578)]
-KNOT = [(.0, 1.553), (.019, 1.550), (.0125, 1.505), (.0, 1.503)]
-BLADE = [(.0, 1.510), (.0115, 1.508), (.027, 1.25), (.0, 1.23)]
+COLLAR = [(.008, 1.552), (.022, 1.520), (.053, 1.468), (.080, 1.512), (.074, 1.570), (.045, 1.575)]
+KNOT = [(-.03, 1.553), (.019, 1.551), (.0125, 1.505), (-.03, 1.503)]
+BLADE = [(-.03, 1.512), (.0115, 1.512), (.026, 1.25), (-.03, 1.24)]
 
 
 def knit(x, y):
@@ -288,43 +288,54 @@ def waistcoat(x, y, z, fine=False):
 
 def waistcoat_paint(x, y, z, wear):
     k = knit(x, y)
-    c = cloth(x, y, z, rgb(58, 54, 51), wear * .6, 85, .15)
+    c = cloth(x, y, z, rgb(64, 60, 57), wear * .6, 85, .15)
     c = c * (.55 + .55 * np.clip(k, 0, 1.2))[..., None]
     return c, np.full_like(x, .95), np.zeros_like(x)
 
 
+def bib(x, y, z):
+    return loft(x, y, z, TORSO_W, TORSO_F, TORSO_B) + .009
+
+
 def shirt(x, y, z, fine=False):
     ax = np.abs(x)
-    base = loft(x, y, z, TORSO_W, TORSO_F, TORSO_B) + .009
-    d = np.maximum(np.maximum(base, z + .02), np.maximum(1.28 - y, np.maximum(y - 1.555, vee(ax, y) - .012)))
-    d = d - .002 * crease(noise(x * 22, y * 15, 0, 91))
-    band = smax(np.abs(length(x, (z - .008) * .96) - .069) - .004, np.maximum(1.52 - y, y - 1.582 - .20 * np.clip(z, -.07, 0)), .004)
-    d = np.minimum(d, band)
-    wing = smax(np.abs(base - .010 - .10 * np.clip(y - 1.50, 0, .1)) - .0045, polygon(ax, y, COLLAR), .003)
-    d = np.minimum(d, np.where(z < 0, wing, 1))
-    blade = smax(base - .009 + 2.4 * ax * ax * 6, polygon(ax, y, BLADE), .004)
-    knot = smax(base - .021 + 40 * ax * ax, polygon(ax, y, KNOT), .006)
-    tie = np.where(z < 0, np.minimum(blade, knot), 1)
-    d = np.minimum(d, tie)
+    d = bib(x, y, z) - .0022 * crease(noise(x * 22, y * 15, 0, 91))
+    d = np.maximum(np.maximum(d, z + .03), np.maximum(1.28 - y, np.maximum(y - 1.55, vee(ax, y) - .012)))
     if fine:
-        on = tie < d + .002
-        d = d - .00012 * noise(x * 330, y * 330, z * 330, 92)
-        d = d - .0005 * crease(noise(x * 70, y * 50, z * 70, 93))
-        d = d - .0005 * stitches(x + y, np.where(on, 1, polygon(ax, y, COLLAR) + .005), .0045, .0009)
-        d = d + .0012 * groove(np.where(on, polygon(ax, y, KNOT) - .001, 1), .0015)
+        d = d - .0006 * crease(noise(x * 60, y * 45, z * 60, 93)) - .00012 * noise(x * 330, y * 330, z * 330, 92)
     return d
 
 
-def tie_mask(x, y):
+def shirt_collar(x, y, z, fine=False):
     ax = np.abs(x)
-    return smooth(.0015, -.0005, np.minimum(polygon(ax, y, BLADE), polygon(ax, y, KNOT)))
+    band = smax(np.abs(length(x, (z - .008) * .96) - .0665) - .0035, np.maximum(1.515 - y, y - 1.574 - .16 * np.clip(z, -.07, .05)), .003)
+    wing = smax(np.abs(z + .8306 - .108 * ax - .4916 * y) / 1.12 - .0042, polygon(ax, y, COLLAR), .003)
+    d = np.minimum(band, np.where(z < 0, wing, 1))
+    if fine:
+        d = d - .0006 * stitches(x + y, polygon(ax, y, COLLAR) + .005, .0055, .0011) * (z < 0)
+        d = d - .0004 * crease(noise(x * 70, y * 50, z * 70, 94)) - .00012 * noise(x * 330, y * 330, z * 330, 92)
+    return d
+
+
+def tie(x, y, z, fine=False):
+    ax = np.abs(x)
+    base = bib(x, y, z)
+    blade = smax(np.maximum(base - .0085 + 9 * ax * ax, -base - .012), polygon(ax, y, BLADE), .004)
+    knot = smax(np.maximum(base - .021 + 30 * ax * ax, -base - .012), polygon(ax, y, KNOT), .006)
+    d = np.minimum(blade, knot)
+    if fine:
+        d = d - .0005 * crease(noise(x * 60, y * 35, 0, 97)) - .00025 * np.sin((x + y) * 2 * np.pi / .007)
+        d = d + .0010 * groove(y - 1.504, .0012)
+    return d
 
 
 def shirt_paint(x, y, z, wear):
-    c = cloth(x, y, z, rgb(178, 168, 150), wear * .3, 95, .25)
-    t = tie_mask(x, y) * (z < -.05)
-    c = mix(c, cloth(x, y, z, rgb(40, 38, 40), wear, 96, .1) * (1 + .18 * np.sin((x + y) * 2 * np.pi / .012))[..., None], t)
-    return c, .86 - .24 * t, np.zeros_like(x)
+    return cloth(x, y, z, rgb(170, 160, 142), wear * .3, 95, .25), np.full_like(x, .86), np.zeros_like(x)
+
+
+def tie_paint(x, y, z, wear):
+    c = cloth(x, y, z, rgb(38, 36, 38), wear, 96, .1) * (1 + .22 * np.sin((x + y) * 2 * np.pi / .012))[..., None]
+    return c, np.full_like(x, .60), np.zeros_like(x)
 
 
 # ------------------------------------------------------------ belt & pouches
@@ -452,7 +463,7 @@ def head_paint(x, y, z, wear):
     base = rgb(186, 132, 103) * (1 + .10 * fbm(x * 45, y * 45, z * 45, 121, 3) + .05 * noise(x * 500, y * 500, z * 500, 122))[..., None]
     ruddy = bump(ax, .044, .018) * bump(y, 1.690, .015) + bump(ax, 0, .014) * bump(y, 1.688, .012) + (ax > .072) * .6
     c = mix(base, rgb(176, 98, 78), np.clip(ruddy, 0, 1) * .38 * (f | (ax > .07)))
-    c = mix(c, rgb(120, 78, 62), bump(ax, .0315, .020) * bump(y, 1.7130, .012) * f * .55)
+    c = mix(c, rgb(132, 86, 68), bump(ax, .0315, .018) * bump(y, 1.7090, .009) * f * .4)
     # Short beard along the jaw, moustache and chin.
     jaw = smooth(1.690, 1.668, y - .22 * np.clip(ax - .02, 0, 1) - .10 * np.clip(z + .02, -.03, .05)) * smooth(1.585, 1.606, y) * smooth(.022, -.012, z)
     clear = np.maximum(smooth(.0045, .0015, np.abs(y - 1.6530) - .0028) * smooth(.026, .021, ax), bump(ax, .043, .010) * bump(y, 1.676, .010) * .7)
@@ -516,7 +527,7 @@ def hat_paint(x, y, z, wear):
     c, s = np.cos(-.075), np.sin(-.075)
     yy, zz = y - HAT[1], z - HAT[2]
     y2, z2 = HAT[1] + yy * c - zz * s, yy * s + zz * c
-    col = cloth(x, y, z, rgb(42, 40, 39), wear, 137, .25)
+    col = cloth(x, y, z, rgb(49, 47, 47), wear, 137, .18)
     crown = loft(x, y2, z2, CROWN_W, CROWN_D, CROWN_D)
     b = smooth(.0175, .0160, np.abs(y2 - 1.806)) * smooth(.012, .008, crown)
     b = np.maximum(b, box(x, y2, z2, (-.0950, 1.806, -.006), (.007, .0125, .026), .004) < .0025)
@@ -615,7 +626,7 @@ def hand_sdf(H, outward):
         skin = mix(skin, rgb(120, 74, 58), np.clip(-wear, 0, 1) * .7)
         tips = np.min([length(x - f[-1][0], y - f[-1][1], z - f[-1][2]) for f in H['fingers'] + [H['thumb']]], axis=0)
         skin = mix(skin, rgb(188, 112, 90), smooth(.020, .006, tips) * .4)
-        lea = leather(x, y, z, rgb(45, 39, 36), wear, 146, rgb(112, 88, 70))
+        lea = leather(x, y, z, rgb(54, 47, 43), wear, 146, rgb(112, 88, 70))
         lea = mix(lea, rgb(33, 29, 27), smooth(.002, -.001, plates(x, y, z)) * .6)
         return mix(skin, lea, glove), .60 * (1 - glove) + glove * (.56 - .14 * np.clip(wear, 0, 1)), np.zeros_like(x)
     return sdf, paint
@@ -643,15 +654,17 @@ def boot(x, y, z, fine=False):
     d = upper - .0022 * smooth(.002, -.001, cap) * (y < .11)
     rand = smax(np.abs(upper - .003) - .003, np.maximum(y - .062, .02 - y), .003)
     heel = smax(upper - .0024, np.maximum(y - .118 + .25 * ax, .040 - z), .003)
-    d = np.minimum(np.minimum(d, heel), np.where(z < -.03, 1, rand))
+    d = np.minimum(d, np.where(z < -.03, 1, rand))
+    if fine:
+        d = np.minimum(d, heel)
     collar = smax(upper - .0050, np.abs(y - .218) - .010, .005)
     d = np.minimum(d, collar)
     d = smax(d, y - .230, .006)
     out = polygon(x, z, SOLE)
     welt = smax(out - .0035, np.abs(y - .0335) - .0050, .003)
-    sole = smax(out - .0010, np.maximum(y - .032, np.where((z > -.012) & (z < .022), .012, .0) - y), .003)
+    sole = smax(out - .0010, np.maximum(y - .032, -y), .003)
     lug = np.abs(np.mod(z / .019, 1) - .5) * 2
-    sole = sole + .0032 * smooth(.35, .15, lug) * smooth(.020, .013, y) * smooth(-.012, .0, out)
+    sole = sole + (.0030 if fine else 0) * smooth(.35, .15, lug) * smooth(.020, .013, y) * smooth(-.012, .0, out)
     d = np.minimum(np.minimum(smax(d, .030 - y, .003), welt), sole)
     laces, eyelet = lacing(x, y, z, upper)
     d = np.minimum(d, laces)
@@ -685,7 +698,7 @@ def lacing(x, y, z, upper):
 
 def boot_paint(x, y, z, wear):
     upper = boot_upper(x, y, z)
-    c = leather(x, y, z, rgb(56, 43, 35), wear, 157, rgb(118, 88, 64))
+    c = leather(x, y, z, rgb(60, 47, 39), wear, 157, rgb(98, 76, 58))
     laces, eyelet = lacing(x, y, z, upper)
     c = mix(c, rgb(38, 32, 28), smooth(.0010, .0, laces))
     m = smooth(.0050, .0044, eyelet) * smooth(.0025, .0032, eyelet)
@@ -693,7 +706,7 @@ def boot_paint(x, y, z, wear):
     s = smooth(.040, .037, y)
     c = mix(c, rgb(44, 37, 32) * (1 + .4 * fbm(x * 60, y * 60, z * 60, 158, 3))[..., None], s)
     c = mix(c, rgb(86, 72, 58), smooth(.075, .0, y) * smooth(-.15, .35, fbm(x * 35, y * 35, z * 35, 159, 3)) * .55)
-    return c, .50 + .32 * s - .12 * np.clip(wear, 0, 1) + .10 * noise(x * 50, y * 50, z * 50, 160), m * .8
+    return c, .62 + .22 * s - .12 * np.clip(wear, 0, 1) + .10 * noise(x * 50, y * 50, z * 50, 160), m * .8
 
 
 # ------------------------------------------------------------------ catalogue
@@ -720,7 +733,9 @@ def parts():
         Part('coat', coat, coat_paint, (-.74, .44, -.27), (.74, 1.70, .28), 6200),
         Part('trousers', trousers, trousers_paint, (-.26, .13, -.16), (.26, 1.10, .17), 1600),
         Part('waistcoat', waistcoat, waistcoat_paint, (-.19, 1.05, -.17), (.19, 1.54, .01), 400, .004, 1.3),
-        Part('shirt', shirt, shirt_paint, (-.12, 1.24, -.16), (.12, 1.61, .09), 900, .0025, 1.5),
+Part('shirt', shirt, shirt_paint, (-.12, 1.26, -.16), (.12, 1.57, .0), 160, .003, 1.3),
+        Part('shirt collar', shirt_collar, shirt_paint, (-.10, 1.45, -.13), (.10, 1.60, .09), 420, .002, 1.4),
+        Part('tie', tie, tie_paint, (-.04, 1.22, -.17), (.04, 1.57, -.04), 220, .002, 1.4),
         Part('belt', belt, belt_paint, (-.19, .97, -.18), (.19, 1.12, .15), 1400, .0025, 1.35),
         Part('head', head, head_paint, (-.10, 1.49, -.14), (.10, 1.86, .13), 2300, .0025, 2.0),
         Part('hat', hat, hat_paint, (-.19, 1.74, -.21), (.19, 1.95, .23), 1200, .003, 1.2),
