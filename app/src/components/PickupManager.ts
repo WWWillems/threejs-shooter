@@ -176,6 +176,14 @@ export class PickupManager {
     if (playSound) sfx.play("pickup:spawn", position);
   }
 
+  /** Whether there is something to pick up right at a place, such as in a stash. */
+  public liesAt({ x, z }: { x: number; z: number }): boolean {
+    return [...this.serverPickups.values()].some((pickup) => {
+      const { position } = pickup.getMesh();
+      return Math.hypot(position.x - x, position.z - z) < 0.5;
+    });
+  }
+
   private removeServerPickup(pickupId: string): void {
     const pickup = this.serverPickups.get(pickupId);
     if (!pickup) return;

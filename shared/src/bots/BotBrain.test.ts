@@ -203,6 +203,81 @@ describe("BotBrain toolkit", () => {
   });
 });
 
+describe("a bot and the things it walks past", () => {
+  const GATE: PropSpec = { id: "gate", type: "fence-gate", position: vec3(0, 0, 0), rotation: 0, scale: 1 };
+  const ALARM: PropSpec = { id: "alarm", type: "alarm-zone", position: vec3(1.8, 0, 0), rotation: 0, scale: 1, team: "red" };
+  const WALLS: MapLayout["walls"] = [
+    { id: "wall-w", box: aabbFromCenterSize(vec3(-16.1, 1.25, 0), vec3(28, 2.5, 0.5)) },
+    { id: "wall-e", box: aabbFromCenterSize(vec3(16.1, 1.25, 0), vec3(28, 2.5, 0.5)) },
+  ];
+  /** Something the bot wants, on the far side. */
+  const lure = (z = 8): PickupSpec => ({ id: "p-hp", kind: "health", position: vec3(0, 0.5, z), amount: 50 });
+
+  /** Send a lone blue bot across the middle, past whatever is there. */
+  function cross(props: PropSpec[], profile: Partial<BotProfile>) {
+    const world = soloBot(yard(props, WALLS), profile);
+    world.room.players.get(world.id)!.hp = 20;
+    world.addPickup(lure());
+    let rang = false, crouched = false;
+    const states = world.room.interactions.states;
+    world.run(12, () => {
+      rang ||= (states.get("alarm")?.active ?? 0) > 0;
+      crouched ||= world.room.players.get(world.id)!.pose?.crouched ?? false;
+    });
+    expect(world.room.pickups.has("p-hp")).toBe(false);
+    return { rang, crouched, states };
+  }
+
+  it("creeps past an alarm if it is patient, and sets it off if it is not", () => {
+    const beside = { ...ALARM, position: vec3(2.4, 0, 0) };
+    expect(cross([beside], { stealth: 1 })).toMatchObject({ rang: false, crouched: true });
+    expect(cross([beside], { stealth: 0 }).rang).toBe(true);
+  });
+
+  it("switches an alarm to its own side in passing", () => {
+    const { states } = cross([{ ...ALARM, position: vec3(1, 0, 0) }], { stealth: 1 });
+    expect(states.get("alarm")!.team).toBe("blue");
+  });
+
+  it("leaves a gate alone while an alarm holds it shut, and gets through later", () => {
+    const world = soloBot(yard([GATE], WALLS));
+    world.room.players.get(world.id)!.hp = 20;
+    world.addPickup(lure());
+    const gate = world.room.interactions.states.get("gate")!;
+    gate.active = 5;
+    world.run(4.5, () => expect(world.room.players.get(world.id)!.position!.z).toBeLessThan(0));
+    let through = false;
+    world.run(40, () => (through ||= world.room.players.get(world.id)!.position!.z > 2));
+    expect(through).toBe(true);
+  });
+
+  it("shuts the gate behind it when it is chased", () => {
+    const { id, brain, room, run, addPickup } = soloBot(yard([GATE], WALLS));
+    room.players.get(id)!.hp = 20;
+    addPickup(lure(16));
+    const gate = room.interactions.states.get("gate")!;
+    // Whatever it is up to, as far as its hands are concerned somebody is after it.
+    Object.defineProperty(brain, "state", { get: () => "retreat", set: () => undefined });
+    let through = false, shut = false;
+    run(3, () => {
+      through ||= room.players.get(id)!.position!.z > 2.5;
+      shut ||= through && !gate.targetOpen;
+    });
+    expect([through, shut]).toEqual([true, true]);
+  });
+
+  it("runs an errand to a stash that has something for it", () => {
+    const { room, run, brain } = soloBot(yard([{ id: "stash", type: "stash", position: vec3(-22, 0, -22), rotation: 0, scale: 1 }]));
+    run(2 * DT);
+    const [stashed] = room.pickups.keys();
+    expect(room.pickups.get(stashed)!.stash).toBe("stash");
+    run(60);
+    expect(room.pickups.has(stashed)).toBe(false);
+    // The three everybody starts with, and what was in the case.
+    expect(brain.inventory.slots.length).toBeGreaterThan(3);
+  });
+});
+
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** A person on blue, moved by hand, against one red bot. */

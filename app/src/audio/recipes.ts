@@ -8,6 +8,7 @@ export type SfxKind =
   | "shot:rocket" | "shot:flamethrower" | "shot:precision" | "shot:arc"
   | "world:alarm"
   | "world:gate"
+  | "world:switch"
   | "world:smoke"
   | "shot:pistol"
   | "shot:rifle"
@@ -209,6 +210,10 @@ export function synthesize(ctx: AudioContext, kind: SfxKind, out: AudioNode, whe
       noise(ctx,out,when,{filter:"bandpass",frequency:380,duration:.9,gain:.14});
       thump(ctx,out,when,85,60,.8,.12);
       return .9;
+    case "world:switch":
+      noise(ctx,out,when,{filter:"bandpass",frequency:2400,duration:.03,gain:.3});
+      tone(ctx,out,when+.05,{type:"triangle",frequency:520,frequencyEnd:780,duration:.12,gain:.08});
+      return .2;
     case "world:smoke":
       return noise(ctx,out,when,{filter:"highpass",frequency:1300,duration:.9,gain:.13});
     case "shot:pistol": {

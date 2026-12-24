@@ -89,6 +89,31 @@ describe("what each player is told", () => {
     expect(latest("ann").spotted).toEqual([]);
   });
 
+  it("shows a whole team whoever sets off their alarm, wall or no wall, until it is over", () => {
+    room = new GameRoom(transport, { clock: () => now, seed: 1, matchRules: RULES, map: { ...map, props: [
+      { id: "alarm", type: "alarm-zone", position: vec3(-20, 0, -10), rotation: 0, scale: 1, team: "blue" },
+    ] } });
+    ["ann", "rob", "bea", "ray"].forEach(join);
+    tick(2);
+    put("ann", vec3(0, 1, 10));
+    put("bea", vec3(-20, 1, 10));
+    put("ray", vec3(0, 1, -10));
+    put("rob", vec3(-20, 1, -15));
+    tick();
+    expect(latest("ann").spotted ?? []).toEqual([]);
+    put("rob", vec3(-20, 1, -12));
+    tick();
+    for (const viewer of ["ann", "bea"]) expect(latest(viewer).spotted).toEqual([{ id: "rob", x: -20, z: -12 }]);
+    expect(latest("ray").spotted ?? []).toEqual([]);
+    // On the minimap; not where to aim through the wall.
+    expect(told("ann", "rob").position).toBeUndefined();
+    put("rob", vec3(-10, 1, -15));
+    tick(80);
+    expect(latest("ann").spotted).toEqual([{ id: "rob", x: -10, z: -15 }]);
+    tick(25);
+    expect(latest("ann").spotted ?? []).toEqual([]);
+  });
+
   it("lets an unseen enemy be heard, roughly and only nearby", () => {
     put("ann", vec3(0, 1, 6));
     put("bea", vec3(0, 1, 60));

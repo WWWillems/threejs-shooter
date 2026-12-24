@@ -519,6 +519,11 @@ export class HUD {
         border-left-color: var(--accent);
       }
 
+      .notification.alarm {
+        border-left-color: var(--accent);
+      }
+
+      .notification.alarm.bad,
       .notification.team-kill {
         border-left-color: var(--danger);
       }

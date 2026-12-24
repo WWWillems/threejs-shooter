@@ -4,7 +4,7 @@ import { GROUND_SIZE } from "./mapLayout";
 import type { Rng } from "./rng";
 import { vec3 } from "./vec3";
 import { GRENADE_KINDS, GRENADE_LOADOUT } from "./grenade";
-import { WEAPON_IDS, WEAPONS } from "./weapons";
+import { LOOT_WEAPON_IDS, WEAPON_IDS, WEAPONS } from "./weapons";
 
 /** Rules for server-owned pickups. Clients only render what they are told. */
 
@@ -22,6 +22,10 @@ export const PICKUP_HEIGHT = 0.5;
 const PICKUP_FOOTPRINT: Vec3 = vec3(1, 1, 1);
 /** Keep random spawns at least this far from any player. */
 const PICKUP_PLAYER_CLEARANCE = 10;
+/** Seconds until an emptied stash is full again. */
+export const STASH_REFILL_SECONDS = 40;
+/** How high above the foot of a stash its contents float: over the open lid. */
+export const STASH_HEIGHT = 0.95;
 /** Chance a destroyed crate drops something. */
 export const CRATE_DROP_CHANCE = 0.5;
 
@@ -88,6 +92,13 @@ export function rollCrateDrop(rng: Rng, id: string, position: Vec3): PickupSpec 
     weaponId,
     amount: WEAPONS[weaponId].ammoPickup,
   };
+}
+
+/** What a stash holds: a weapon nobody starts with, or a full vest. Worth breaking in for. */
+export function rollStash(rng: Rng, id: string, position: Vec3): PickupSpec {
+  if (rng.next() < 0.3) return { id, kind: "armor", position, amount: 50 };
+  const weaponId = LOOT_WEAPON_IDS[rng.int(LOOT_WEAPON_IDS.length)];
+  return { id, kind: "weapon", position, weaponId, amount: WEAPONS[weaponId].ammoPickup };
 }
 
 /**

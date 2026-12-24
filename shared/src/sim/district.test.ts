@@ -4,7 +4,9 @@ import { parseLevelDocument, mapFromLevel } from './level';
 import { propBoxes } from './props';
 import { aabbContains, aabbIntersects } from './aabb';
 import { crateBox, movementOnlyColliders, pavementOf, solidColliders } from './mapLayout';
+import { gatePanel, initialInteractions } from './interactions';
 import { NavGrid } from './navGrid';
+import { isWithinPickupReach } from './pickups';
 import { KERB_HEIGHT } from './pavement';
 import type { MapLayout } from './mapLayout';
 const level = JSON.parse(readFileSync(new URL('../../levels/default.json', import.meta.url), 'utf8'));
@@ -152,6 +154,63 @@ describe('Riverton as a playing field', () => {
     for (const team of ['blue', 'red'] as const) {
       const own = map.spawnPoints.filter(s => s.team === team), other = map.spawnPoints.filter(s => s.team !== team);
       for (const { position } of own) expect(other.some(s => s.position.x === -position.x && s.position.z === -position.z)).toBe(true);
+    }
+  });
+
+  it('gives both teams the same gates, alarms, stash and smoke', () => {
+    const fixtures = map.props.filter(({ type }) => ['fence-gate', 'alarm-zone', 'stash', 'smoke-zone'].includes(type));
+    expect(new Set(fixtures.map(({ type }) => type)).size).toBe(4);
+    const swapped = (id: string) => id.replace(/^(blue|red)-/, (_, team) => team === 'blue' ? 'red-' : 'blue-');
+    for (const { id, type, position, scale, team, gates } of fixtures) {
+      const other = map.props.find(p => p.id === swapped(id))!;
+      expect(other, id).toMatchObject({ type, scale });
+      expect(other.position.x, id).toBeCloseTo(-position.x);
+      expect(other.position.z, id).toBeCloseTo(-position.z);
+      if (type !== 'alarm-zone') continue;
+      expect(id.startsWith(`${team}-`)).toBe(true);
+      expect(other.team).not.toBe(team);
+      expect(other.gates).toEqual(gates?.map(swapped));
+    }
+  });
+
+  it('shuts nobody in or out while the alarms hold every gate', () => {
+    const grid = NavGrid.forMap(map);
+    const gates = map.props.filter(({ type }) => type === 'fence-gate');
+    for (const gate of gates) grid.setProp(gate, { ...initialInteractions([gate])[0], active: 5 });
+    const places = map.props.filter(({ type }) => type === 'stash').map(({ position }) => position);
+    for (const { position } of map.spawnPoints) for (const place of places)
+      expect(grid.findPath(position, place), `${JSON.stringify(position)} -> ${JSON.stringify(place)}`).not.toBeNull();
+  });
+
+  it('has no pockets that look like a place to stand but cannot be walked to', () => {
+    const grid = NavGrid.forMap(map);
+    for (const { id, type } of map.props) if (type === 'fence-gate') grid.clearDynamic(id);
+    const start = map.spawnPoints[0].position;
+    const floor: string[] = [];
+    for (let cz = 0; cz < grid.depth; cz++) for (let cx = 0; cx < grid.width; cx++) {
+      if (grid.isBlocked(cx, cz)) continue;
+      // Only next to something else can a cell be cut off.
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => !grid.isBlocked(cx + dx, cz + dz))) continue;
+      const { x, y, z } = grid.toWorld({ cx, cz });
+      if (!grid.findPath(start, { x, y, z })) floor.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+    expect(floor).toEqual([]);
+  });
+
+  it('has room to stand within reach of every stash', () => {
+    const grid = NavGrid.forMap(map);
+    for (const { id, type, position } of map.props) {
+      if (type !== 'stash') continue;
+      const [place] = grid.findPath(map.spawnPoints[0].position, position)!.slice(-1);
+      expect(isWithinPickupReach(place, position), id).toBe(true);
+    }
+  });
+
+  it('lets every gate go up and down clear of everything else', () => {
+    const solids = [...solidColliders(map).map(({ box, tag }) => ({ id: tag.id, box })), ...movementOnlyColliders(map), ...map.crates.map(crate => ({ id: crate.id, box: crateBox(crate) }))];
+    for (const gate of map.props.filter(({ type }) => type === 'fence-gate')) {
+      const ways = [0, 1].flatMap(open => gatePanel(gate, { ...initialInteractions([gate])[0], open }));
+      expect(solids.filter(({ id, box }) => !id.startsWith(gate.id) && ways.some(way => aabbIntersects(way, box))).map(({ id }) => id), gate.id).toEqual([]);
     }
   });
 

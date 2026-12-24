@@ -416,6 +416,28 @@ button.active kbd {
   border-color: currentColor;
 }
 
+.inspector-alarm {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.inspector-gates {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.inspector-gates label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspector-gates input,
+.inspector-alarm input {
+  width: auto;
+  margin: 0;
+}
+
 /* ---------- Selection list ---------- */
 
 .selection-list {

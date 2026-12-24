@@ -8,7 +8,8 @@ import {
   solidColliders,
   type MapLayout,
 } from "./mapLayout";
-import { initialInteractions, interactionBoxes } from "./interactions";
+import { gatePanel, gatePosts, initialInteractions, interactionBoxes, type InteractionState } from "./interactions";
+import type { PropSpec } from "./props";
 import type { Rng } from "./rng";
 import { PLAYER_SIZE } from "./spawnPoints";
 import { vec3 } from "./vec3";
@@ -21,6 +22,8 @@ const BODY_MIN_Y = 0.05;
 const BODY_MAX_Y = PLAYER_SIZE.y - 0.05;
 /** How far (in cells) to look for walkable ground around a blocked point. */
 const NEAREST_SEARCH_CELLS = 8;
+/** What a closed gate costs a route per cell of its depth, in cells: opening it takes time and makes noise. */
+const GATE_TOLL = 4;
 
 export interface NavCell {
   cx: number;
@@ -49,6 +52,9 @@ export class NavGrid {
   private readonly dynamicCount: Uint16Array;
   /** Which cells each dynamic id currently marks, to unmark on change. */
   private readonly dynamicCells = new Map<string, number[]>();
+  /** The same for the panels of closed gates: nobody can stand there, but a route may lead through. */
+  private readonly gateCount: Uint16Array;
+  private readonly gateCells = new Map<string, number[]>();
   /** Height of the ground, metres; never blocks, kerbs are stepped over. */
   private ground: (x: number, z: number) => number = () => 0;
 
@@ -66,6 +72,7 @@ export class NavGrid {
     this.depth = Math.max(1, Math.ceil((maxZ - minZ) / cellSize));
     this.staticBlocked = new Uint8Array(this.width * this.depth);
     this.dynamicCount = new Uint16Array(this.width * this.depth);
+    this.gateCount = new Uint16Array(this.width * this.depth);
   }
 
   /**
@@ -94,7 +101,7 @@ export class NavGrid {
     const props = new Map(map.props.map((p) => [p.id, p]));
     for (const state of initialInteractions(map.props)) {
       const prop = props.get(state.id);
-      if (prop) grid.setDynamic(state.id, interactionBoxes(prop, state));
+      if (prop) grid.setProp(prop, state);
     }
     return grid;
   }
@@ -133,25 +140,36 @@ export class NavGrid {
 
   /**
    * Replace the boxes marked under `id`. An empty list unmarks it (a
-   * destroyed crate, a lifted gate).
+   * destroyed crate, a broken stack of tyres).
    */
   setDynamic(id: string, boxes: readonly AABB[]): void {
     this.clearDynamic(id);
-    const cells: number[] = [];
-    for (const box of boxes) {
-      this.forEachCoveredCell(box, (index) => {
-        this.dynamicCount[index] += 1;
-        cells.push(index);
-      });
-    }
-    if (cells.length > 0) this.dynamicCells.set(id, cells);
+    this.mark(id, boxes, this.dynamicCells, this.dynamicCount);
+  }
+
+  /** Mark an interactive prop as it is now. Anybody can open a gate, so routes lead through it unless an alarm holds it shut. */
+  setProp(prop: PropSpec, state: InteractionState): void {
+    if (prop.type !== "fence-gate" || state.active > 0) return this.setDynamic(prop.id, interactionBoxes(prop, state));
+    this.setDynamic(prop.id, gatePosts(prop));
+    this.mark(prop.id, gatePanel(prop, state), this.gateCells, this.gateCount);
   }
 
   clearDynamic(id: string): void {
-    const cells = this.dynamicCells.get(id);
-    if (!cells) return;
-    for (const index of cells) this.dynamicCount[index] -= 1;
-    this.dynamicCells.delete(id);
+    for (const [marked, count] of [[this.dynamicCells, this.dynamicCount], [this.gateCells, this.gateCount]] as const) {
+      for (const index of marked.get(id) ?? []) count[index] -= 1;
+      marked.delete(id);
+    }
+  }
+
+  private mark(id: string, boxes: readonly AABB[], marked: Map<string, number[]>, count: Uint16Array): void {
+    const cells: number[] = [];
+    for (const box of boxes) {
+      this.forEachCoveredCell(box, (index) => {
+        count[index] += 1;
+        cells.push(index);
+      });
+    }
+    if (cells.length > 0) marked.set(id, cells);
   }
 
   private forEachCoveredCell(box: AABB, visit: (index: number) => void): void {
@@ -189,7 +207,14 @@ export class NavGrid {
   isBlocked(cx: number, cz: number): boolean {
     if (!this.inBounds(cx, cz)) return true;
     const index = cz * this.width + cx;
-    return this.staticBlocked[index] === 1 || this.dynamicCount[index] > 0;
+    return this.staticBlocked[index] === 1 || this.dynamicCount[index] > 0 || this.gateCount[index] > 0;
+  }
+
+  /** Whether nothing but a closed gate is in the way there. */
+  private isGate(cx: number, cz: number): boolean {
+    if (!this.inBounds(cx, cz)) return false;
+    const index = cz * this.width + cx;
+    return this.gateCount[index] > 0 && this.staticBlocked[index] === 0 && this.dynamicCount[index] === 0;
   }
 
   toCell(position: Vec3): NavCell {
@@ -301,8 +326,9 @@ export class NavGrid {
    * blocked corner), then string-pulled so the result is the short list of
    * waypoints a bot steers through. The first waypoint is the first turn,
    * not `from`, or the middle of the cell `from` is in if a corner is in the
-   * way; the last is `to` snapped to its nearest walkable cell. Null when no
-   * route exists.
+   * way; the last is `to` snapped to its nearest walkable cell. It may lead
+   * through a closed gate, if going round takes longer than opening it. Null
+   * when no route exists.
    */
   findPath(from: Vec3, to: Vec3): Vec3[] | null {
     const start = this.nearestWalkable(from);
@@ -318,6 +344,7 @@ export class NavGrid {
     const cameFrom = new Int32Array(size).fill(-1);
     const closed = new Uint8Array(size);
     const open = new MinHeap();
+    const shut = (cx: number, cz: number): boolean => this.isBlocked(cx, cz) && !this.isGate(cx, cz);
     gScore[startIndex] = 0;
     open.push(startIndex, this.heuristic(start, goal));
 
@@ -331,12 +358,12 @@ export class NavGrid {
       for (const [dx, dz, cost] of NEIGHBOURS) {
         const nx = cx + dx;
         const nz = cz + dz;
-        if (this.isBlocked(nx, nz)) continue;
+        if (shut(nx, nz)) continue;
         // No squeezing diagonally between two blocked cells.
-        if (dx !== 0 && dz !== 0 && (this.isBlocked(cx + dx, cz) || this.isBlocked(cx, cz + dz))) continue;
+        if (dx !== 0 && dz !== 0 && (shut(cx + dx, cz) || shut(cx, cz + dz))) continue;
         const next = nz * this.width + nx;
         if (closed[next]) continue;
-        const tentative = gScore[current] + cost;
+        const tentative = gScore[current] + cost + (this.gateCount[next] > 0 ? GATE_TOLL : 0);
         if (tentative >= gScore[next]) continue;
         gScore[next] = tentative;
         cameFrom[next] = current;

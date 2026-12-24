@@ -66,6 +66,8 @@ export interface BotProfile {
   helpers: number;
   /** Chance to come at a known enemy from the side instead of straight on. */
   flank: number;
+  /** Chance to creep past an alarm instead of setting it off. */
+  stealth: number;
   /** How long it keeps watch at the end of a patrol leg (from, to), ms. */
   linger: readonly [number, number];
   /** Farthest a pickup can be to be worth a detour, metres of path. */
@@ -102,6 +104,7 @@ const NORMAL: BotProfile = {
   curiosity: 26,
   helpers: 2,
   flank: 0.4,
+  stealth: 0.4,
   linger: [600, 2200],
   lootDetour: 12,
   respawnDelayMs: 2500,
@@ -130,6 +133,7 @@ export const DIFFICULTY_PROFILES: Record<BotDifficulty, BotProfile> = {
     curiosity: 18,
     helpers: 1,
     flank: 0.15,
+    stealth: 0.1,
     respawnDelayMs: 3500,
   },
   normal: NORMAL,
@@ -154,6 +158,7 @@ export const DIFFICULTY_PROFILES: Record<BotDifficulty, BotProfile> = {
     curiosity: 35,
     helpers: 3,
     flank: 0.6,
+    stealth: 0.75,
     lootDetour: 14,
     respawnDelayMs: 2000,
   },
@@ -181,6 +186,7 @@ const STYLES: Record<BotStyle, (base: BotProfile) => Partial<BotProfile>> = {
     lowHealthFraction: 0.2,
     coverChance: base.coverChance * 0.4,
     curiosity: base.curiosity * 1.4,
+    stealth: 0,
     linger: [0, 300],
   }),
   marksman: (base) => ({
@@ -204,6 +210,7 @@ const STYLES: Record<BotStyle, (base: BotProfile) => Partial<BotProfile>> = {
     lowHealthFraction: 0.5,
     coverChance: Math.min(1, base.coverChance * 1.5),
     curiosity: base.curiosity * 0.7,
+    stealth: Math.min(1, base.stealth + 0.25),
     linger: [1500, 3500],
   }),
   flanker: (base) => ({
@@ -211,6 +218,7 @@ const STYLES: Record<BotStyle, (base: BotProfile) => Partial<BotProfile>> = {
     strafe: Math.min(1, base.strafe + 0.1),
     curiosity: base.curiosity * 1.2,
     flank: Math.min(1, base.flank + 0.45),
+    stealth: Math.min(1, base.stealth + 0.25),
     linger: [200, 900],
   }),
 };

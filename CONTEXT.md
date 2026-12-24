@@ -404,8 +404,13 @@ are shooting at, so that they spread out and take turns.
 current one keeps its place unless a rival beats it by a margin (hysteresis).
 Thinks at `thinkHz`, respects the between-rounds freeze (`movementAllowed`) and
 `combatAllowed`. Uses the full toolkit: range-based weapon choice including loot,
-reloads from `Inventory`, all grenade kinds by situation, pickups, gates and smoke
-generators.
+reloads from `Inventory`, all grenade kinds by situation and pickups. Some patrols are
+an **errand**: to a stash worth having, or to an alarm of its own that was switched over.
+Flankers rather raid the enemy's, by the gate furthest from the middle.
+
+**Bot hands.** `BotHands`: what a bot does with the things it walks past. Pulls smoke in
+a fight or on the run, switches alarms over, shuts gates behind it (always when chased,
+never on a teammate) and, if patient enough (`stealth`), creeps past an alarm.
 
 **Bot body, aim and tactics.** `BotBody` walks a path at a player's speeds
 (`targetSpeed` in `sim/locomotion.ts`), turns at `turnRate`, crouches, opens gates
@@ -585,19 +590,32 @@ Anything turning the mouse into a world position uses it.
 ### Interactive yard props
 
 Shared `InteractiveWorld` owns the state machine for tire stacks, timber cover,
-explosive barrels, smoke generators, alarm zones and lift gates. `GameRoom` accepts
+explosive barrels, smoke generators, alarms and lift gates. `GameRoom` accepts
 `world:interact` only from a living nearby player during combat, resolves projectile
 and grenade damage, and sends state in both full syncs and snapshots. Round resets
 restore cover, timers and closed gates. `world:blast` carries the cosmetic explosion;
 player damage and kill credit still use the normal combat path.
 
-V opens/closes a nearby gate or releases smoke. Gates lift 3 m in one second and
+V opens/closes a nearby gate, releases smoke or switches an alarm to your side. Gates lift 3 m in one second and
 reopen if someone occupies the passage during closing. Smoke lasts 7 seconds with
 a 22-second activation cooldown. Fuel drums have 45 HP and an 80-damage maximum
 blast falling off to zero at 4 m; chains detonate each drum once and leave 8 seconds
-of smoke. Tire stacks have 120 HP; timber panels have 80 HP. Alarm zones trigger
-within 3 m, sound for 4 seconds and can trigger again after 10 seconds. Burning drums
+of smoke. Tire stacks have 120 HP; timber panels have 80 HP. Burning drums
 and warning lamps are ambient dressing. Smoke also hides nameplates behind it.
+Players and bullets differ about gates: a closed one stops people, not shots or sight.
+
+**Alarm.** Works for a team (`InteractionState.team`, authored as `team` on the level
+object). It goes off when somebody of the *other* team comes within 3 m standing or
+running; crouching gets you past. For 5 seconds it rings, shows everybody it noticed on
+the other team's minimap (`InteractiveWorld.caught`, which `lookAround` and the bots
+treat like being seen by a teammate) and holds the gates it is linked to (`gates`) shut;
+it rests until 12 seconds after it went off. V on the box itself switches it to your side
+and silences it. Without a team it is off until somebody switches it on. A gate never
+comes down on a player, held or not.
+
+**Stash.** An open weapons case (`stash` prop) with a loot weapon or 50 armor in it, an
+ordinary pickup that never expires and does not count towards `PICKUP_MAX_COUNT`. Full
+when a round starts, full again 40 seconds after somebody took it.
 
 `WorldColliders` mirrors the shared dynamic boxes. Editor spawn validation includes
 closed gates and intact cover. The default arena places the new props in mirrored

@@ -13,7 +13,7 @@ const RIM = 9;
 const MARK = 4;
 
 const TEAM_COLOR: Record<Team, string> = { blue: "#6aa6d8", red: "#e0654f" };
-const STREET = "#33383e", PAVEMENT = "#4b5158", BUILDING = "#1c2025", BUILDING_EDGE = "#6a7078", IN_VIEW = "rgba(255, 214, 150, .13)", MONEY = "#f2c94c";
+const STREET = "#33383e", PAVEMENT = "#4b5158", BUILDING = "#1c2025", BUILDING_EDGE = "#6a7078", IN_VIEW = "rgba(255, 214, 150, .13)", MONEY = "#f2c94c", GATE = "#d9cba6", STASH = "#e39a4e";
 
 interface Place { x: number; z: number }
 
@@ -22,6 +22,13 @@ export interface MinimapPlayer extends Place {
   id: string;
   team: Team;
   yaw?: number;
+}
+
+/** What stands on the map and changes: gates with how they lie, alarms with whom they work for, stashes. */
+export interface MinimapFixtures {
+  gates: readonly (Place & { rotation: number; half: number; open: boolean; held: boolean })[];
+  alarms: readonly (Place & { team: Team | null; range: number; ringing: boolean })[];
+  stashes: readonly (Place & { full: boolean })[];
 }
 
 /** What there is to show this frame. */
@@ -33,6 +40,7 @@ export interface MinimapView {
   enemies: Iterable<MinimapPlayer>;
   /** Whether an enemy has died since they were seen. */
   isDead(id: string): boolean;
+  fixtures: MinimapFixtures;
   /** Money Run: bags on the ground, banks, and who walks around with a bag. */
   bags: Iterable<Place>;
   banks: Iterable<BankZone>;
@@ -97,6 +105,7 @@ export class Minimap {
       return out > 1 ? { x: x / out, y: y / out, far: true } : { x, y, far: false };
     };
 
+    this.drawFixtures(view.fixtures, at, half - RIM, scale, now);
     for (const bank of view.banks) {
       const spot = pinned(bank.position);
       // Our own bank is always worth finding; theirs only when it is close.
@@ -135,6 +144,44 @@ export class Minimap {
     context.scale(scale / DETAIL, scale / DETAIL);
     context.drawImage(ground.image, (ground.minX - self.x) * DETAIL, (ground.minZ - self.z) * DETAIL);
     context.restore();
+  }
+
+  private drawFixtures({ gates, alarms, stashes }: MinimapFixtures, at: (place: Place) => { x: number; y: number }, reach: number, scale: number, now: number): void {
+    const { context } = this;
+    const inside = ({ x, y }: { x: number; y: number }): boolean => Math.hypot(x, y) <= reach;
+    for (const { x, z, rotation, half, open, held } of gates) {
+      const [from, to] = [-half, half].map((k) => at({ x: x + Math.cos(rotation) * k, z: z - Math.sin(rotation) * k }));
+      if (!inside(from) || !inside(to)) continue;
+      context.strokeStyle = held && now % 400 < 250 ? TEAM_COLOR.red : GATE;
+      context.lineWidth = 2.5;
+      // Up, only its posts are left.
+      context.setLineDash(open ? [2.5, Math.max(0, Math.hypot(to.x - from.x, to.y - from.y) - 5)] : []);
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+    }
+    context.setLineDash([]);
+    for (const alarm of alarms) {
+      const spot = at(alarm);
+      if (!inside(spot)) continue;
+      const color = alarm.team ? TEAM_COLOR[alarm.team] : BUILDING_EDGE;
+      context.globalAlpha = alarm.ringing ? (now % 500 < 300 ? 1 : .3) : .55;
+      this.ring(spot, alarm.range * scale, color);
+      context.globalAlpha = 1;
+      context.fillStyle = color;
+      context.beginPath();
+      context.arc(spot.x, spot.y, 1.8, 0, Math.PI * 2);
+      context.fill();
+    }
+    for (const stash of stashes) {
+      const { x, y } = at(stash);
+      if (!inside({ x, y })) continue;
+      context.fillStyle = context.strokeStyle = STASH;
+      context.lineWidth = 1.2;
+      if (stash.full) context.fillRect(x - 3.5, y - 2.5, 7, 5);
+      else context.strokeRect(x - 3, y - 2, 6, 4);
+    }
   }
 
   private drawView(horizon: SightHorizon, self: Place, scale: number): void {
@@ -233,7 +280,10 @@ const facing = (yaw: number): { x: number; y: number } => onMap({ x: -Math.sin(y
 
 /** The map from above, north up: where one can walk, on street or pavement, and the buildings around it. */
 function drawGround(map: MapLayout): { image: HTMLCanvasElement; minX: number; minZ: number } {
-  const grid = NavGrid.forMap(map), corner = grid.toWorld({ cx: 0, cz: 0 }), cell = grid.cellSize;
+  const grid = NavGrid.forMap(map);
+  // Gates come and go; they are drawn as they are.
+  for (const { id, type } of map.props) if (type === "fence-gate") grid.clearDynamic(id);
+  const corner = grid.toWorld({ cx: 0, cz: 0 }), cell = grid.cellSize;
   const minX = corner.x - cell / 2, minZ = corner.z - cell / 2;
   const image = document.createElement("canvas");
   image.width = Math.ceil(grid.width * cell * DETAIL);

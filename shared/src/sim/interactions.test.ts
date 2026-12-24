@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { InteractiveWorld, interactionBoxes, smokeObscures } from './interactions';
+import { ALARM_SECONDS, InteractiveWorld, interactionBoxes, smokeObscures } from './interactions';
 import { aabbContains } from './aabb';
 import type { PropSpec, PropType } from './props';
-const prop = (type: PropType, id = type, x = 0): PropSpec => ({ id, type, position: { x, y: 0, z: 0 }, rotation: 0, scale: 1 });
+const prop = (type: PropType, id: string = type, x = 0): PropSpec => ({ id, type, position: { x, y: 0, z: 0 }, rotation: 0, scale: 1 });
 const alive = (x = 0, z = 2) => ({ status: 'alive', position: { x, y: 1, z } });
 describe('interactive yard rules', () => {
     it('rejects missing, distant and dead users; smoke has a finite lifetime and cooldown', () => {
@@ -31,17 +31,6 @@ describe('interactive yard rules', () => {
         w.tick(.1, [alive(0, 0)]);
         expect(w.snapshot()[0].targetOpen).toBe(true);
     });
-    it('alarms trigger from proximity, expire, and cannot be retriggered continuously', () => {
-        const w = new InteractiveWorld([prop('alarm-zone')]);
-        w.tick(.1, [alive()], false);
-        expect(w.snapshot()[0].active).toBe(0);
-        w.tick(.1, [alive()]);
-        expect(w.snapshot()[0].active).toBe(4);
-        w.tick(5, [alive()]);
-        expect(w.snapshot()[0].active).toBe(0);
-        w.tick(5, [alive()]);
-        expect(w.snapshot()[0].active).toBe(4);
-    });
     it('cover destruction removes collision, barrel destruction emits once, reset restores all state', () => {
         const tire = prop('tire-stack'), barrel = prop('explosive-barrel');
         const w = new InteractiveWorld([tire, barrel]);
@@ -67,4 +56,89 @@ it('conceals nameplates through active smoke and reveals them once the cloud exp
     expect(smokeObscures({x:0,y:8,z:10},{x:0,y:1,z:0},p,state)).toBe(true);
     expect(smokeObscures({x:10,y:8,z:10},{x:10,y:1,z:0},p,state)).toBe(false);
     expect(smokeObscures({x:0,y:8,z:10},{x:0,y:1,z:0},p,{...state,active:0})).toBe(false);
+});
+
+describe('alarms', () => {
+    const alarm = { ...prop('alarm-zone', 'alarm'), team: 'blue' as const, gates: ['gate'] };
+    const gate = prop('fence-gate', 'gate', 20);
+    const player = (id: string, team: 'blue' | 'red', z = 2, crouched = false) => ({ id, team, status: 'alive', position: { x: 0, y: 1, z }, pose: { crouched } });
+    const state = (w: InteractiveWorld, id = 'alarm') => w.states.get(id)!;
+
+    it('goes off for the other team only, gives them away for a while, and needs a rest', () => {
+        const w = new InteractiveWorld([alarm, gate]);
+        w.tick(.1, [player('ann', 'blue')]);
+        w.tick(.1, [player('rob', 'red', 3.2)]);
+        w.tick(.1, [player('rob', 'red')], false);
+        expect(state(w).active).toBe(0);
+        w.tick(.1, [player('ann', 'blue'), player('rob', 'red')]);
+        expect(state(w).active).toBe(ALARM_SECONDS);
+        expect([...w.caught]).toEqual(['rob']);
+        // Out of its reach the player is still shown until the time is up.
+        w.tick(ALARM_SECONDS - .1, [player('rob', 'red', 9)]);
+        expect([...w.caught]).toEqual(['rob']);
+        w.tick(.2, [player('rob', 'red')]);
+        expect(w.caught.size).toBe(0);
+        expect(state(w).active).toBe(0);
+        w.tick(8, [player('rob', 'red')]);
+        expect(state(w).active).toBe(ALARM_SECONDS);
+    });
+    it('does not notice who creeps past, unless they get up', () => {
+        const w = new InteractiveWorld([alarm, gate]);
+        w.tick(.1, [player('rob', 'red', 1, true)]);
+        expect(state(w).active).toBe(0);
+        w.tick(.1, [player('rob', 'red', 1)]);
+        expect(state(w).active).toBe(ALARM_SECONDS);
+    });
+    it('gives away whoever else walks in while it rings, and forgets the dead', () => {
+        const w = new InteractiveWorld([alarm, gate]);
+        w.tick(.1, [player('rob', 'red')]);
+        w.tick(.1, [player('rob', 'red'), player('ray', 'red')]);
+        expect([...w.caught]).toEqual(['rob', 'ray']);
+        w.tick(.1, [{ ...player('rob', 'red'), status: 'dead' }, player('ray', 'red')]);
+        expect([...w.caught]).toEqual(['ray']);
+        w.reset();
+        expect(w.caught.size).toBe(0);
+    });
+    it('drops its gates and holds them shut while it rings', () => {
+        const w = new InteractiveWorld([alarm, gate]), atGate = { status: 'alive', position: { x: 20, y: 1, z: 2 } };
+        w.interact('gate', atGate, []);
+        w.tick(1, []);
+        expect(state(w, 'gate').open).toBe(1);
+        w.tick(.1, [player('rob', 'red')]);
+        w.tick(1, []);
+        expect(state(w, 'gate').open).toBe(0);
+        expect(w.interact('gate', atGate, [])).toBe(false);
+        w.tick(ALARM_SECONDS, []);
+        expect(w.interact('gate', atGate, [])).toBe(true);
+    });
+    it('never drops a gate on somebody', () => {
+        const w = new InteractiveWorld([alarm, gate]), under = { status: 'alive', position: { x: 20, y: 1, z: 0 } };
+        w.interact('gate', under, []);
+        w.tick(1, []);
+        w.tick(.1, [player('rob', 'red')]);
+        for (let i = 0; i < 20; i++) w.tick(.1, [under]);
+        expect(state(w, 'gate').open).toBeGreaterThan(.8);
+    });
+    it('is switched over on the box itself, which silences it, and works for whoever did it', () => {
+        const w = new InteractiveWorld([alarm, gate]);
+        w.tick(.1, [player('rob', 'red')]);
+        expect(w.interact('alarm', player('rob', 'red', 2), [])).toBe(false);
+        expect(w.interact('alarm', player('ann', 'blue', 1), [])).toBe(false);
+        expect(w.interact('alarm', player('rob', 'red', 1), [])).toBe(true);
+        expect(state(w)).toMatchObject({ team: 'red', active: 0 });
+        w.tick(2, [player('rob', 'red')]);
+        expect(state(w).active).toBe(0);
+        w.tick(.1, [player('ann', 'blue')]);
+        expect(state(w).active).toBe(ALARM_SECONDS);
+        w.reset();
+        expect(state(w)).toMatchObject({ team: 'blue', active: 0 });
+    });
+    it('is off until somebody switches it on when it works for nobody', () => {
+        const w = new InteractiveWorld([prop('alarm-zone', 'alarm')]);
+        w.tick(.1, [player('ann', 'blue'), player('rob', 'red')]);
+        expect(state(w).active).toBe(0);
+        expect(w.interact('alarm', player('ann', 'blue', 1), [])).toBe(true);
+        w.tick(1, [player('rob', 'red')]);
+        expect(state(w).active).toBe(ALARM_SECONDS);
+    });
 });

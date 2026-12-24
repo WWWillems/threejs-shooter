@@ -31,6 +31,7 @@ import {
   validateLevel,
 } from "@threejs-shooter/shared";
 import { addYardProp } from "../components/YardProp";
+import { createStash } from "../components/Stash";
 import { Building } from "../components/Building";
 import { Bush } from "../components/Bush";
 import { Car } from "../components/Car";
@@ -187,6 +188,7 @@ const defaultTransform = (
     case "alarm-zone":
     case "warning-light":
     case "cover-panel":
+    case "stash":
     case "fence":
     case "fence-gate":
     case "trash-bag":
@@ -813,6 +815,8 @@ export class EditorApp {
         addBox(new THREE.Vector3(.66, .92, .66), .46); break;
       case "cover-panel":
         addBox(new THREE.Vector3(2.4, 1.5, .55), .75); break;
+      case "stash":
+        addBox(new THREE.Vector3(1.3, .46, .7), .23); break;
       case "smoke-zone":
         addBox(new THREE.Vector3(.48, .5, .38), .25); break;
       case "alarm-zone":
@@ -959,6 +963,7 @@ export class EditorApp {
     case "alarm-zone":
     case "warning-light":
     case "cover-panel":
+    case "stash":
     case "fence":
       case "fence-gate":
       case "trash-bag":
@@ -1311,6 +1316,7 @@ export class EditorApp {
       this.applyThumbnailMaterials(panelModel);
       group.add(frameModel, panelModel);return group;
     }
+    if (type === "stash") return createStash();
     const modelUrl = THUMBNAIL_MODEL_URLS[type];
     if (modelUrl) {
       const gltf = await this.thumbnailLoader.loadAsync(modelUrl);
@@ -1523,9 +1529,11 @@ export class EditorApp {
         ).join("")}
       </div>`
       : "";
+    const alarm = this.level.objects.find(({ id, type }) => id === entry.id && type === "alarm-zone");
     this.inspector.innerHTML =
       `<p>${paletteLabel(entry.type)} · ${entry.id}</p>` +
       teamField +
+      (alarm ? this.alarmFields(alarm) : "") +
       fields("Position", [
         { axis: "x", value: entry.transform.position.x },
         { axis: "y", value: entry.transform.position.y },
@@ -1562,6 +1570,7 @@ export class EditorApp {
         this.updateValidation();
       });
     });
+    if (alarm) this.bindAlarmFields(alarm);
     this.inspector.querySelectorAll<HTMLInputElement>("input[data-team]").forEach((input) => {
       input.addEventListener("change", () => {
         const team = input.dataset.team;
@@ -1573,6 +1582,40 @@ export class EditorApp {
         }
         this.renderLevel();
         this.updateValidation();
+      });
+    });
+  }
+
+  /** Whom an alarm works for when a round starts, and which gates it drops. */
+  private alarmFields({ team, gates = [] }: LevelObject): string {
+    const allGates = this.level.objects.filter(({ type }) => type === "fence-gate");
+    return `
+      <h3>Works for</h3>
+      <div class="inspector-team inspector-alarm">
+        ${[...TEAMS, null].map((option) =>
+          `<label class="inspector-team-option ${option ? `team-${option}` : ""}"><input type="radio" name="alarm-team" value="${option ?? ""}" ${option === (team ?? null) ? "checked" : ""}>${option ? TEAM_LABELS[option] : "Off"}</label>`
+        ).join("")}
+      </div>
+      <h3>Drops gates</h3>
+      ${allGates.length === 0 ? "<p>Place a gate first</p>" : `<div class="inspector-gates">
+        ${allGates.map(({ id }) => `<label><input type="checkbox" name="alarm-gate" value="${id}" ${gates.includes(id) ? "checked" : ""}>${id}</label>`).join("")}
+      </div>`}`;
+  }
+
+  private bindAlarmFields(alarm: LevelObject): void {
+    const { id } = alarm;
+    this.inspector.querySelectorAll<HTMLInputElement>('input[name="alarm-team"], input[name="alarm-gate"]').forEach((input) => {
+      input.addEventListener("change", () => {
+        this.pushHistory();
+        const object = this.level.objects.find((candidate) => candidate.id === id);
+        if (!object) return;
+        const team = this.inspector.querySelector<HTMLInputElement>('input[name="alarm-team"]:checked')?.value;
+        const gates = [...this.inspector.querySelectorAll<HTMLInputElement>('input[name="alarm-gate"]:checked')].map(({ value }) => value);
+        if (team === "blue" || team === "red") object.team = team;
+        else delete object.team;
+        if (gates.length > 0) object.gates = gates;
+        else delete object.gates;
+        this.renderLevel();
       });
     });
   }
@@ -1620,6 +1663,12 @@ export class EditorApp {
     this.pushHistory();
     this.level.objects = this.level.objects.filter((object) => !this.selection.has(object.id));
     this.level.spawnPoints = this.level.spawnPoints.filter((spawn) => !this.selection.has(spawn.id));
+    // An alarm cannot drop a gate that is no longer there.
+    for (const alarm of this.level.objects) {
+      const gates = alarm.gates?.filter((id) => !this.selection.has(id));
+      if (gates?.length) alarm.gates = gates;
+      else delete alarm.gates;
+    }
     this.selection.clear();
     this.renderLevel();
   }

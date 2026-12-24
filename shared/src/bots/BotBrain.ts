@@ -12,10 +12,11 @@ import {
   PLAYER_MAX_HP,
   WEAPONS,
   combatAllowed,
-  interactionDistance,
   isWithinBagReach,
+  isWithinPickupReach,
   movementAllowed,
   normalize,
+  otherTeam,
   rotateY,
   spawnPointsFor,
   type GrenadeKind,
@@ -26,6 +27,7 @@ import {
 import type { BotObservation } from "../room/botObservation";
 import { BotAim } from "./BotAim";
 import { BotBody, flatDistance, turnBetween, yawTowards, type Gate, type PathBudget } from "./BotBody";
+import { BotHands, propsOfType } from "./BotHands";
 import { BotMemory, type Contact } from "./BotMemory";
 import type { BotProfile, BotStyle } from "./BotProfile";
 import type { BotSenses, BotView, SeenEnemy } from "./BotSenses";
@@ -91,6 +93,10 @@ const INTERCEPT_RANGE = 45;
 /** This many teammates, within this range in metres, walk along with a carrier. */
 const ESCORTS = 2;
 const ESCORT_RANGE = 30;
+/** Chance that the next patrol is an errand, if there is one to run. */
+const ERRAND = 0.45;
+/** A gate this close to a stash is one to get at it by, metres. */
+const YARD_SIZE = 12;
 /** A gunshot carries this far, metres. */
 const GUNSHOT_RANGE = 40;
 /** Where a sound or a bullet came from is off by up to this share of the distance. */
@@ -138,6 +144,7 @@ export class BotBrain {
   private body: BotBody | null = null;
   private readonly aim: BotAim;
   private readonly memory = new BotMemory();
+  private readonly hands: BotHands;
   private readonly ground: Ground;
   /** The room state of the tick in progress. */
   private world!: BotObservation;
@@ -175,6 +182,8 @@ export class BotBrain {
   private detour: Vec3 | null = null;
   private emptySince: number | null = null;
   private patrolGoal: Vec3 | null = null;
+  /** The stash or alarm we set out for, and the gate to get there by; a fight on the way does not make us forget it. */
+  private errand: { at: Vec3; via: Vec3 | null } | null = null;
   private lingerUntil = -Infinity;
   private watch: { at: Vec3; until: number } | null = null;
   private lootId: string | null = null;
@@ -189,6 +198,7 @@ export class BotBrain {
     readonly style: BotStyle = "steady"
   ) {
     this.aim = new BotAim(profile, rng);
+    this.hands = new BotHands(client, profile, rng);
     this.ground = { nav: squad.nav, senses: squad.senses, rng };
   }
 
@@ -258,9 +268,10 @@ export class BotBrain {
     this.deadAt = null;
     this.memory.clear();
     this.aim.reset();
+    this.hands.reset();
     this.noticed.clear();
     this.gunshots.length = 0;
-    this.target = this.lead = this.detour = this.shelter = this.watch = this.patrolGoal = null;
+    this.target = this.lead = this.detour = this.shelter = this.watch = this.patrolGoal = this.errand = null;
     this.hurtBy = this.lastHurt = this.blockedSince = this.emptySince = null;
     this.lootId = this.fetchId = null;
     this.lingerUntil = this.legUntil = this.coverAgainAt = -Infinity;
@@ -369,6 +380,7 @@ export class BotBrain {
     }
     this.gunshots.length = 0;
     for (const step of this.squad.senses.footsteps(this.id)) this.memory.hear(step, now);
+    for (const gate of this.squad.senses.gatesHeard(this.id)) this.memory.hear(gate, now);
   }
 
   /** A place we did not see but can tell the direction of: less exact from further away. */
@@ -392,15 +404,10 @@ export class BotBrain {
   }
 
   private gates(): Gate[] {
-    const out: Gate[] = [];
-    for (const state of this.world.interactions.states.values()) {
-      const prop = this.world.interactions.specs.get(state.id);
-      if (prop?.type === "fence-gate" && state.hp > 0) out.push({ prop, state });
-    }
-    return out;
+    return [...propsOfType(this.world, "fence-gate")];
   }
 
-  // ---- Throwables and props ---------------------------------------------
+  // ---- Throwables ---------------------------------------------------------
 
   /**
    * One roll per think for a grenade. Which kind depends on the moment:
@@ -449,19 +456,6 @@ export class BotBrain {
     return [view.position, ...view.teammates.map(({ position }) => position!)].some((p) => flatDistance(p, at) < GRENADE_SELF_SAFE);
   }
 
-  /** Smoke generators nearby are worth a pull when we are in a fight or leaving one. */
-  private considerProps(view: BotView): void {
-    if (view.enemies.length === 0 && this.state !== "retreat") return;
-    const { specs, states } = this.world.interactions;
-    for (const state of states.values()) {
-      const prop = specs.get(state.id);
-      if (!prop || prop.type !== "smoke-zone" || state.cooldown > 0) continue;
-      if (interactionDistance(prop.position, view.position) > 3 * prop.scale) continue;
-      if (this.rng.next() < 0.5) this.client.send(GAME_EVENTS.WORLD.INTERACT, { id: prop.id });
-      return;
-    }
-  }
-
   // ---- Thinking ----------------------------------------------------------
 
   private think(world: BotObservation, now: number): void {
@@ -478,7 +472,9 @@ export class BotBrain {
     this.chooseWeapon(now);
     if (combatAllowed(world.match.phase)) {
       this.considerGrenade(view, now);
-      this.considerProps(view);
+      const fighting = view.enemies.length > 0, chased = this.state === "retreat" || this.state === "carry";
+      this.hands.use(view, world, { fighting, chased });
+      if (!fighting && !chased && this.hands.creeps(view, world)) this.body!.crouched = true;
     }
   }
 
@@ -568,7 +564,8 @@ export class BotBrain {
     const scores: Record<BotState, number> = {
       dead: -Infinity,
       wait: 0.05,
-      patrol: 0.3,
+      // With somewhere to be, a noise is just a noise.
+      patrol: this.errand ? 0.45 : 0.3,
       investigate: 0,
       engage: 0,
       cover: 0,
@@ -796,14 +793,18 @@ export class BotBrain {
   }
 
   private goTo(goal: Vec3 | null, now: number): boolean {
-    return goal !== null && this.body!.walkTo(goal, this.gates(), now);
+    return goal !== null && this.body!.walkTo(goal, now);
   }
 
   /** From one corner of the map to the next, keeping watch for a moment at each. */
   private patrol(view: BotView, now: number): void {
     const body = this.body!;
+    if (this.errand?.via && flatDistance(view.position, this.errand.via) < 1.5) {
+      this.errand.via = null;
+      this.patrolGoal = this.errand.at;
+    }
     if (this.patrolGoal && flatDistance(view.position, this.patrolGoal) < 1) {
-      this.patrolGoal = null;
+      this.patrolGoal = this.errand = null;
       this.squad.patrols.delete(this.id);
       this.lingerUntil = now + this.rng.range(...this.profile.linger);
       body.stop();
@@ -816,7 +817,7 @@ export class BotBrain {
     this.watch = null;
     this.patrolGoal ??= this.pickPatrolPoint(view);
     if (this.patrolGoal) this.squad.patrols.set(this.id, this.patrolGoal);
-    if (!this.goTo(this.patrolGoal, now)) this.patrolGoal = null;
+    if (!this.goTo(this.patrolGoal, now)) this.patrolGoal = this.errand = null;
   }
 
   /** Somewhere we can see a good way, not a wall in front of our nose. */
@@ -930,16 +931,45 @@ export class BotBrain {
       }
     }
     for (const pickup of view.pickups) {
-      if (pickup.distance > 1.5) break;
+      if (!isWithinPickupReach(view.position, pickup.spec.position)) continue;
       if (pickup.spec.id === this.lootId || this.wants(pickup.spec, view.self, pickup.distance)) {
         this.client.send(GAME_EVENTS.PICKUP.CLAIM, { pickupId: pickup.spec.id });
       }
     }
   }
 
+  /**
+   * Now and then something worth a walk of its own, if nobody is seeing to it
+   * yet: a stash with something in it for us, on either side, or an alarm of ours
+   * that they switched over. Breaking in is done by the back door.
+   */
+  private pickErrand(view: BotView): BotBrain["errand"] {
+    const { nav, patrols } = this.squad;
+    const [home, theirs] = [view.self.team, otherTeam(view.self.team)].map((team) => spawnPointsFor(team, this.world.spawnPoints)[0]?.position);
+    const inOurHalf = (place: Vec3): boolean => !!home && !!theirs && flatDistance(place, home) < flatDistance(place, theirs);
+    const jobs = [
+      ...view.pickups.filter(({ spec, stashed, distance }) => stashed && this.wants(spec, view.self, distance)).map(({ spec }) => spec.position),
+      ...[...propsOfType(this.world, "alarm-zone")]
+        .filter(({ prop, state }) => state.team === otherTeam(view.self.team) && inOurHalf(prop.position)).map(({ prop }) => prop.position),
+    ].filter((place) => ![...patrols.values()].some((goal) => flatDistance(goal, place) < 3));
+    if (jobs.length === 0 || this.rng.next() >= ERRAND) return null;
+    // Whoever likes to come from the side would rather break in over there.
+    const raid = this.rng.next() < this.profile.flank;
+    const liked = jobs.filter((place) => inOurHalf(place) !== raid);
+    const places = liked.length > 0 ? liked : jobs;
+    const place = places[this.rng.int(places.length)];
+    const fromTheMiddle = ({ x, z }: Vec3): number => Math.hypot(x, z);
+    const [backDoor] = inOurHalf(place) ? [] : this.gates().map(({ prop }) => prop.position)
+      .filter((gate) => flatDistance(gate, place) < YARD_SIZE).sort((a, b) => fromTheMiddle(b) - fromTheMiddle(a));
+    const [at, via] = [place, backDoor].map((goal) => goal && nav.nearestWalkable(goal));
+    return at ? { at: nav.toWorld(at), via: via ? nav.toWorld(via) : null } : null;
+  }
+
   /** Of a few places worth being, the one furthest from where teammates are or are going. */
   private pickPatrolPoint(view: BotView): Vec3 | null {
     const { nav, patrols } = this.squad;
+    this.errand ??= this.pickErrand(view);
+    if (this.errand) return this.errand.via ?? this.errand.at;
     const taken = view.teammates.flatMap(({ id, position }) => [position!, ...(patrols.has(id) ? [patrols.get(id)!] : [])]);
     let best: Vec3 | null = null;
     let bestScore = -Infinity;

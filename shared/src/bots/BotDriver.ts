@@ -15,7 +15,6 @@ import {
   Rng,
   aabbFromCenterSize,
   crateBox,
-  interactionBoxes,
   type CrateSpec,
   type Team,
 } from "../sim";
@@ -62,9 +61,9 @@ export class BotDriver implements RoomTransport {
   /** The styles each team still has to hand out before it starts over. */
   private readonly styles: Record<Team, BotStyle[]> = { blue: [], red: [] };
   private readonly names: string[];
-  /** Live crate ids and gate openness as last marked into the nav grid. */
+  /** Live crate ids and the state of gates and cover as last marked into the nav grid. */
   private readonly markedCrates = new Set<string>();
-  private readonly markedGateOpen = new Map<string, number>();
+  private readonly markedProps = new Map<string, string>();
   /** Gas and fire clouds currently marked as no-go ground. */
   private readonly markedClouds = new Set<string>();
 
@@ -223,11 +222,11 @@ export class BotDriver implements RoomTransport {
     for (const state of observation.interactions.states.values()) {
       const prop = observation.interactions.specs.get(state.id);
       if (!prop) continue;
-      // Gates slide up; barrels and stacks vanish at 0 HP. Either changes the walkable set.
-      const key = prop.type === "fence-gate" ? Math.round(state.open * 4) / 4 : state.hp > 0 ? 1 : 0;
-      if (this.markedGateOpen.get(state.id) === key) continue;
-      this.markedGateOpen.set(state.id, key);
-      nav.setDynamic(state.id, interactionBoxes(prop, state));
+      // Gates slide up, or are held shut; barrels and stacks vanish at 0 HP. Either changes the walkable set.
+      const key = prop.type === "fence-gate" ? `${Math.round(state.open * 4)} ${state.active > 0}` : `${state.hp > 0}`;
+      if (this.markedProps.get(state.id) === key) continue;
+      this.markedProps.set(state.id, key);
+      nav.setProp(prop, state);
     }
     // Nobody walks into gas or fire on purpose: harmful clouds are ground to route around.
     const harmful = new Set<string>();

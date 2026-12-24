@@ -14,8 +14,20 @@ Each street runs past the square on one side and stops, like the sails of a pinw
 | Yard | Loading yard, between Bank Street and the warehouse | Service yard, between Quay Street and the wall |
 
 - **Point symmetry.** Turn the map half round and it covers itself: every wall, kerb, gate and piece of cover has a twin of about the same size on the other side of (0, 0). Only what it is differs: a bus here is a container there. `build-riverton.mjs` places twins with one call (`twins`), so they cannot drift apart. The lots behind the walls differ, because the camera sees them differently.
-- **Three ways across.** The street past the front of the square, the street round the back of it, and the yard, which is the slow, covered way round. Each yard has two gates to its long street, one to its cross street and one to the court.
+- **Three ways across.** The street past the front of the square, the street round the back of it, and the yard, which is the slow, covered way round. Each yard has two ways in from its long street, one from its cross street and one from the court.
 - **The market square** is the short way and the exposed one. The shop stands in the middle of it, so it is held corner by corner.
+
+## Yards worth raiding
+
+Before the gates were there nearly everybody died within 9 metres of the square and hardly anybody saw the enemy's yard. So each yard now has something in it, and something in the way:
+
+- **Stash.** An open weapons case at the back of each yard, with a loot weapon or a vest. It fills up again 40 seconds after somebody took it. Your own is a short detour from the spawn; the enemy's is the prize for breaking in.
+- **Lift gates.** The two ways in on the enemy's side, from the middle of the long street and from the cross street, have a gate that takes a second to go up and can be heard. The two on the team's own side stay open, so nobody can be shut in or out.
+- **Yard alarm**, next to the stash. It drops both gates of the yard behind a raider and shows them on the minimap. Creep past it, switch it over, or be ready to leave through the court.
+- **Court alarm**, on the screen inside the front opening of each court. It only tells: nobody walks into a spawn unnoticed.
+- **Smoke generator**, at the crossing on each side of the square where most people get shot.
+
+Gates hang inside the wall, clear of the kerb, and stop people but not bullets. Keep the stash 2.5 metres from the outer wall, which hides what is behind it from the camera on the red side, and leave room to walk round it: a gap that looks free but cannot be reached is reported by a test.
 
 ## The camera decides where buildings go
 
@@ -52,6 +64,8 @@ Automated checks cover:
 - The half-turn symmetry of walkable ground, pavement heights and spawns.
 - The share of ground hidden behind buildings.
 - Every dropped kerb placed, and nothing standing across a kerb.
+- The same gates, alarms, stash and smoke for both teams, gates that go up and down clear of everything, and a way to both stashes while the alarms hold every gate.
+- No pockets between things that look walkable but cannot be reached.
 - Random pickups restricted to reachable interior space.
 - Crates above the floor and clear of permanent geometry.
 

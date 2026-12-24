@@ -64,7 +64,8 @@ describe('yard props', () => {
   });
 
   it('rejects tilt on every authored interactive prop', () => {
-    const level = levelFromMap(generateMap());
+    const generated = generateMap();
+    const level = levelFromMap({ ...generated, props: [...generated.props, { ...forklift, id: 'test-stash', type: 'stash' }] });
     const interactiveTypes = [
       'tire-stack',
       'fire-barrel',
@@ -74,6 +75,7 @@ describe('yard props', () => {
       'warning-light',
       'cover-panel',
       'fence-gate',
+      'stash',
     ] as const;
 
     for (const type of interactiveTypes) {
@@ -88,6 +90,27 @@ describe('yard props', () => {
     }
   });
 
+  it('round-trips whom an alarm works for and which gates it drops, and checks both', () => {
+    const level = levelFromMap(generateMap());
+    const [alarm, gate, smoke] = ['alarm-zone', 'fence-gate', 'smoke-zone'].map((type) => level.objects.find((o) => o.type === type)!);
+    alarm.team = 'red';
+    alarm.gates = [gate.id];
+    const map = mapFromLevel(parseLevelDocument(JSON.parse(JSON.stringify(level))));
+    expect(map.props.find(({ id }) => id === alarm.id)).toMatchObject({ team: 'red', gates: [gate.id] });
+    expect(levelFromMap(map).objects.find(({ id }) => id === alarm.id)).toMatchObject({ team: 'red', gates: [gate.id] });
+
+    const problems = () => validateLevel(level).filter(({ severity }) => severity === 'error').map(({ message }) => message);
+    expect(problems()).toEqual([]);
+    alarm.gates = [smoke.id];
+    expect(problems()).toEqual(['Expected a list of ids of gates in this level']);
+    alarm.gates = [];
+    alarm.team = 'green' as never;
+    expect(problems()).toHaveLength(1);
+    delete alarm.team;
+    smoke.team = 'blue';
+    expect(problems()).toEqual(['Only an alarm works for a team and has gates']);
+  });
+
   it('exposes every interactive prop to level authors', () => {
     const interactiveTypes = [
       'tire-stack',
@@ -98,6 +121,7 @@ describe('yard props', () => {
       'fence-gate',
       'alarm-zone',
       'cover-panel',
+      'stash',
     ] as const;
 
     expect(interactiveTypes.every((type) => LEVEL_OBJECT_TYPES.includes(type))).toBe(true);

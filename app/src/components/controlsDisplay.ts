@@ -30,7 +30,7 @@ export const CONTROL_ENTRIES: readonly ControlEntry[] = [
   { kind: "mouse", mouseAction: "move", label: "Aim" },
   { kind: "mouse", mouseAction: "left-click", label: "Shoot" },
   { kind: "keys", keys: ["R"], label: "Reload" },
-  { kind: "keys", keys: ["V"], label: "Open gate / release smoke" },
+  { kind: "keys", keys: ["V"], label: "Gate, alarm switch, smoke" },
   { kind: "keys", keys: ["F"], label: "Throw grenade" },
   { kind: "keys", keys: ["X"], label: "Cycle throwable: frag, smoke, flash, gas, molotov" },
   { kind: "keys", keys: ["1", "–", "7"], label: "Switch weapons" },

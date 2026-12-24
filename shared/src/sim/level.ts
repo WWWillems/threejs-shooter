@@ -70,6 +70,10 @@ export interface LevelObject {
   id: string;
   type: LevelObjectType;
   transform: LevelTransform;
+  /** Alarms only: the team it works for when a round starts. Without one somebody has to switch it on. */
+  team?: Team;
+  /** Alarms only: ids of the gates it drops when it goes off. */
+  gates?: string[];
 }
 
 export interface LevelSpawnPoint {
@@ -231,10 +235,14 @@ export function levelFromMap(
   const ground = pavementOf(map);
   const onGround = (position: Vec3): Vec3 => ({ ...position, y: position.y - ground.heightAt(position.x, position.z) });
   const objects: LevelObject[] = [
-    ...map.props.map((prop) => levelObject(prop.id, prop.type, transform(
-      prop.position, { x: 0, y: prop.rotation, z: 0 },
-      { x: prop.scale, y: prop.scale, z: prop.scale }
-    ))),
+    ...map.props.map((prop) => ({
+      ...levelObject(prop.id, prop.type, transform(
+        prop.position, { x: 0, y: prop.rotation, z: 0 },
+        { x: prop.scale, y: prop.scale, z: prop.scale }
+      )),
+      ...(prop.team ? { team: prop.team } : {}),
+      ...(prop.gates ? { gates: [...prop.gates] } : {}),
+    })),
     ...map.walls.map((wall) =>
       levelObject(wall.id, "wall", transform(centerOf(wall.box), zeroRotation(), sizeOf(wall.box)))
     ),
@@ -348,6 +356,7 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
       case "alarm-zone":
       case "warning-light":
       case "cover-panel":
+      case "stash":
       case "fence":
       case "fence-gate":
       case "trash-bag":
@@ -368,7 +377,9 @@ export function mapFromLevel(level: LevelDocument): MapLayout {
       case "forklift":
         props.push({ id: object.id, type: object.type, position,
           rotation: objectTransform.rotation.y,
-          scale: uniformScale(objectTransform, `objects.${object.id}.transform`) });
+          scale: uniformScale(objectTransform, `objects.${object.id}.transform`),
+          ...(object.team ? { team: object.team } : {}),
+          ...(object.gates ? { gates: [...object.gates] } : {}) });
         break;
       case "wall":
         walls.push({
@@ -593,6 +604,7 @@ export function validateLevel(
   }
 
   const ids = new Set<string>();
+  const gateIds = new Set<unknown>(objects.flatMap((object) => isRecord(object) && object.type === "fence-gate" ? [object.id] : []));
   let shopCount = 0;
   let wallCount = 0;
 
@@ -641,10 +653,20 @@ export function validateLevel(
         type === "smoke-zone" ||
         type === "alarm-zone" ||
         type === "warning-light" ||
-        type === "cover-panel") &&
+        type === "cover-panel" ||
+        type === "stash") &&
       (Math.abs(objectTransform.rotation.x) > .0001 || Math.abs(objectTransform.rotation.z) > .0001)) {
       diagnostics.push({ path: `${path}.transform.rotation`,
         message: `${type} supports rotation around the Y axis only`, severity: "error" });
+    }
+    if (type !== "alarm-zone" && (object.team !== undefined || object.gates !== undefined)) {
+      diagnostics.push({ path, message: "Only an alarm works for a team and has gates", severity: "error" });
+    }
+    if (object.team !== undefined && !isTeam(object.team)) {
+      diagnostics.push({ path: `${path}.team`, message: `Team must be one of ${TEAMS.map((team) => `"${team}"`).join(", ")}`, severity: "error" });
+    }
+    if (object.gates !== undefined && !(Array.isArray(object.gates) && object.gates.every((id) => gateIds.has(id)))) {
+      diagnostics.push({ path: `${path}.gates`, message: "Expected a list of ids of gates in this level", severity: "error" });
     }
     const turned = objectTransform.rotation;
     if (type === "pavement" && [turned.x, turned.y, turned.z].some((angle) => Math.abs(angle) > .0001)) {
@@ -701,7 +723,8 @@ export function validateLevel(
       type === "smoke-zone" ||
       type === "alarm-zone" ||
       type === "warning-light" ||
-      type === "cover-panel"
+      type === "cover-panel" ||
+      type === "stash"
     ) {
       if (Math.abs(scale.x - scale.y) > 0.0001 || Math.abs(scale.x - scale.z) > 0.0001) {
         diagnostics.push({
@@ -937,8 +960,9 @@ export function levelObjectLabel(type: LevelObjectType): string {
     case "tire-stack": return "Tire Stack";
     case "fire-barrel": return "Fire Barrel";
     case "explosive-barrel": return "Explosive Barrel";
-    case "smoke-zone": return "Smoke Zone";
-    case "alarm-zone": return "Alarm Zone";
+    case "smoke-zone": return "Smoke generator";
+    case "alarm-zone": return "Alarm";
+    case "stash": return "Stash";
     case "warning-light": return "Warning Light";
     case "cover-panel": return "Cover Panel";
     case "fence": return "Chain-link fence";

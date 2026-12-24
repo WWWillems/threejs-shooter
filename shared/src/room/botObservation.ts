@@ -21,10 +21,13 @@ export interface BotMoneyObservation {
 
 export interface BotObservation {
   readonly players: ReadonlyMap<string, Readonly<PlayerSnapshot>>;
-  readonly pickups: ReadonlyMap<string, { readonly spec: Readonly<PickupSpec> }>;
+  /** `stashed`: it is the contents of a stash. */
+  readonly pickups: ReadonlyMap<string, { readonly spec: Readonly<PickupSpec>; readonly stashed: boolean }>;
   readonly crates: ReadonlyMap<string, { readonly spec: Readonly<CrateSpec> }>;
   readonly clouds: ReadonlyMap<string, Readonly<Cloud>>;
   readonly interactions: BotInteractionObservation;
+  /** Players an alarm is giving away to the other team. */
+  readonly caught: ReadonlySet<string>;
   readonly spawnPoints: readonly Readonly<SpawnPoint>[];
   /** The steps everybody took last tick; `BotSenses` lets a bot hear the ones within earshot. */
   readonly footsteps: readonly Readonly<Footstep>[];

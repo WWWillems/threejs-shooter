@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GAME_EVENTS, generateMap, interactionBoxes, type PropSpec, type PropType } from '@threejs-shooter/shared';
+import { GAME_EVENTS, PICKUP_MAX_COUNT, STASH_REFILL_SECONDS, generateMap, interactionBoxes, type PropSpec, type PropType } from '@threejs-shooter/shared';
 import { GameRoom } from './GameRoom';
 import { MemoryClient, MemoryTransport } from './memoryTransport';
 import { WorldColliders } from '../../../app/src/environment/WorldColliders';
@@ -61,6 +61,55 @@ describe('replicated world interactivity', () => {
         expect(world.stopsBullet({ x: 7, y: 1, z: 0 })).toBe(true);
         for (const s of reset)
             expect(interactionBoxes(map.props.find(p => p.id === s.id)!, s).length).toBeGreaterThan(0);
+    });
+    it('fills the stash when the round starts and again a while after somebody took it, and it never goes off', () => {
+        const { room, alice, move, transport } = setup([prop('case', 'stash', 0)]);
+        const inside = () => [...room.pickups.values()].filter(p => p.stash === 'case');
+        room.tick(.05, 1);
+        const [first] = inside();
+        expect(['weapon', 'armor']).toContain(first.spec.kind);
+        expect(first.expiresAt).toBe(Infinity);
+        move(alice, 0, 1);
+        alice.send(GAME_EVENTS.PICKUP.CLAIM, { pickupId: first.spec.id });
+        expect(transport.received('b', GAME_EVENTS.PICKUP.TAKEN)).toHaveLength(1);
+        for (let i = 0; i < STASH_REFILL_SECONDS - 1; i++) room.tick(1, i + 2);
+        expect(inside()).toEqual([]);
+        room.tick(1, 60);
+        room.tick(1, 61);
+        expect(inside()).toHaveLength(1);
+        expect(inside()[0].spec.id).not.toBe(first.spec.id);
+        // A new round starts with a full one, whatever happened in the last.
+        alice.send(GAME_EVENTS.PICKUP.CLAIM, { pickupId: inside()[0].spec.id });
+        expect(inside()).toEqual([]);
+        for (const now of [200000, 200101, 200102, 200103]) room.tick(.05, now);
+        expect(inside()).toHaveLength(1);
+    });
+    it('does not count what is in a stash as loot lying around', () => {
+        const { room } = setup(Array.from({ length: PICKUP_MAX_COUNT }, (_, i) => prop(`case-${i}`, 'stash', i * 3 - 14, -10)));
+        room.tick(.05, 1);
+        expect(room.pickups.size).toBe(PICKUP_MAX_COUNT);
+        for (let i = 0; i < 20; i++) room.tick(1, i + 2);
+        expect(room.pickups.size).toBeGreaterThan(PICKUP_MAX_COUNT);
+    });
+    it('rings for whoever the alarm does not work for, drops its gate and tells every client', () => {
+        const { room, alice, move, transport } = setup([{ ...prop('alarm', 'alarm-zone', 0), team: 'red', gates: ['gate'] }, prop('gate', 'fence-gate', 6)]);
+        expect(room.players.get('a')!.team).toBe('blue');
+        move(alice, 6, 2);
+        alice.send(GAME_EVENTS.WORLD.INTERACT, { id: 'gate' });
+        for (let i = 0; i < 20; i++) room.tick(.05, i + 2);
+        expect(room.interactions.states.get('gate')!.open).toBe(1);
+        move(alice, 0, 2.5);
+        for (let i = 0; i < 25; i++) room.tick(.05, i + 22);
+        const told = transport.received('b', GAME_EVENTS.WORLD.SNAPSHOT).slice(-1)[0]!.payload.interactions!;
+        expect(told.find(s => s.id === 'alarm')!).toMatchObject({ team: 'red' });
+        expect(told.find(s => s.id === 'alarm')!.active).toBeGreaterThan(0);
+        expect(told.find(s => s.id === 'gate')!).toMatchObject({ open: 0, targetOpen: false });
+        alice.send(GAME_EVENTS.WORLD.INTERACT, { id: 'gate' });
+        expect(room.interactions.states.get('gate')!.targetOpen).toBe(false);
+        // On the box itself it can be switched over.
+        move(alice, 0, 1.2);
+        alice.send(GAME_EVENTS.WORLD.INTERACT, { id: 'alarm' });
+        expect(room.interactions.states.get('alarm')!).toMatchObject({ team: 'blue', active: 0 });
     });
     it('actual bullets hit destructible props and smoke intents respect range and phase', () => {
         const { room, alice, move } = setup([prop('cover', 'cover-panel', 0, -3), prop('smoke', 'smoke-zone', 10)]);

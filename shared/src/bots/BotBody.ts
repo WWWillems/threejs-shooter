@@ -3,8 +3,8 @@ import {
   CROUCH_CENTER_HEIGHT,
   LOCOMOTION,
   PLAYER_SIZE,
-  interactionBoxes,
   interactionDistance,
+  interactionReach,
   targetSpeed,
   type InteractionState,
   type NavGrid,
@@ -12,8 +12,8 @@ import {
 } from "../sim";
 
 export interface Gate {
-  prop: PropSpec;
-  state: InteractionState;
+  prop: Readonly<PropSpec>;
+  state: Readonly<InteractionState>;
 }
 
 /** What the body needs to know to take one step. */
@@ -142,29 +142,16 @@ export class BotBody {
   }
 
   /** Keep a path to `goal`. Returns false when there is no way there. */
-  walkTo(goal: Vec3, gates: readonly Gate[], now: number): boolean {
+  walkTo(goal: Vec3, now: number): boolean {
     const end = this.path?.[this.path.length - 1];
     const moved = !end || flatDistance(end, goal) > 1;
     this.destination = goal;
     if (this.path && !(moved && now - this.pathAt > REPLAN_MS) && now - this.pathAt < PATH_TTL_MS) return true;
     if (!this.budget.take()) return true; // a busy tick: carry on, plan at the next think
-    this.path = this.nav.findPath(this.position, goal) ?? this.pathThroughGates(goal, gates);
+    this.path = this.nav.findPath(this.position, goal);
     this.pathAt = now;
     if (!this.path) this.destination = null;
     return this.path !== null;
-  }
-
-  /**
-   * Closed gates block the grid, so a route through one comes back null.
-   * Plan again with the gates lifted; the bot opens them on the way (see
-   * `step`). The grid is restored before returning.
-   */
-  private pathThroughGates(goal: Vec3, gates: readonly Gate[]): Vec3[] | null {
-    if (gates.length === 0) return null;
-    for (const { prop } of gates) this.nav.clearDynamic(prop.id);
-    const path = this.nav.findPath(this.position, goal);
-    for (const { prop, state } of gates) this.nav.setDynamic(prop.id, interactionBoxes(prop, state));
-    return path;
   }
 
   /** Turn, walk and make room for one tick. */
@@ -274,7 +261,8 @@ export class BotBody {
    */
   private waitAtGate(position: Vec3, now: number, gates: readonly Gate[]): boolean {
     for (const { prop, state } of gates) {
-      if (interactionDistance(prop.position, position) > 3 * prop.scale) continue;
+      // One that an alarm holds shut is a wall for now.
+      if (state.active > 0 || interactionDistance(prop.position, position) > interactionReach(prop)) continue;
       if (this.waitingGate?.id === prop.id && now - this.waitingGate.since > GATE_PATIENCE_MS) {
         this.waitingGate = null;
         return false;

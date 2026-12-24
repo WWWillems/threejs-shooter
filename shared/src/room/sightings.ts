@@ -27,12 +27,12 @@ type Observed = Pick<PlayerSnapshot, "id" | "team" | "status" | "position" | "po
 export interface Sightings {
   /** Whether `viewer` may be told where `target` is: teammates always, enemies in view or about to be. */
   knows(viewer: Observed, target: Observed): boolean;
-  /** The living enemies that `viewer`'s living teammates can see. */
+  /** The living enemies that `viewer`'s living teammates can see, or that an alarm gives away. */
   spottedFor(viewer: Observed): SpottedEnemy[];
 }
 
-/** Look at every pair of opponents once; sight is mutual. */
-export function lookAround(players: readonly Observed[], lines: SightLines): Sightings {
+/** Look at every pair of opponents once; sight is mutual. `caught`: whom an alarm is giving away. */
+export function lookAround(players: readonly Observed[], lines: SightLines, caught: ReadonlySet<string> = new Set()): Sightings {
   const near = new Set<string>(), seen = new Set<string>();
   const lookouts = new Map(players.map(({ id, position }) => [id, position ? lines.lookouts(position, ABOUT_TO_APPEAR) : []]));
   for (const one of players) for (const other of players) {
@@ -49,7 +49,7 @@ export function lookAround(players: readonly Observed[], lines: SightLines): Sig
     spottedFor: (viewer) => {
       const mates = players.filter(({ id, team, status }) => id !== viewer.id && team === viewer.team && status === "alive");
       return players.flatMap(({ id, team, status, position }) =>
-        position && status === "alive" && team !== viewer.team && mates.some((mate) => seen.has(`${mate.id} ${id}`))
+        position && status === "alive" && team !== viewer.team && (caught.has(id) || mates.some((mate) => seen.has(`${mate.id} ${id}`)))
           ? [{ id, x: position.x, z: position.z }] : []);
     },
   };

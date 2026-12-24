@@ -1,7 +1,8 @@
 import type { Vec3 } from '../types';
 import { aabbFromRotatedBox, type AABB } from './aabb';
+import type { Team } from './teams';
 
-export const PROP_TYPES = ['pawn-store', 'bank', 'stairs', 'shipping-container', 'sedan', 'minivan', 'minibus', 'signpost', 'tarp-crates', 'roadblock', 'concrete-wall', 'graffiti-wall', 'pallet', 'trash-bag', 'oil-barrel', 'forklift', 'fence', 'fence-gate', 'tire-stack', 'fire-barrel', 'explosive-barrel', 'smoke-zone', 'alarm-zone', 'warning-light', 'cover-panel'] as const;
+export const PROP_TYPES = ['pawn-store', 'bank', 'stairs', 'shipping-container', 'sedan', 'minivan', 'minibus', 'signpost', 'tarp-crates', 'roadblock', 'concrete-wall', 'graffiti-wall', 'pallet', 'trash-bag', 'oil-barrel', 'forklift', 'fence', 'fence-gate', 'tire-stack', 'fire-barrel', 'explosive-barrel', 'smoke-zone', 'alarm-zone', 'warning-light', 'cover-panel', 'stash'] as const;
 export type PropType = typeof PROP_TYPES[number];
 /** A placed yard prop; `generateMap` owns placement, this module owns collision. */
 export interface PropSpec {
@@ -11,6 +12,9 @@ export interface PropSpec {
   position: Vec3;
   rotation: number;
   scale: number;
+  /** Alarms only: whom it works for when a round starts, and the ids of the gates it drops. */
+  team?: Team;
+  gates?: readonly string[];
 }
 
 interface PropPart { center: Vec3; size: Vec3 }
@@ -37,6 +41,7 @@ const PARTS: Record<PropType, readonly PropPart[]> = {
   'cover-panel': [{ center: {x:0,y:.75,z:0}, size: {x:2.4,y:1.5,z:.55} }],
   'fire-barrel': [{ center: {x:0,y:.46,z:0}, size: {x:.66,y:.92,z:.66} }],
   'explosive-barrel': [{ center: {x:0,y:.46,z:0}, size: {x:.66,y:.92,z:.66} }],
+  stash: [{ center: {x:0,y:.23,z:0}, size: {x:1.3,y:.46,z:.7} }],
   'smoke-zone': [], 'alarm-zone': [], 'warning-light': [],
   forklift: [
     { center: { x: 0, y: 1.25, z: .04 }, size: { x: 1.76, y: 2.5, z: 2.55 } },

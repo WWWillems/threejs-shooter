@@ -22,7 +22,14 @@ export interface SeenEnemy {
 export interface SeenPickup {
   spec: Readonly<PickupSpec>;
   distance: number;
+  /** It is the contents of a stash. */
+  stashed: boolean;
 }
+
+/** A gate going up or down is heard this far away, metres. */
+const GATE_EARSHOT = 25;
+/** With a teammate this close to a moving gate we know who it was, metres. */
+const AT_THE_GATE = 4;
 
 /** Everything one think of the brain is based on. */
 export interface BotView {
@@ -30,7 +37,7 @@ export interface BotView {
   position: Vec3;
   /** Living enemies with a clear line of sight, nearest first. */
   enemies: SeenEnemy[];
-  /** Living enemies only teammates can see: what a person reads off the minimap. */
+  /** Living enemies only teammates can see, or that an alarm gives away: what a person reads off the minimap. */
   spotted: SeenEnemy[];
   /** Pickups lying around, nearest first. */
   pickups: SeenPickup[];
@@ -54,6 +61,9 @@ export class BotSenses {
   private readonly pairs = new Map<string, boolean>();
   /** What stops a bullet this tick; worked out when first asked. */
   private solids: Collider<unknown>[] | null = null;
+  /** Which way each gate was going last tick, and the ones that turned since. */
+  private readonly gates = new Map<string, boolean>();
+  private rattling: Vec3[] = [];
 
   constructor(map: MapLayout) {
     this.lines = new SightLines(map);
@@ -66,6 +76,13 @@ export class BotSenses {
     this.refreshed = false;
     this.pairs.clear();
     this.solids = null;
+    this.rattling = [];
+    for (const { id, targetOpen } of world.interactions.states.values()) {
+      const prop = world.interactions.specs.get(id);
+      if (prop?.type !== "fence-gate") continue;
+      if (this.gates.has(id) && this.gates.get(id) !== targetOpen) this.rattling.push(prop.position);
+      this.gates.set(id, targetOpen);
+    }
   }
 
   /** Whether players at `a` and `b` could see each other. */
@@ -102,7 +119,7 @@ export class BotSenses {
 
   /** Build the view for `selfId`; null if the bot is not in the room or has no position. */
   look(selfId: string, viewDistance: number): BotView | null {
-    const { players, pickups } = this.frame;
+    const { players, pickups, caught } = this.frame;
     const self = players.get(selfId);
     if (!self?.position) return null;
     const position = self.position;
@@ -113,7 +130,7 @@ export class BotSenses {
     for (const player of this.living(self.team === "blue" ? "red" : "blue")) {
       const seen = { player, position: player.position!, distance: distance(position, player.position!) };
       if (seen.distance <= viewDistance && this.sees(self, player)) enemies.push(seen);
-      else if (teammates.some((mate) => this.sees(mate, player))) spotted.push(seen);
+      else if (caught.has(player.id) || teammates.some((mate) => this.sees(mate, player))) spotted.push(seen);
     }
     const nearest = (a: { distance: number }, b: { distance: number }) => a.distance - b.distance;
     return {
@@ -122,7 +139,7 @@ export class BotSenses {
       enemies: enemies.sort(nearest),
       spotted: spotted.sort(nearest),
       pickups: [...pickups.values()]
-        .map(({ spec }) => ({ spec, distance: distance(position, spec.position) }))
+        .map(({ spec, stashed }) => ({ spec, stashed, distance: distance(position, spec.position) }))
         .sort(nearest),
       teammates,
     };
@@ -138,6 +155,15 @@ export class BotSenses {
       if (!walker?.position || walker.team === self.team || !audible(self.position!, step) || this.sees(self, walker)) return [];
       return [{ x: step.x, y: self.position!.y, z: step.z }];
     });
+  }
+
+  /** The gates `selfId` hears going up or down that none of its own team is at. */
+  gatesHeard(selfId: string): Vec3[] {
+    const self = this.frame.players.get(selfId);
+    if (!self?.position || this.rattling.length === 0) return [];
+    const team = this.living(self.team);
+    return this.rattling.filter((gate) =>
+      flat(gate, self.position!) <= GATE_EARSHOT && !team.some(({ position }) => flat(gate, position!) < AT_THE_GATE));
   }
 
   private sees(one: Readonly<PlayerSnapshot>, other: Readonly<PlayerSnapshot>): boolean {
@@ -156,3 +182,5 @@ export class BotSenses {
     return this.world;
   }
 }
+
+const flat = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.z - b.z);

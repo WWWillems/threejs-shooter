@@ -170,7 +170,9 @@ const grenadeClouds = new GrenadeClouds(scene, replication, camera);
 // must use the same combat gate as weapons and grenades, including round-end.
 let combatAllowed = false;
 const interactions = new WorldInteractions(map, environmentBuilder, world, net, player, camera,
-  () => inWorld && combatAllowed && !controls.getPlayerController().getHealth().isDead);
+  () => inWorld && combatAllowed && !controls.getPlayerController().getHealth().isDead,
+  () => controls.getPlayerController().getPresentationPose().crouched,
+  ({ title, message, good }) => hud.showNotification(good ? "alarm" : "alarm bad", title, message, "🚨", 4000));
 controls.getInputManager().onInteract(()=>interactions.interact());
 remotePlayerManager.setConcealmentTest(position=>interactions.obscuresNameplate(position) || grenadeClouds.obscures(position));
 
@@ -199,6 +201,7 @@ const moneyRun = new MoneyRunRenderer(scene, net, player, controls.getPlayerCont
 controls.getInputManager().onDropMoney(() => moneyRun.drop());
 
 const minimap = new Minimap(map);
+const stashes = map.props.filter(({ type }) => type === "stash").map(({ position }) => position);
 hud.addWidget(minimap.element);
 net.on(GAME_EVENTS.GAME.STATE, () => minimap.clear());
 function updateMinimap(): void {
@@ -216,6 +219,7 @@ function updateMinimap(): void {
   minimap.update({
     self: { id: net.selfId, team: currentTeam, x: player.position.x, z: player.position.z, yaw: player.rotation.y },
     horizon: sight.horizon, teammates, enemies, ...moneyRun.places(),
+    fixtures: { ...interactions.fixtures(), stashes: stashes.map(({ x, z }) => ({ x, z, full: pickupManager.liesAt({ x, z }) })) },
     isDead: (id) => others.get(id)?.isDead ?? true,
     carries: (id) => moneyRun.carries(id),
   }, performance.now());

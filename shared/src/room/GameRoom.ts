@@ -9,6 +9,8 @@ import {
   MoneyRun,
   PICKUP_LIFETIME,
   PICKUP_MAX_COUNT,
+  STASH_HEIGHT,
+  STASH_REFILL_SECONDS,
   PICKUP_SPAWN_INTERVAL,
   PLAYER_MAX_HP,
   PLAYER_SIZE,
@@ -41,6 +43,7 @@ import {
   playerCollider,
   rollCrateDrop,
   rollPickupContents,
+  rollStash,
   sanitizeNickname,
   shattersOnImpact,
   solidColliders,
@@ -82,6 +85,7 @@ import {
   type PlayerPositionEvent,
   type PlayerSnapshot,
   type Projectile,
+  type PropSpec,
   type RespawnRequestEvent,
   type RoomSummary,
   type Team,
@@ -142,6 +146,8 @@ interface ServerPickup {
   spec: PickupSpec;
   /** Server clock (ms) at which the pickup disappears. */
   expiresAt: number;
+  /** The stash it is the contents of, if any; those stay until somebody takes them. */
+  stash?: string;
 }
 
 /** Points awarded to the killer per kill. */
@@ -249,6 +255,8 @@ export class GameRoom {
   private nextChatMessageId = 1;
   /** Seconds until the next random pickup spawn. */
   private pickupSpawnIn: number;
+  /** The empty stashes, and the seconds until each is full again. */
+  private readonly emptyStashes = new Map<PropSpec, number>();
 
   constructor(
     private readonly transport: RoomTransport,
@@ -265,6 +273,7 @@ export class GameRoom {
     this.interactions = new InteractiveWorld(this.map.props);
     this.money = this.matchRules.mode === "money-run" ? this.createMoneyRun() : null;
     this.resetCrates();
+    this.emptyStashesNow();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
   }
 
@@ -316,9 +325,9 @@ export class GameRoom {
         [...this.players.values()].map((player) => [player.id, this.snapshotPlayer(player)] as const)
       ),
       pickups: new Map(
-        [...this.pickups.values()].map(({ spec }) => [
+        [...this.pickups.values()].map(({ spec, stash }) => [
           spec.id,
-          { spec: { ...spec, position: { ...spec.position } } },
+          { spec: { ...spec, position: { ...spec.position } }, stashed: stash !== undefined },
         ] as const)
       ),
       crates: new Map(
@@ -344,6 +353,7 @@ export class GameRoom {
           [...this.interactions.states].map(([id, state]) => [id, { ...state }] as const)
         ),
       },
+      caught: this.interactions.caught,
       spawnPoints: this.map.spawnPoints.map((point) => ({
         ...point,
         position: { ...point.position },
@@ -487,7 +497,7 @@ export class GameRoom {
       props: [...this.interactions.states.values()].map((state) => ({ spec: this.interactions.specs.get(state.id)!, state })),
       clouds: this.clouds.values(),
     });
-    return lookAround([...this.players.values()], this.sightLines);
+    return lookAround([...this.players.values()], this.sightLines, this.interactions.caught);
   }
 
   /** Send everyone but `except` an event about `subject`, without the place for those who cannot see them there. */
@@ -641,6 +651,7 @@ export class GameRoom {
     this.grenades.clear();
     this.clouds.clear();
     this.pickups.clear();
+    this.emptyStashesNow();
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
     this.money?.reset();
     this.resetCrates();
@@ -956,6 +967,8 @@ export class GameRoom {
     if (!isWithinPickupReach(player.position, pickup.spec.position)) return;
 
     this.pickups.delete(pickup.spec.id);
+    const stash = this.map.props.find(({ id }) => id === pickup.stash);
+    if (stash) this.emptyStashes.set(stash, STASH_REFILL_SECONDS);
 
     switch (pickup.spec.kind) {
       case "armor":
@@ -1163,10 +1176,11 @@ export class GameRoom {
     // Nothing new appears between rounds.
     if (!combatAllowed(this.match.phase)) return;
 
+    this.refillStashes(dt);
     this.pickupSpawnIn -= dt;
     if (this.pickupSpawnIn > 0) return;
     this.pickupSpawnIn = this.rollPickupSpawnDelay();
-    if (this.pickups.size >= PICKUP_MAX_COUNT) return;
+    if ([...this.pickups.values()].filter(({ stash }) => !stash).length >= PICKUP_MAX_COUNT) return;
 
     const blockers = [
       ...this.staticColliders.map((c) => c.box),
@@ -1189,17 +1203,34 @@ export class GameRoom {
     this.spawnPickup(rollPickupContents(this.rng, this.allocatePickupId(), position));
   }
 
+  /** Every stash is due for a refill, which comes as soon as there is something to fight for. */
+  private emptyStashesNow(): void {
+    this.emptyStashes.clear();
+    for (const prop of this.map.props) if (prop.type === "stash") this.emptyStashes.set(prop, 0);
+  }
+
+  private refillStashes(dt: number): void {
+    for (const [prop, seconds] of this.emptyStashes) {
+      this.emptyStashes.set(prop, seconds - dt);
+      if (seconds > dt) continue;
+      this.emptyStashes.delete(prop);
+      const position = { ...prop.position, y: prop.position.y + STASH_HEIGHT * prop.scale };
+      this.addPickup({ spec: rollStash(this.rng, this.allocatePickupId(), position), expiresAt: Infinity, stash: prop.id });
+    }
+  }
+
   /** Height of the pavement at a place, 0 on the street. */
   private groundAt({ x, z }: Vec3): number {
     return pavementOf(this.map).heightAt(x, z);
   }
 
   private spawnPickup(spec: PickupSpec): void {
-    this.pickups.set(spec.id, {
-      spec,
-      expiresAt: this.clock() + PICKUP_LIFETIME * 1000,
-    });
-    this.transport.broadcast(GAME_EVENTS.PICKUP.SPAWNED, spec);
+    this.addPickup({ spec, expiresAt: this.clock() + PICKUP_LIFETIME * 1000 });
+  }
+
+  private addPickup(pickup: ServerPickup): void {
+    this.pickups.set(pickup.spec.id, pickup);
+    this.transport.broadcast(GAME_EVENTS.PICKUP.SPAWNED, pickup.spec);
   }
 
   private allocatePickupId(): string {

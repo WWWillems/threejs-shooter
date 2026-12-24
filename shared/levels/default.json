@@ -2862,27 +2862,6 @@
       }
     },
     {
-      "id": "pawn-alarm",
-      "type": "alarm-zone",
-      "transform": {
-        "position": {
-          "x": 28.6,
-          "y": 0,
-          "z": 5.2
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "scale": {
-          "x": 1,
-          "y": 1,
-          "z": 1
-        }
-      }
-    },
-    {
       "id": "bank-steps",
       "type": "stairs",
       "transform": {
@@ -2900,6 +2879,270 @@
           "x": 1,
           "y": 1,
           "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-yard-gate",
+      "type": "fence-gate",
+      "transform": {
+        "position": {
+          "x": -0.5,
+          "y": 0,
+          "z": -18.36
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1.1,
+          "y": 1.1,
+          "z": 1.1
+        }
+      }
+    },
+    {
+      "id": "red-yard-gate",
+      "type": "fence-gate",
+      "transform": {
+        "position": {
+          "x": 0.5,
+          "y": 0,
+          "z": 18.36
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1.1,
+          "y": 1.1,
+          "z": 1.1
+        }
+      }
+    },
+    {
+      "id": "blue-side-gate",
+      "type": "fence-gate",
+      "transform": {
+        "position": {
+          "x": 7.64,
+          "y": 0,
+          "z": -22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-side-gate",
+      "type": "fence-gate",
+      "transform": {
+        "position": {
+          "x": -7.64,
+          "y": 0,
+          "z": 22.75
+        },
+        "rotation": {
+          "x": 0,
+          "y": 1.5707963267948966,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-stash",
+      "type": "stash",
+      "transform": {
+        "position": {
+          "x": 0.8,
+          "y": 0,
+          "z": -23.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "red-stash",
+      "type": "stash",
+      "transform": {
+        "position": {
+          "x": -0.8,
+          "y": 0,
+          "z": 23.1
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    },
+    {
+      "id": "blue-yard-alarm",
+      "type": "alarm-zone",
+      "transform": {
+        "position": {
+          "x": -0.5,
+          "y": 0,
+          "z": -23.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "team": "blue",
+      "gates": [
+        "blue-yard-gate",
+        "blue-side-gate"
+      ]
+    },
+    {
+      "id": "red-yard-alarm",
+      "type": "alarm-zone",
+      "transform": {
+        "position": {
+          "x": 0.5,
+          "y": 0,
+          "z": 23.4
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "team": "red",
+      "gates": [
+        "red-yard-gate",
+        "red-side-gate"
+      ]
+    },
+    {
+      "id": "blue-court-alarm",
+      "type": "alarm-zone",
+      "transform": {
+        "position": {
+          "x": -32.2,
+          "y": 0,
+          "z": -20.16
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "team": "blue"
+    },
+    {
+      "id": "red-court-alarm",
+      "type": "alarm-zone",
+      "transform": {
+        "position": {
+          "x": 32.2,
+          "y": 0,
+          "z": 20.16
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      },
+      "team": "red"
+    },
+    {
+      "id": "blue-smoke",
+      "type": "smoke-zone",
+      "transform": {
+        "position": {
+          "x": -4.2,
+          "y": 0,
+          "z": -8.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1.25,
+          "y": 1.25,
+          "z": 1.25
+        }
+      }
+    },
+    {
+      "id": "red-smoke",
+      "type": "smoke-zone",
+      "transform": {
+        "position": {
+          "x": 4.2,
+          "y": 0,
+          "z": 8.9
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1.25,
+          "y": 1.25,
+          "z": 1.25
         }
       }
     },

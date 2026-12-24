@@ -33,7 +33,8 @@ const outline = [
 ];
 outline.forEach(([x, z], i) => wall(`perimeter-${i}`, x, z, ...outline[(i + 1) % outline.length], 3.5, .6));
 
-// Lower walls keep the yards and the spawn courts apart from the streets. The openings are the gates.
+// Lower walls keep the yards and the spawn courts apart from the streets. The openings are
+// ways in; the two of each yard on the enemy's side have a lift gate (see "gates and alarms").
 const partitions = {
   'court-gate': [[-38,-18,-35,-18], [-29.5,-18,-26,-18]],
   'court-side': [[-26,-26.7,-26,-25], [-26,-21,-26,-18]],
@@ -138,8 +139,28 @@ twins(['loading-tarp-cover', 'tarp-crates'], ['service-tarp-stack'], 4.6, -20.4)
 twins(['loading-tires', 'tire-stack'], ['service-tires'], 1.9, -25.9);
 // Opposite the steps of the bank, and as big.
 add('quay-tarp-cover', 'tarp-crates', 36.2, 11.1, QUARTER);
-add('pawn-alarm', 'alarm-zone', 28.6, 5.2);
 add('bank-steps', 'stairs', -36.4, -11, QUARTER);
+
+// --------------------------------------------------------- gates and alarms
+
+/** A thing for both teams, each on their own side, facing the same way for the camera. `extra`: what else there is to it. */
+const both = (name, type, x, z, turn = 0, scale = 1, extra = () => ({})) => {
+  for (const [team, side] of [['blue', 1], ['red', -1]]) {
+    add(`${team}-${name}`, type, side * x, side * z, turn, scale);
+    Object.assign(objects.at(-1), extra(team));
+  }
+};
+// The way into a yard from the middle and from the cross street. They hang inside the wall, clear of the kerb.
+both('yard-gate', 'fence-gate', -.5, -18.36, 0, 1.1);
+both('side-gate', 'fence-gate', 7.64, -22.75, QUARTER);
+// What there is to break in for, and what goes off when somebody does. The case stands clear of the
+// wall behind it, which would hide red's from the camera, with room to walk round it.
+both('stash', 'stash', .8, -23.1);
+both('yard-alarm', 'alarm-zone', -.5, -23.4, 0, 1, team => ({ team, gates: [`${team}-yard-gate`, `${team}-side-gate`] }));
+// On the screen inside the front opening of the court: nobody walks into a spawn unnoticed.
+both('court-alarm', 'alarm-zone', -32.2, -20.16, 0, 1, team => ({ team }));
+// Beside the crossing where most people get shot.
+both('smoke', 'smoke-zone', -4.2, -8.9, 0, 1.25);
 
 // Ground crates use a centred pivot: their bases must stay at y=0.
 for (const [id, twin, x, z, count] of [

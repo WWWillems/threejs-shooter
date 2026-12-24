@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { aabbFromCenterSize, aabbIntersects } from "./aabb";
 import { mapFromLevel, parseLevelDocument } from "./level";
 import { crateBox, generateMap, movementOnlyColliders, solidColliders } from "./mapLayout";
+import { initialInteractions } from "./interactions";
 import { NavGrid } from "./navGrid";
 import { Rng } from "./rng";
 import { PLAYER_SIZE } from "./spawnPoints";
@@ -63,6 +64,32 @@ describe("NavGrid on an empty grid", () => {
     const path = grid.findPath(vec3(-4, 0, 0), vec3(0, 0, 0));
     expect(path).not.toBeNull();
     expect(grid.isWalkable(path![path!.length - 1])).toBe(true);
+  });
+
+  it("leads through a closed gate if going round takes longer, but not while an alarm holds it", () => {
+    const wallWithGate = (west: number) => {
+      const grid = new NavGrid(-20, -10, 20, 10);
+      grid.markStatic({ min: vec3(west, 0, -0.2), max: vec3(-2, 2, 0.2) });
+      grid.markStatic({ min: vec3(2, 0, -0.2), max: vec3(20, 2, 0.2) });
+      return grid;
+    };
+    const gate = { id: "gate", type: "fence-gate", position: vec3(0, 0, 0), rotation: 0, scale: 1 } as const;
+    const [shut] = initialInteractions([gate]);
+    const furthestWest = (grid: NavGrid) => Math.min(...grid.findPath(vec3(0, 0, -5), vec3(0, 0, 5))!.map(({ x }) => x));
+
+    const longWall = wallWithGate(-17);
+    longWall.setProp(gate, shut);
+    expect(longWall.isWalkable(gate.position)).toBe(false);
+    expect(furthestWest(longWall)).toBeGreaterThan(-2);
+    longWall.setProp(gate, { ...shut, active: 5 });
+    expect(furthestWest(longWall)).toBeLessThan(-17);
+    longWall.setProp(gate, { ...shut, open: 1 });
+    expect(longWall.isWalkable(gate.position)).toBe(true);
+
+    // With a way round close by, nobody bothers with the gate.
+    const shortWall = wallWithGate(-2.5);
+    shortWall.setProp(gate, shut);
+    expect(furthestWest(shortWall)).toBeLessThan(-2.5);
   });
 
   it("finds random walkable points", () => {
@@ -131,6 +158,8 @@ describe("NavGrid.forMap", () => {
     // A bot is hardly ever on the centre of its cell. If its first leg clipped
     // a corner it would refuse to take it, plan the same route again and stay.
     const grid = NavGrid.forMap(defaultMap);
+    // Routes lead through closed gates; whoever takes one opens them.
+    for (const { id, type } of defaultMap.props) if (type === "fence-gate") grid.clearDynamic(id);
     const rng = new Rng(42);
     const anywhere = () => {
       const { x, z } = grid.randomWalkable(rng)!;
@@ -141,7 +170,7 @@ describe("NavGrid.forMap", () => {
     for (let i = 0; i < 300; i++) {
       const from = anywhere();
       const path = grid.findPath(from, anywhere());
-      if (!path) continue; // Some cells are cut off by a crate or a closed gate.
+      if (!path) continue; // Some cells are cut off by a crate.
       walked++;
       let at = from;
       for (const next of path) {
