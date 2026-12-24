@@ -89,6 +89,7 @@ export class NavGrid {
     grid.ground = pavementOf(map).heightAt;
     for (const collider of solidColliders(map)) grid.markStatic(collider.box);
     for (const obstacle of movementOnlyColliders(map)) grid.markStatic(obstacle.box);
+    grid.closeOff(map.spawnPoints.map(({ position }) => position));
     for (const crate of map.crates) grid.setDynamic(crate.id, [crateBox(crate)]);
     const props = new Map(map.props.map((p) => [p.id, p]));
     for (const state of initialInteractions(map.props)) {
@@ -104,6 +105,30 @@ export class NavGrid {
     this.forEachCoveredCell(box, (index) => {
       this.staticBlocked[index] = 1;
     });
+  }
+
+  /**
+   * Block every place nobody starting from `starts` could ever walk to: the
+   * inside of a closed building, a yard behind a wall. Otherwise the nearest
+   * free cell may be in there, and finding out that no route leads to it means
+   * searching the whole map. Call before anything dynamic is marked.
+   */
+  private closeOff(starts: readonly Vec3[]): void {
+    const open = starts.flatMap((start) => this.nearestWalkable(start) ?? []);
+    if (open.length === 0) return;
+    const reached = new Uint8Array(this.width * this.depth);
+    for (const { cx, cz } of open) reached[cz * this.width + cx] = 1;
+    for (let cell = open.pop(); cell; cell = open.pop()) {
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cx = cell.cx + dx;
+        const cz = cell.cz + dz;
+        const index = cz * this.width + cx;
+        if (this.isBlocked(cx, cz) || reached[index]) continue;
+        reached[index] = 1;
+        open.push({ cx, cz });
+      }
+    }
+    for (let index = 0; index < reached.length; index++) if (!reached[index]) this.staticBlocked[index] = 1;
   }
 
   /**

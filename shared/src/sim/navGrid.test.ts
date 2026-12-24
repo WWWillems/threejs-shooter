@@ -89,6 +89,19 @@ describe("NavGrid.forMap", () => {
     }
   });
 
+  it("leaves out every place nobody can get to", () => {
+    const grid = NavGrid.forMap(defaultMap);
+    for (const crate of defaultMap.crates) grid.clearDynamic(crate.id);
+    for (const { id } of defaultMap.props) grid.clearDynamic(id);
+    const rng = new Rng(7);
+    for (let i = 0; i < 200; i++) {
+      const place = grid.randomWalkable(rng)!;
+      expect(grid.findPath(defaultMap.spawnPoints[0].position, place), `${place.x}, ${place.z}`).not.toBeNull();
+    }
+    // The middle of the shop is a closed room.
+    expect(grid.isWalkable(defaultMap.shop.position)).toBe(false);
+  });
+
   it("never produces a waypoint whose player box overlaps a collider", () => {
     const grid = NavGrid.forMap(defaultMap);
     const boxes = [
@@ -128,7 +141,7 @@ describe("NavGrid.forMap", () => {
     for (let i = 0; i < 300; i++) {
       const from = anywhere();
       const path = grid.findPath(from, anywhere());
-      if (!path) continue; // Some cells lie outside the walls.
+      if (!path) continue; // Some cells are cut off by a crate or a closed gate.
       walked++;
       let at = from;
       for (const next of path) {

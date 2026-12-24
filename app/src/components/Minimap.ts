@@ -241,7 +241,8 @@ function drawGround(map: MapLayout): { image: HTMLCanvasElement; minX: number; m
   const context = image.getContext("2d")!, { heightAt } = pavementOf(map);
   context.scale(DETAIL, DETAIL);
   context.translate(-minX, -minZ);
-  for (const { cx, cz } of reachable(grid, map)) {
+  for (let cz = 0; cz < grid.depth; cz++) for (let cx = 0; cx < grid.width; cx++) {
+    if (grid.isBlocked(cx, cz)) continue;
     const { x, z } = grid.toWorld({ cx, cz });
     context.fillStyle = heightAt(x, z) > 0 ? PAVEMENT : STREET;
     // A hair over, or the seams between cells show.
@@ -257,20 +258,4 @@ function drawGround(map: MapLayout): { image: HTMLCanvasElement; minX: number; m
     context.strokeRect(min.x, min.z, max.x - min.x, max.z - min.z);
   }
   return { image, minX, minZ };
-}
-
-/** Every cell one can walk to from a spawn: the streets behind the walls are scenery. */
-function* reachable(grid: NavGrid, map: MapLayout): Iterable<{ cx: number; cz: number }> {
-  const start = map.spawnPoints[0] && grid.nearestWalkable(map.spawnPoints[0].position);
-  if (!start) return;
-  const queue = [start], visited = new Set([start.cz * grid.width + start.cx]);
-  for (let cell = queue.pop(); cell; cell = queue.pop()) {
-    yield cell;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const next = { cx: cell.cx + dx, cz: cell.cz + dz }, key = next.cz * grid.width + next.cx;
-      if (!grid.inBounds(next.cx, next.cz) || grid.isBlocked(next.cx, next.cz) || visited.has(key)) continue;
-      visited.add(key);
-      queue.push(next);
-    }
-  }
 }
