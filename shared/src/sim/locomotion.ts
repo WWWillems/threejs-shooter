@@ -1,9 +1,10 @@
-import { PLAYER_SPEED } from "@threejs-shooter/shared";
+import { PLAYER_SPEED } from "./spawnPoints";
 
 /**
- * How the Local player's velocity answers input: momentum, direction- and
+ * How a player's velocity answers input: momentum, direction- and
  * action-dependent speed, and the dodge roll. Pure state and maths on the XZ
  * plane; `PlayerController` resolves the resulting motion against the world.
+ * Bots walk by the same speeds (`BotBody`).
  */
 
 export interface PlanarVector {

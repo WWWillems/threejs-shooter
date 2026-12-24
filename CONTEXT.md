@@ -223,11 +223,14 @@ HUD's team chip, the board and `/leaderboard/:roomId` format it as money
 out the clock.
 
 **Money Run bot states.** `fetch`: walk to the nearest loose bag within
-`FETCH_RANGE` (70 m) and claim it on arrival; falls back to patrol if it is
-gone or taken. `carry`: walk the carried bag to the team's own bank. Scores
-high enough that only being shot at (`engage`) beats it. `intercept`: chase
-the nearest visible enemy carrier within `INTERCEPT_RANGE` (45 m). All three
-read `BotObservation.money` and act only through `money:claim` and movement.
+`FETCH_RANGE` (70 m) and claim it on arrival; only the two nearest teammates
+with their hands free go, and they fall back to patrol if it is gone or taken.
+`carry`: run the carried bag to the team's own bank, over everything else;
+still shoots at who gets close. `escort`: walk either side of a teammate who
+carries, a person included. `intercept`: get between an enemy carrier and their
+bank, going by where one of the team last saw them (`BotMemory`), never through
+walls. All read `BotObservation.money` and act only through `money:claim` and
+movement.
 
 ## Time
 
@@ -265,8 +268,8 @@ players can see each other, eye to eye or one to the other's shoulder, up to
 `SIGHT_RANGE` (45 m). All around, no cone. Blocked by whatever stops a bullet
 and by smoke; chain-link lets it through, and lamp posts, tree trunks and signs
 are too thin to matter. It is mutual, and the only definition: server and client
-both use it. Bots go by their own, shorter sight (`BotSenses`), so in practice
-nobody is shot by a bot they could not have seen.
+all use it, the bots included, so nobody is shot by a bot they could not have
+seen.
 
 **Hidden.** An enemy out of a player's sight. The server leaves their `position`
 and `pose` out of that player's snapshots, `user:joined` and `player:respawn`;
@@ -362,7 +365,8 @@ the difference, so nothing above it changes.
 bot is a client in every way but the socket: it reads a copied
 **bot observation** from `GameRoom.botObservation()` through `BotSenses`,
 decides (`BotBrain`), and acts only through `applyIntent`, stamped with the
-room clock, exactly like `MemoryClient`. Bots own their own movement and
+room clock, exactly like `MemoryClient`. It knows what a player in its place
+would know, and no more ([ADR 0007](docs/adr/0007-bots-know-what-players-know.md)). Bots own their own movement and
 inventory like any client and the room owns every outcome for them like any
 client. Seated only by the room (`GameRoom.addBot`), never by a client intent,
 so the `bot: true` on their `PlayerSnapshot` and `LeaderboardEntry` can be
@@ -370,36 +374,59 @@ trusted; UIs tag them with it.
 
 **Bot observation.** The read-only snapshot seam between `GameRoom` and bot
 logic. It copies the players, pickups, crates, clouds, interactive props,
-spawn points, match phase and (in Money Run) the money layout and bags a bot
-may inspect for one tick. Bot actions still
+spawn points, footsteps, match phase and (in Money Run) the money layout and
+bags a bot may inspect for one tick. Bot actions still
 enter the room through `applyIntent`; the observation grants no authority.
+
+**Bot senses.** `BotSenses`: the only way a brain looks at the observation. Sees
+by `SightLines` like everybody, is told the enemies teammates see (what a person
+reads off the minimap), and hears footsteps by the same `audible` rule. Gunshots
+within 40 m and hits come from the room's events; where they came from is
+guessed, less exactly from further away. An enemy far off or behind the bot takes
+longer to be noticed.
+
+**Bot memory.** `BotMemory`: the **contacts** a bot cannot see right now: where
+an enemy was last `seen`, from where one `hurt` us, where a teammate sees one
+(`told`), where something was `heard`. Each kind fades at its own pace.
 
 **Bot driver.** `BotDriver`: owns the bots of one room. Sits between the room
 and its real transport as a tee (every outbound message still reaches the real
 transport; the ones for a bot reach its brain too), seats bots with
 `addBot`/`fill`, ticks every brain before the room each step, and re-marks the
-nav grid as crates die, gates move and gas or fire spreads.
+nav grid as crates die, gates move and gas or fire spreads. Hands every bot of a
+team a different style, and holds the **bot squad**: the senses, nav grid and
+path budget all bots share, plus where teammates are patrolling and whom they
+are shooting at, so that they spread out and take turns.
 
-**Bot brain.** A utility-scored state machine: `wait`, `patrol`, `engage`,
-`retreat`, `loot`, `dead`, and in Money Run `fetch`, `carry`, `intercept`
-(below). Every state gets a score each think; the current
-one keeps its place unless a rival beats it by a margin (hysteresis). Thinks at
-`thinkHz`, steers along its path at `PLAYER_SPEED` every tick, respects the
-between-rounds freeze (`movementAllowed`) and `combatAllowed`. Uses the full toolkit: range-based
-weapon choice including loot, reloads from `Inventory`, all grenade kinds by
-situation, pickups, gates and smoke generators.
+**Bot brain.** A utility-scored state machine: `wait`, `patrol`, `investigate`,
+`engage`, `cover`, `retreat`, `loot`, `dead`, and in Money Run `fetch`, `carry`,
+`escort`, `intercept` (see Money Run). Every state gets a score each think; the
+current one keeps its place unless a rival beats it by a margin (hysteresis).
+Thinks at `thinkHz`, respects the between-rounds freeze (`movementAllowed`) and
+`combatAllowed`. Uses the full toolkit: range-based weapon choice including loot,
+reloads from `Inventory`, all grenade kinds by situation, pickups, gates and smoke
+generators.
 
-**Bot profile.** `BotProfile`: the data that makes a bot easier or harder
-(aim error, reaction time, minimum shot interval, view distance, engage range,
-grenade chance, …). One preset, `DEFAULT_BOT_PROFILE`; the brain never hard
-codes a number that belongs here.
+**Bot body, aim and tactics.** `BotBody` walks a path at a player's speeds
+(`targetSpeed` in `sim/locomotion.ts`), turns at `turnRate`, crouches, opens gates
+and keeps elbow room from teammates. `BotAim` holds the gun: wild at first,
+settling, thrown off by hits and running, automatic weapons in bursts.
+`BotTactics` answers where to stand: `sidestep` in a firefight, `findCover`, a
+`sideRoute` round an enemy, and whether a shot endangers a teammate.
+
+**Bot profile.** `BotProfile`: the data a bot plays by (aim, reaction, ranges,
+how often it sidesteps, takes cover or flanks, …), made by `profileFor` from a
+**difficulty** (`easy`, `normal`, `hard`, picked in the menu) and a **style**
+(`steady`, `rusher`, `marksman`, `careful`, `flanker`; every bot of a team has a
+different one). The brain never hard codes a number that belongs here.
 
 **Nav grid.** `shared/src/sim/navGrid.ts`: a 0.5 m walkability grid baked
 from the same `MapLayout` boxes movement collides against (solids,
 movement-only obstacles, crates, interactive props), each inflated by half a
 player so a path along cell centres never clips a corner. A* over 8
 neighbours with string-pulling; a dynamic layer keyed by id for things that
-change. No authored waypoints.
+change. Places nobody can walk to from a spawn (inside closed buildings) count as
+blocked. No authored waypoints.
 
 **Solid geometry.** The static world both ends must agree on for bullets and
 grenades: walls, shop, warehouse and tenement shells, cars, street lights, tree trunks, oil barrels and forklifts. Defined once as
@@ -528,7 +555,8 @@ constraint and an exact `Muzzle` marker for shot origin and flash placement.
 
 ### Movement and gun handling
 
-**Locomotion.** `app/src/components/locomotion.ts`: the Local player's velocity.
+**Locomotion.** `shared/src/sim/locomotion.ts`: the Local player's velocity; bots
+walk by the same speeds (`targetSpeed`).
 Input sets a target speed and velocity accelerates towards it. Sprint is a
 forward gait; sideways, backwards and while firing are slower.
 

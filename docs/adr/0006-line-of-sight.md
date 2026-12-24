@@ -43,7 +43,7 @@ Decisions, with the alternatives we did not take:
   they stand, the first version, left 27%.
 - `spotted` carries what living teammates see, `footsteps` what can be heard of
   the ones who are hidden.
-- Bots keep their own, shorter sight. They read the room directly (ADR 0003).
+- Bots kept their own, shorter sight until [ADR 0007](0007-bots-know-what-players-know.md).
 
 ## Consequences
 

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-09
+- What bots may know is narrowed by [ADR 0007](0007-bots-know-what-players-know.md)
 
 ## Context
 
@@ -101,6 +102,7 @@ Options considered for the offline room:
 
 - Server-side lobby filling with bots (a later reuse of `BotDriver`).
 - More than one difficulty preset; `BotProfile` is data, so adding one is
-  cheap once the default is tuned against real play.
+  cheap once the default is tuned against real play. (Added in
+  [ADR 0007](0007-bots-know-what-players-know.md).)
 - Authored waypoints, cover points or lane scripting. The grid and the
   utility scores are meant to make the default arena play without them.

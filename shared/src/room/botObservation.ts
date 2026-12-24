@@ -6,6 +6,7 @@ import type { MatchState } from "../sim/match";
 import type { MoneyBagSnapshot, MoneyRunLayout } from "../sim/moneyRun";
 import type { PropSpec } from "../sim/props";
 import type { SpawnPoint } from "../sim/spawnPoints";
+import type { Footstep } from "./sightings";
 
 export interface BotInteractionObservation {
   readonly specs: ReadonlyMap<string, Readonly<PropSpec>>;
@@ -25,6 +26,8 @@ export interface BotObservation {
   readonly clouds: ReadonlyMap<string, Readonly<Cloud>>;
   readonly interactions: BotInteractionObservation;
   readonly spawnPoints: readonly Readonly<SpawnPoint>[];
+  /** The steps everybody took last tick; `BotSenses` lets a bot hear the ones within earshot. */
+  readonly footsteps: readonly Readonly<Footstep>[];
   readonly match: Readonly<Pick<MatchState, "phase">>;
   /** `null` outside Money Run. */
   readonly money: BotMoneyObservation | null;

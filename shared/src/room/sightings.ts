@@ -55,9 +55,14 @@ export function lookAround(players: readonly Observed[], lines: SightLines): Sig
   };
 }
 
-interface Footstep extends HeardFootstep {
+/** A step somebody took: a heard one, plus whose it was. */
+export interface Footstep extends HeardFootstep {
   playerId: string;
 }
+
+/** Whether a footstep carries as far as `listener`. Players and bots both hear by this. */
+export const audible = (listener: Vec3, { x, z, loudness }: HeardFootstep): boolean =>
+  Math.hypot(x - listener.x, z - listener.z) <= EARSHOT * loudness;
 
 /** Turns players moving into footsteps, for the ones who can hear but not see them. */
 export class Footsteps {
@@ -91,9 +96,9 @@ export class Footsteps {
 export function heardBy(viewer: Observed, footsteps: readonly Footstep[], players: ReadonlyMap<string, Observed>, sightings: Sightings): HeardFootstep[] {
   const { position } = viewer;
   if (!position) return [];
-  return footsteps.flatMap(({ playerId, x, z, loudness }) => {
-    const walker = players.get(playerId);
-    if (!walker || sightings.knows(viewer, walker)) return [];
-    return Math.hypot(x - position.x, z - position.z) <= EARSHOT * loudness ? [{ x, z, loudness }] : [];
+  return footsteps.flatMap((step) => {
+    const walker = players.get(step.playerId);
+    if (!walker || sightings.knows(viewer, walker) || !audible(position, step)) return [];
+    return [{ x: step.x, z: step.z, loudness: step.loudness }];
   });
 }

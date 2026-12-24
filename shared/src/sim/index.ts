@@ -14,6 +14,7 @@ export * from "./pickups";
 export * from "./grenade";
 export * from "./inventory";
 export * from "./navGrid";
+export * from "./locomotion";
 export * from "./moneyRun";
 
 export * from "./props";

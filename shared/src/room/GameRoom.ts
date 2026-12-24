@@ -94,7 +94,7 @@ import {
 import type { RoomTransport } from "./transport";
 import type { BotObservation } from "./botObservation";
 import { InteractiveWorld, SightLines, interactionBoxes } from "@threejs-shooter/shared";
-import { Footsteps, heardBy, lookAround, type Sightings } from "./sightings";
+import { Footsteps, heardBy, lookAround, type Footstep, type Sightings } from "./sightings";
 import {
   planChangesGeometry,
   resolveArcHit,
@@ -239,6 +239,8 @@ export class GameRoom {
   /** What stands between players; decides what each of them is told. */
   private readonly sightLines: SightLines;
   private readonly footsteps = new Footsteps();
+  /** The feet that landed last tick. */
+  private landed: Footstep[] = [];
   private tickCount = 0;
   private nextProjectileId = 1;
   private nextBotId = 1;
@@ -346,6 +348,7 @@ export class GameRoom {
         ...point,
         position: { ...point.position },
       })),
+      footsteps: this.landed.map((step) => ({ ...step })),
       match: { phase: this.match.phase },
       money: this.money ? { layout: this.money.layout, bags: this.money.snapshot() } : null,
     };
@@ -461,13 +464,13 @@ export class GameRoom {
       match: this.snapshotMatch(),
       ...(this.money ? { money: this.money.snapshot() } : {}),
     };
-    const footsteps = this.footsteps.step(this.players.values(), dt);
+    this.landed = this.footsteps.step(this.players.values(), dt);
     // Bots observe the room directly (`botObservation`) and look for themselves.
     const people = [...this.players.values()].filter(({ bot }) => !bot);
     if (people.length === 0) return;
     const sightings = this.lookAround();
     for (const viewer of people) {
-      const heard = heardBy(viewer, footsteps, this.players, sightings);
+      const heard = heardBy(viewer, this.landed, this.players, sightings);
       this.transport.send(viewer.id, GAME_EVENTS.WORLD.SNAPSHOT, {
         ...world,
         players: this.snapshotPlayers(viewer, sightings),

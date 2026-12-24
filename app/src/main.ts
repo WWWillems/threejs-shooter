@@ -22,7 +22,7 @@ import { PlayerCollider } from "./components/PlayerCollider";
 import { PlayerSight } from "./components/PlayerSight";
 import type { CollisionDetector } from "./components/CollisionInterface";
 import { GAME_EVENTS, MATCH_MODES, TICK_RATE, type MatchMode, type RoomSummary, type Team } from "@threejs-shooter/shared";
-import { BOT_FILL_PER_TEAM } from "@threejs-shooter/shared/bots";
+import { BOT_FILL_PER_TEAM, type BotDifficulty } from "@threejs-shooter/shared/bots";
 import { matchModeTitle } from "./components/scoreFormat";
 import { GameScene } from "./core/Scene";
 import { CityAtmosphere } from "./environment/CityAtmosphere";
@@ -326,7 +326,7 @@ function reportPosition(dt: number): void {
  * this tab on the same shared map and loops the client into it; the room is
  * the same code the server runs, so everything downstream is unchanged.
  */
-const useBackend = (mode: GameMode, matchMode: MatchMode) => {
+const useBackend = (mode: GameMode, matchMode: MatchMode, difficulty: BotDifficulty) => {
   localMatch?.dispose();
   localMatch = null;
   switch (mode) {
@@ -334,7 +334,7 @@ const useBackend = (mode: GameMode, matchMode: MatchMode) => {
       net.useRemote();
       break;
     case "single-player":
-      localMatch = new LocalMatch(map, undefined, { mode: matchMode });
+      localMatch = new LocalMatch(map, undefined, { mode: matchMode, difficulty });
       localMatch.attach(net);
       break;
     default: {
@@ -363,7 +363,7 @@ const offlineRooms = (): RoomSummary[] =>
 // enters the world once the server has answered with a team and a spawn.
 const mainMenu = new MainMenu(document.body, {
   fetchRooms: (mode) => (mode === "multiplayer" ? net.fetchRemoteRooms() : Promise.resolve(offlineRooms())),
-  onStart: ({ nickname, mode, roomId, matchMode }) => {
+  onStart: ({ nickname, mode, roomId, matchMode, difficulty }) => {
     sfx.unlock();
     sfx.setListener(camera, player);
     setGameUiVisible(true);
@@ -371,7 +371,7 @@ const mainMenu = new MainMenu(document.body, {
     playerSystem.setNickname(nickname);
     hud.updateNickname(nickname);
 
-    useBackend(mode, matchMode);
+    useBackend(mode, matchMode, difficulty);
     // NetworkClient re-joins automatically after a reconnect. Offline the
     // room is the one LocalMatch just built.
     net.join(nickname, roomId ?? LOCAL_ROOM_ID);

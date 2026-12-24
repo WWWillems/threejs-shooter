@@ -3,7 +3,7 @@ import { TICK_RATE, type MapLayout, type MatchMode } from "@threejs-shooter/shar
 import {
   BOT_FILL_PER_TEAM,
   BotDriver,
-  SINGLE_PLAYER_BOT_PROFILE,
+  type BotDifficulty,
 } from "@threejs-shooter/shared/bots";
 import {
   GameRoom,
@@ -20,6 +20,8 @@ export const LOCAL_ROOM_ID = "local";
 export interface LocalMatchOptions {
   /** How the offline round is won. Deathmatch unless the menu says otherwise. */
   mode?: MatchMode;
+  /** How good the bots are. Normal unless the menu says otherwise. */
+  difficulty?: BotDifficulty;
 }
 
 /**
@@ -42,7 +44,7 @@ export class LocalMatch {
     const now = () => this.clock.now();
     // The driver tees room output to the bots and hands the rest to the loopback.
     this.bots = new BotDriver(this.transport, {
-      profile: SINGLE_PLAYER_BOT_PROFILE,
+      difficulty: options.difficulty,
       seed,
     });
     this.room = new GameRoom(this.bots, {

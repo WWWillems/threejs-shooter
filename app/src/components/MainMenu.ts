@@ -5,6 +5,7 @@ import {
   type MatchMode,
   type RoomSummary,
 } from "@threejs-shooter/shared";
+import { BOT_DIFFICULTIES, type BotDifficulty } from "@threejs-shooter/shared/bots";
 import { renderControlsList } from "./controlsDisplay";
 import { objectiveHint } from "./scoreFormat";
 
@@ -28,7 +29,11 @@ export interface StartRequest {
   roomId: string | null;
   /** The match mode of the chosen room. Offline it is what the tab's room is built with. */
   matchMode: MatchMode;
+  /** How good the bots are; means nothing online, where there are none. */
+  difficulty: BotDifficulty;
 }
+
+const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 
 export interface MainMenuOptions {
   /**
@@ -129,6 +134,16 @@ export class MainMenu {
               <span class="menu-field-label">Your name</span>
               <input type="text" id="nickname-input" class="nickname-input" placeholder="Enter a nickname" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname">
             </label>
+            <fieldset class="menu-field menu-choice" id="menu-difficulty" hidden>
+              <legend class="menu-field-label">Bots</legend>
+              <div class="menu-choice-options">
+                ${BOT_DIFFICULTIES.map((level) => `
+                <label class="menu-choice-option">
+                  <input type="radio" name="bot-difficulty" value="${level}"${level === "normal" ? " checked" : ""}>
+                  <span>${DIFFICULTY_NAMES[level]}</span>
+                </label>`).join("")}
+              </div>
+            </fieldset>
           </section>
           <p class="menu-error" id="menu-error" role="alert" hidden></p>
           <button type="button" id="start-button" class="start-button" disabled>Start Game</button>
@@ -215,6 +230,8 @@ export class MainMenu {
   private showNickname(): void {
     const title = document.getElementById("menu-nickname-title");
     if (title) title.textContent = this.roomName ?? MODE_TITLES[this.mode];
+    const difficulty = document.getElementById("menu-difficulty");
+    if (difficulty) difficulty.hidden = this.mode !== "single-player";
     this.showScreen("nickname");
   }
 
@@ -288,7 +305,13 @@ export class MainMenu {
       mode: this.mode,
       roomId: this.mode === "multiplayer" ? this.roomId : null,
       matchMode: this.matchMode,
+      difficulty: this.pickedDifficulty(),
     });
+  }
+
+  private pickedDifficulty(): BotDifficulty {
+    const picked = this.overlay.querySelector<HTMLInputElement>('input[name="bot-difficulty"]:checked')?.value;
+    return BOT_DIFFICULTIES.find((level) => level === picked) ?? "normal";
   }
 
   private validateNickname(): void {

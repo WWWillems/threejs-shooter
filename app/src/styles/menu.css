@@ -410,6 +410,71 @@
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
+/* A few options side by side, one of them picked (bot difficulty). */
+.menu-choice {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.menu-choice[hidden] {
+  display: none;
+}
+
+.menu-choice .menu-field-label {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.menu-choice-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+
+.menu-choice-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.menu-choice-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.menu-choice-option span {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.12s ease, color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.menu-choice-option:hover span {
+  color: var(--text);
+}
+
+.menu-choice-option input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.menu-choice-option input:focus-visible + span {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
 .start-button {
   display: inline-flex;
   align-items: center;

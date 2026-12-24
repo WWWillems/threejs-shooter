@@ -17,15 +17,23 @@ import {
   crateBox,
   interactionBoxes,
   type CrateSpec,
+  type Team,
 } from "../sim";
-import { BotBrain, type BotClient } from "./BotBrain";
-import { BOT_NAMES, DEFAULT_BOT_PROFILE, type BotProfile } from "./BotProfile";
+import { PathBudget } from "./BotBody";
+import { BotBrain, type BotClient, type BotSquad } from "./BotBrain";
+import { BOT_NAMES, BOT_STYLES, profileFor, type BotDifficulty, type BotProfile, type BotStyle } from "./BotProfile";
 import { BotSenses } from "./BotSenses";
 
 /** How many players each team is filled up to. */
 export const BOT_FILL_PER_TEAM = 5;
 
+/** Paths planned per tick over all bots; the rest wait for the next one. */
+const PATHS_PER_TICK = 2;
+
 export interface BotDriverOptions {
+  /** How good the bots are; each plays in a style of its own. "normal" unless told otherwise. */
+  difficulty?: BotDifficulty;
+  /** Give every bot exactly this profile instead, for tests. */
   profile?: BotProfile;
   /** Seed for every bot's randomness. Injected for tests. */
   seed?: number;
@@ -46,11 +54,13 @@ export class BotDriver implements RoomTransport {
   private readonly bots = new Map<string, BotBrain>();
   private room: GameRoom | null = null;
   private clock: () => number = Date.now;
-  private nav: NavGrid | null = null;
-  private senses: BotSenses | null = null;
+  private squad: BotSquad | null = null;
   private mapCrates: readonly CrateSpec[] = [];
   private readonly rng: Rng;
-  private readonly profile: BotProfile;
+  private readonly difficulty: BotDifficulty;
+  private readonly profile: BotProfile | null;
+  /** The styles each team still has to hand out before it starts over. */
+  private readonly styles: Record<Team, BotStyle[]> = { blue: [], red: [] };
   private readonly names: string[];
   /** Live crate ids and gate openness as last marked into the nav grid. */
   private readonly markedCrates = new Set<string>();
@@ -63,7 +73,8 @@ export class BotDriver implements RoomTransport {
     options: BotDriverOptions = {}
   ) {
     this.rng = new Rng(options.seed ?? (Date.now() & 0xffffffff));
-    this.profile = options.profile ?? DEFAULT_BOT_PROFILE;
+    this.difficulty = options.difficulty ?? "normal";
+    this.profile = options.profile ?? null;
     this.names = shuffled(BOT_NAMES, this.rng);
   }
 
@@ -71,8 +82,13 @@ export class BotDriver implements RoomTransport {
   bind(room: GameRoom, clock: () => number): void {
     this.room = room;
     this.clock = clock;
-    this.nav = NavGrid.forMap(room.map);
-    this.senses = new BotSenses(room.map);
+    this.squad = {
+      nav: NavGrid.forMap(room.map),
+      senses: new BotSenses(room.map),
+      paths: new PathBudget(PATHS_PER_TICK),
+      patrols: new Map(),
+      shooting: new Map(),
+    };
     this.mapCrates = room.map.crates;
     for (const crate of this.mapCrates) this.markedCrates.add(crate.id);
     this.syncDynamic(room.botObservation());
@@ -92,7 +108,7 @@ export class BotDriver implements RoomTransport {
 
   /** Seat one bot. Returns its player id, or null when the room is full. */
   addBot(name?: string): string | null {
-    const { room, nav, senses } = this.bound();
+    const { room, squad } = this.bound();
     const id = room.addBot(name ?? this.nextName());
     if (id === null) return null;
     const client: BotClient = {
@@ -102,12 +118,13 @@ export class BotDriver implements RoomTransport {
         room.applyIntent(id, event, stamped);
       },
     };
-    const brain = new BotBrain(client, this.profile, senses, nav, new Rng(this.rng.int(0x7fffffff)));
+    const me = room.botObservation().players.get(id);
+    const style = this.nextStyle(me?.team ?? "blue");
+    const profile = this.profile ?? profileFor(this.difficulty, style);
+    const brain = new BotBrain(client, profile, squad, new Rng(this.rng.int(0x7fffffff)), style);
     this.bots.set(id, brain);
     // The room announced the seat before the brain existed; seed it from room state.
-    const me = room.botObservation().players.get(id);
-    if (me?.position) brain.position = { ...me.position };
-    if (me) brain.rotation = me.rotation;
+    if (me?.position) brain.placeAt(me.position, me.rotation);
     return id;
   }
 
@@ -115,6 +132,8 @@ export class BotDriver implements RoomTransport {
     const brain = this.bots.get(id);
     if (!brain) return;
     this.bots.delete(id);
+    this.squad?.patrols.delete(id);
+    this.squad?.shooting.delete(id);
     this.room?.removeBot(id);
   }
 
@@ -136,10 +155,11 @@ export class BotDriver implements RoomTransport {
 
   /** Advance every bot by one room tick. Call before `room.tick`. */
   tick(dt: number, now: number = this.clock()): void {
-    const { room, senses } = this.bound();
+    const { room, squad } = this.bound();
     const observation = room.botObservation();
     this.syncDynamic(observation);
-    senses.beginFrame();
+    squad.senses.beginFrame(observation);
+    squad.paths.refill();
     for (const brain of this.bots.values()) brain.tick(observation, dt, now);
   }
 
@@ -169,9 +189,15 @@ export class BotDriver implements RoomTransport {
 
   // ---- Internals ---------------------------------------------------------
 
-  private bound(): { room: GameRoom; nav: NavGrid; senses: BotSenses } {
-    if (!this.room || !this.nav || !this.senses) throw new Error("BotDriver.bind(room) first");
-    return { room: this.room, nav: this.nav, senses: this.senses };
+  private bound(): { room: GameRoom; squad: BotSquad } {
+    if (!this.room || !this.squad) throw new Error("BotDriver.bind(room) first");
+    return { room: this.room, squad: this.squad };
+  }
+
+  /** Every bot of a team is different until the styles run out. */
+  private nextStyle(team: Team): BotStyle {
+    if (this.styles[team].length === 0) this.styles[team] = shuffled(BOT_STYLES, this.rng);
+    return this.styles[team].shift()!;
   }
 
   private nextName(): string {
@@ -182,7 +208,7 @@ export class BotDriver implements RoomTransport {
 
   /** Re-mark crates that died or came back and gates that opened or closed. */
   private syncDynamic(observation: BotObservation): void {
-    const { nav } = this.bound();
+    const { nav } = this.bound().squad;
     for (const crate of this.mapCrates) {
       const alive = observation.crates.has(crate.id);
       const marked = this.markedCrates.has(crate.id);

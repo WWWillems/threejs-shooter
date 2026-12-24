@@ -3,7 +3,6 @@ import { setCharacterCrouch, setCharacterDead } from "./CharacterVisual";
 import type { InputManager } from "./InputManager";
 import type { CollisionDetector } from "./CollisionInterface";
 import { GUN_HEIGHT, resolveAim, type AimPlayer, type AimResult } from "./aim";
-import { Locomotion, type LocomotionInput, type PlanarVector } from "./locomotion";
 import type { WorldColliders } from "../environment/WorldColliders";
 import { PlayerCollider } from "./PlayerCollider";
 import type { CameraController } from "./CameraController";
@@ -14,7 +13,10 @@ import {
   GAME_EVENTS,
   GRENADE,
   type GrenadeKind,
+  Locomotion,
   type Inventory,
+  type LocomotionInput,
+  type PlanarVector,
   type PlayerPose,
   type Vec3,
 } from "@threejs-shooter/shared";

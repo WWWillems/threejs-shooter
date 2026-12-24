@@ -191,6 +191,7 @@ describe("bot match through GameRoom + MemoryTransport", () => {
     });
     expect(states).toContain("fetch");
     expect(states).toContain("carry");
+    expect(states).toContain("escort");
     expect(carriedSeen).toBeGreaterThan(0);
     const { blue, red } = room.money!.banked;
     expect(blue + red).toBeGreaterThan(0);

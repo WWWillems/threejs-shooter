@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GAME_EVENTS, generateMap, type WorldSnapshot } from "@threejs-shooter/shared";
+import { profileFor, type BotDifficulty } from "@threejs-shooter/shared/bots";
 import { NetworkClient } from "../net/NetworkClient";
 import { LOCAL_PLAYER_ID } from "../net/LoopbackSocket";
 import { LOCAL_ROOM_ID, LocalMatch } from "./LocalMatch";
@@ -57,6 +58,18 @@ describe("LocalMatch", () => {
 
     match.dispose();
     expect(new LocalMatch(generateMap(), 3).room.money).toBeNull();
+  });
+
+  it("seats bots of the difficulty the menu picked", () => {
+    const seated = (difficulty?: BotDifficulty) => {
+      const match = new LocalMatch(generateMap(), 3, { difficulty });
+      match.fillWithBots();
+      const bots = match.bots.ids.map((id) => match.bots.brain(id)!);
+      match.dispose();
+      return bots.map(({ style, profile }) => [style, profile] as const);
+    };
+    for (const [style, profile] of seated("hard")) expect(profile).toEqual(profileFor("hard", style));
+    for (const [style, profile] of seated()) expect(profile).toEqual(profileFor("normal", style));
   });
 
   it("pausing halts the bots along with the room", async () => {

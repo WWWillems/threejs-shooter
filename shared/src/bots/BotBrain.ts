@@ -10,13 +10,8 @@ import {
   GRENADE_KINDS,
   Inventory,
   PLAYER_MAX_HP,
-  PLAYER_SIZE,
-  PLAYER_SPEED,
   WEAPONS,
-  aabbFromCenterSize,
-  sweepSegmentAABB,
   combatAllowed,
-  interactionBoxes,
   interactionDistance,
   isWithinBagReach,
   movementAllowed,
@@ -24,16 +19,17 @@ import {
   rotateY,
   spawnPointsFor,
   type GrenadeKind,
-  type InteractionState,
   type MoneyBagSnapshot,
   type NavGrid,
-  type PropSpec,
   type Rng,
-  type WeaponId,
 } from "../sim";
 import type { BotObservation } from "../room/botObservation";
-import type { BotProfile } from "./BotProfile";
+import { BotAim } from "./BotAim";
+import { BotBody, flatDistance, turnBetween, yawTowards, type Gate, type PathBudget } from "./BotBody";
+import { BotMemory, type Contact } from "./BotMemory";
+import type { BotProfile, BotStyle } from "./BotProfile";
 import type { BotSenses, BotView, SeenEnemy } from "./BotSenses";
+import { ROCKET_MIN_RANGE, endangersMate, findCover, pickWeapon, sideRoute, sidestep, standingAt, type Ground, type Shelter } from "./BotTactics";
 
 /**
  * How a bot talks to the room: the `MemoryClient` shape. `send` stamps the
@@ -44,103 +40,165 @@ export interface BotClient {
   send<E extends ClientEventName>(event: E, payload: OutgoingPayload<E>): void;
 }
 
+/** What the bots of one room share. */
+export interface BotSquad {
+  readonly senses: BotSenses;
+  readonly nav: NavGrid;
+  readonly paths: PathBudget;
+  /** Where each bot is patrolling to, by id, so teammates pick somewhere else. */
+  readonly patrols: Map<string, Vec3>;
+  /** Whom each bot last fired at, and when, so that they take turns. */
+  readonly shooting: Map<string, { at: string; time: number }>;
+}
+
 /**
- * `fetch`, `carry` and `intercept` are Money Run only: walk to a loose bag
- * and claim it, run the one we hold to our bank, chase an enemy carrier.
+ * `investigate`: go and look where an enemy was last seen, heard or reported.
+ * `cover`: get out of sight to reload or catch a breath. `fetch`, `carry`,
+ * `intercept` and `escort` are Money Run only: walk to a loose bag and claim
+ * it, run the one we hold to our bank, cut off an enemy carrier, walk along
+ * with a teammate who carries.
  */
 export type BotState =
   | "dead"
   | "wait"
   | "patrol"
+  | "investigate"
   | "engage"
+  | "cover"
   | "retreat"
   | "loot"
   | "fetch"
   | "carry"
-  | "intercept";
+  | "intercept"
+  | "escort";
 
-/** Barrel offset ahead of the player centre. */
-const BARREL_FORWARD = 0.7;
-/** Barrel height above the player centre. */
-const BARREL_UP = 0.3;
-/** Height of a player's centre above the ground. */
-const STANDING_HEIGHT = PLAYER_SIZE.y / 2;
-/** How fast a bot steps up or down a kerb, metres per second. */
-const CLIMB_SPEED = 1.5;
 /** Only a rival state this much better than the current one wins; keeps bots from dithering. */
 const HYSTERESIS = 0.15;
 /** Re-ask to respawn this often while still dead, ms. */
 const RESPAWN_RETRY_MS = 1000;
-/** A path older than this is replanned even if not exhausted, ms. */
-const PATH_TTL_MS = 2500;
-/** Arrival radius for waypoints and destinations, metres. */
-const ARRIVE = 0.3;
 /** A thrown grenade lands roughly this far away (throwSpeed and lift over gravity), metres. */
 const GRENADE_RANGE: readonly [number, number] = [6, 16];
-/** Gas and fire splash: never lob one at something closer than this. */
+/** Anything that hurts splashes: never lob it at something closer than this, metres. */
 const GRENADE_SELF_SAFE = 5.5;
-/** Rockets hurt the shooter too inside the blast radius; keep them for range. */
-const ROCKET_MIN_RANGE = 8;
 /** Reload when quiet once the magazine is below this fraction. */
 const TOPUP_FRACTION = 0.5;
-/** Wait for a gate this long before giving up on the route, ms. */
-const GATE_PATIENCE_MS = 3000;
 /** A loose bag further than this is somebody else's job, metres. */
 const FETCH_RANGE = 70;
+/** This many go for one bag; the others keep an eye on it. */
+const FETCHERS = 2;
 /** Chase an enemy carrier we know of within this range, metres. */
 const INTERCEPT_RANGE = 45;
+/** This many teammates, within this range in metres, walk along with a carrier. */
+const ESCORTS = 2;
+const ESCORT_RANGE = 30;
+/** A gunshot carries this far, metres. */
+const GUNSHOT_RANGE = 40;
+/** Where a sound or a bullet came from is off by up to this share of the distance. */
+const GUESSWORK = 0.12;
+/** Past this distance it takes longer to notice somebody, ms per metre. */
+const NOTICE_FROM = 15;
+const NOTICE_MS_PER_METRE = 40;
+/** And this much longer when they are behind us, ms. */
+const NOTICE_BEHIND_MS = 500;
+/** Someone who ducked away for less than this is not a surprise when they come back, ms. */
+const FAMILIAR_MS = 2500;
+/** A weapon only goes off when pointing this close to where it should, radians. */
+const ON_TARGET = 0.25;
+/** The gun stays up this long after a shot, ms; slows a player down as well. */
+const FIRING_MS = 250;
+/** Do not juggle weapons more often than this, ms. */
+const SWITCH_MS = 1500;
+/** Give up on a place to hide after this long, ms, and do not look for another right away. */
+const COVER_MS = 5000;
+const COVER_AGAIN_MS = 3000;
+/** A bot that has not fired for this long leaves its turn to somebody else, ms. */
+const TURN_MS = 1500;
+/** A shot has been in the way this long: find another angle, ms. */
+const BLOCKED_MS = 350;
 
-const flat = (v: Vec3): Vec3 => ({ x: v.x, y: 0, z: v.z });
-const dist2 = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.z - b.z);
-/** Mesh yaw for facing along `d` (see PlayerController: atan2 + PI). */
-const yawFacing = (d: Vec3): number => Math.atan2(d.x, d.z) + Math.PI;
-const facingOf = (yaw: number): Vec3 => ({ x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) });
+interface Target {
+  id: string;
+  position: Vec3;
+  distance: number;
+}
 
 /**
- * One bot's mind. A utility-scored state machine that thinks at `thinkHz`
- * and steers along its path every tick, acting on the room only through
- * `client.send` like any other player. Everything it knows comes from
- * `BotSenses.look` plus the outbound events the driver relays to it.
+ * One bot's mind. A utility-scored state machine that thinks at `thinkHz` and
+ * acts on the room only through `client.send` like any other player.
+ * Everything it knows comes from `BotSenses` and the outbound events the
+ * driver relays to it; `BotMemory` keeps what it can no longer see, `BotBody`
+ * walks and `BotAim` holds the gun.
  *
  * Deterministic given the same room, seed and tick sequence.
  */
 export class BotBrain {
   state: BotState = "wait";
   readonly inventory = new Inventory();
-  /** Where the bot believes it stands; the room takes our word for it. */
-  position: Vec3 | null = null;
-  rotation = 0;
 
-  private path: Vec3[] | null = null;
-  private pathAt = -Infinity;
-  private destination: Vec3 | null = null;
+  private body: BotBody | null = null;
+  private readonly aim: BotAim;
+  private readonly memory = new BotMemory();
+  private readonly ground: Ground;
+  /** The room state of the tick in progress. */
+  private world!: BotObservation;
   private nextThinkAt = -Infinity;
-  private target: SeenEnemy | null = null;
-  private targetSeenAt = -Infinity;
-  private targetLostAt = -Infinity;
+
+  // ---- Dying ----
   private deadAt: number | null = null;
   private respawnAskedAt = -Infinity;
-  /** Who last hurt us, so a bot shot in the back turns round. */
-  private lastAttackerId: string | null = null;
+
+  // ---- Fighting ----
+  /** The enemy in view that we are dealing with. */
+  private target: Target | null = null;
+  private mayShootAt = -Infinity;
+  /** When each enemy in view caught our eye, and when we last saw them. */
+  private readonly noticed = new Map<string, { at: number; last: number }>();
   private lastShotAt = -Infinity;
+  private switchedAt = -Infinity;
+  /** Since when something is between the barrel and the target. */
+  private blockedSince: number | null = null;
+  /** The current sidestep, or stand to shoot, runs until then. */
+  private legUntil = -Infinity;
+  private standing = false;
+  private crouching = false;
+  private lastLeg: Vec3 | null = null;
+  /** Hits and gunshots since the last tick; dealt with once we know who stands where. */
+  private hurtBy: string | null = null;
+  private lastHurt: { by: string; at: number } | null = null;
+  private readonly gunshots: { by: string; position: Vec3 }[] = [];
+  private shelter: (Shelter & { until: number; readyAt: number | null }) | null = null;
+  private coverAgainAt = -Infinity;
+
+  // ---- Getting about ----
+  /** The contact we are on our way to check, a way round to it, and since when we can see there is nobody. */
+  private lead: Contact | null = null;
+  private detour: Vec3 | null = null;
+  private emptySince: number | null = null;
+  private patrolGoal: Vec3 | null = null;
+  private lingerUntil = -Infinity;
+  private watch: { at: Vec3; until: number } | null = null;
   private lootId: string | null = null;
   /** The bag we are walking to in `fetch`. */
   private fetchId: string | null = null;
-  /** The gate we asked to open and are waiting at, if any. */
-  private waitingGate: { id: string; since: number } | null = null;
-  /** The room state of the tick in progress, for helpers that run from `steer`. */
-  private world: BotObservation | null = null;
 
   constructor(
     readonly client: BotClient,
-    private readonly profile: BotProfile,
-    private readonly senses: BotSenses,
-    private readonly nav: NavGrid,
-    private readonly rng: Rng
-  ) {}
+    readonly profile: BotProfile,
+    private readonly squad: BotSquad,
+    private readonly rng: Rng,
+    readonly style: BotStyle = "steady"
+  ) {
+    this.aim = new BotAim(profile, rng);
+    this.ground = { nav: squad.nav, senses: squad.senses, rng };
+  }
 
   get id(): string {
     return this.client.id;
+  }
+
+  /** Where the bot believes it stands; the room takes our word for it. */
+  get position(): Vec3 | null {
+    return this.body?.position ?? null;
   }
 
   // ---- Inbound -----------------------------------------------------------
@@ -151,28 +209,33 @@ export class BotBrain {
       case GAME_EVENTS.GAME.STATE: {
         const state = payload as ServerPayload<typeof GAME_EVENTS.GAME.STATE>;
         const me = state.players.find((p) => p.id === this.id);
-        if (me?.position) this.resetPose(me.position, me.rotation);
+        if (me?.position) this.placeAt(me.position, me.rotation);
         this.inventory.respawn();
         break;
       }
       case GAME_EVENTS.PLAYER.RESPAWN: {
         const respawn = payload as ServerPayload<typeof GAME_EVENTS.PLAYER.RESPAWN>;
         if (respawn.playerId !== this.id || !respawn.position) break;
-        this.resetPose(respawn.position, respawn.rotation);
+        this.placeAt(respawn.position, respawn.rotation);
         this.inventory.respawn();
-        this.deadAt = null;
-        this.state = "wait";
         break;
       }
       case GAME_EVENTS.COMBAT.KILL: {
-        const kill = payload as ServerPayload<typeof GAME_EVENTS.COMBAT.KILL>;
-        if (kill.victimId === this.id) this.inventory.die();
-        if (this.target && kill.victimId === this.target.player.id) this.target = null;
+        const { victimId } = payload as ServerPayload<typeof GAME_EVENTS.COMBAT.KILL>;
+        if (victimId === this.id) this.inventory.die();
+        this.memory.forget({ id: victimId });
+        this.noticed.delete(victimId);
+        if (this.target?.id === victimId) this.target = null;
         break;
       }
       case GAME_EVENTS.COMBAT.HIT: {
         const hit = payload as ServerPayload<typeof GAME_EVENTS.COMBAT.HIT>;
-        if (hit.targetId === this.id && hit.shooterId !== this.id) this.lastAttackerId = hit.shooterId;
+        if (hit.targetId === this.id && hit.shooterId !== this.id) this.hurtBy = hit.shooterId;
+        break;
+      }
+      case GAME_EVENTS.WEAPON.SHOOT: {
+        const shot = payload as ServerPayload<typeof GAME_EVENTS.WEAPON.SHOOT>;
+        if (shot.data?.position) this.gunshots.push({ by: shot.id, position: shot.data.position });
         break;
       }
       case GAME_EVENTS.PICKUP.TAKEN: {
@@ -186,14 +249,21 @@ export class BotBrain {
     }
   }
 
-  private resetPose(position: Vec3, rotation: number): void {
-    this.position = { ...position };
-    this.rotation = rotation;
-    this.path = null;
-    this.destination = null;
-    this.target = null;
-    this.lootId = null;
-    this.fetchId = null;
+  /** Stand here with a clean slate: seated, respawned or a new round. */
+  placeAt(position: Vec3, rotation: number): void {
+    this.body = new BotBody(position, rotation, this.squad.nav, this.squad.paths, this.profile.turnRate, (id) =>
+      this.client.send(GAME_EVENTS.WORLD.INTERACT, { id })
+    );
+    this.state = "wait";
+    this.deadAt = null;
+    this.memory.clear();
+    this.aim.reset();
+    this.noticed.clear();
+    this.gunshots.length = 0;
+    this.target = this.lead = this.detour = this.shelter = this.watch = this.patrolGoal = null;
+    this.hurtBy = this.lastHurt = this.blockedSince = this.emptySince = null;
+    this.lootId = this.fetchId = null;
+    this.lingerUntil = this.legUntil = this.coverAgainAt = -Infinity;
   }
 
   private applyPickup(pickup: PickupSpec): void {
@@ -224,32 +294,87 @@ export class BotBrain {
     this.world = world;
     const self = world.players.get(this.id);
     if (!self) return;
-
     if (self.status === "dead") {
       this.tickDead(now);
       return;
     }
-    if (!this.position) {
+    if (!this.body) {
       if (!self.position) return;
-      this.resetPose(self.position, self.rotation);
+      this.placeAt(self.position, self.rotation);
     }
+    const body = this.body!;
 
     this.inventory.updateReload(now);
-
+    this.listen(self, now);
     if (now >= this.nextThinkAt) {
       this.nextThinkAt = now + 1000 / this.profile.thinkHz;
       this.think(world, now);
     }
 
-    const canMove = movementAllowed(world.match.phase);
-    if (canMove) this.steer(now, dt);
-    this.face(world);
-    if (combatAllowed(world.match.phase)) {
-      if (this.target && this.targetLostAt === Infinity) this.fight(world, now);
+    const enemy = this.target && world.players.get(this.target.id);
+    if (enemy?.position && enemy.status === "alive") this.aim.track(enemy.id, enemy.position, dt);
+
+    const canFight = combatAllowed(world.match.phase);
+    const lookAt = this.lookAt(now);
+    if (movementAllowed(world.match.phase)) {
+      body.step(now, dt, {
+        lookAt,
+        firing: now - this.lastShotAt < FIRING_MS,
+        sprint: this.sprinting(),
+        mates: this.mates(self),
+        gates: this.gates(),
+      });
+    } else {
+      body.turn(lookAt, dt);
+    }
+    if (canFight) {
+      if (this.target) this.fight(now);
       else this.topUp(now);
     }
+    if (movementAllowed(world.match.phase)) this.reportPosition(now);
+  }
 
-    if (canMove) this.reportPosition(now);
+  private tickDead(now: number): void {
+    if (this.deadAt === null) {
+      this.deadAt = now;
+      this.state = "dead";
+      this.target = null;
+      this.squad.patrols.delete(this.id);
+    }
+    if (now - this.deadAt < this.profile.respawnDelayMs) return;
+    if (now - this.respawnAskedAt < RESPAWN_RETRY_MS) return;
+    this.respawnAskedAt = now;
+    this.client.send(GAME_EVENTS.PLAYER.RESPAWN, {});
+  }
+
+  /** Take in what we felt and heard since the last tick. */
+  private listen(self: Readonly<PlayerSnapshot>, now: number): void {
+    const { position } = this.body!;
+    if (this.hurtBy !== null) {
+      const by = this.world.players.get(this.hurtBy);
+      this.hurtBy = null;
+      if (by && by.team !== self.team) {
+        this.aim.flinch();
+        this.lastHurt = { by: by.id, at: now };
+        if (by.position && by.status === "alive") this.memory.note("hurt", by.id, this.roughly(by.position), now);
+        const unseen = this.target?.id !== by.id;
+        if ((unseen || self.hp < PLAYER_MAX_HP * 0.6) && this.rng.next() < this.profile.coverChance) this.seekCover(self, now);
+      }
+    }
+    for (const { by, position: from } of this.gunshots) {
+      const shooter = this.world.players.get(by);
+      if (shooter && shooter.team !== self.team && flatDistance(from, position) <= GUNSHOT_RANGE) {
+        this.memory.hear(this.roughly(from), now);
+      }
+    }
+    this.gunshots.length = 0;
+    for (const step of this.squad.senses.footsteps(this.id)) this.memory.hear(step, now);
+  }
+
+  /** A place we did not see but can tell the direction of: less exact from further away. */
+  private roughly(place: Vec3): Vec3 {
+    const off = flatDistance(place, this.body!.position) * GUESSWORK;
+    return { x: place.x + this.rng.range(-off, off), y: this.body!.position.y, z: place.z + this.rng.range(-off, off) };
   }
 
   /** Nobody in sight: a good moment to fill the magazine. */
@@ -260,25 +385,19 @@ export class BotBrain {
     this.inventory.startReload(now);
   }
 
-  /**
-   * The next step is blocked. If a closed gate is within reach, ask it to
-   * open and hold position (the grid frees up as it lifts). Returns whether
-   * we are waiting rather than blocked for good.
-   */
-  private waitAtGate(position: Vec3, now: number): boolean {
-    for (const { prop, state } of this.gates()) {
-      if (interactionDistance(prop.position, position) > 3 * prop.scale) continue;
-      if (this.waitingGate?.id === prop.id && now - this.waitingGate.since > GATE_PATIENCE_MS) {
-        this.waitingGate = null;
-        return false;
-      }
-      if (!this.waitingGate || this.waitingGate.id !== prop.id) this.waitingGate = { id: prop.id, since: now };
-      if (state.open < 1 && state.cooldown === 0 && !state.targetOpen) {
-        this.client.send(GAME_EVENTS.WORLD.INTERACT, { id: prop.id });
-      }
-      return true;
+  private mates(self: Readonly<PlayerSnapshot>): Vec3[] {
+    return [...this.world.players.values()].flatMap(({ id, team, status, position }) =>
+      id !== this.id && team === self.team && status === "alive" && position ? [position] : []
+    );
+  }
+
+  private gates(): Gate[] {
+    const out: Gate[] = [];
+    for (const state of this.world.interactions.states.values()) {
+      const prop = this.world.interactions.specs.get(state.id);
+      if (prop?.type === "fence-gate" && state.hp > 0) out.push({ prop, state });
     }
-    return false;
+    return out;
   }
 
   // ---- Throwables and props ---------------------------------------------
@@ -290,121 +409,156 @@ export class BotBrain {
    * sight, smoke between us and them while retreating or when shot from
    * somewhere unseen.
    */
-  private considerGrenade(view: BotView, world: BotObservation, now: number): void {
-    if (!this.position || !this.inventory.canThrow(now)) return;
+  private considerGrenade(view: BotView, now: number): void {
+    if (!this.inventory.canThrow(now)) return;
     if (!GRENADE_KINDS.some((kind) => this.inventory.throwables[kind] > 0)) return;
-    const target = this.target;
-    if (!target) return;
-    const range = dist2(this.position, target.position);
+    const vanished = this.memory.contacts(now).find(({ kind, at }) => kind === "seen" && now - at < 3000);
+    const at = this.target?.position ?? vanished?.position;
+    if (!at) return;
+    const range = flatDistance(view.position, at);
     if (range < GRENADE_RANGE[0] || range > GRENADE_RANGE[1]) return;
-    const visible = view.enemies.some((e) => e.player.id === target.player.id);
 
     let kinds: GrenadeKind[];
     let chance = this.profile.grenadeChance;
     if (this.state === "retreat") {
       kinds = ["smoke", "flash", "gas"];
       chance *= 2;
-    } else if (visible) {
+    } else if (this.target) {
       kinds = ["frag", "gas", "molotov", "flash"];
-    } else if (now - this.targetLostAt < 3000) {
+    } else {
       // They ducked behind something: flash and go in, or make the spot unpleasant.
       kinds = ["flash", "gas", "molotov", "frag"];
       chance *= 1.5;
-    } else {
-      return;
     }
     if (this.rng.next() >= chance) return;
 
     const kind = kinds.find((k) => this.inventory.throwables[k] > 0);
     if (!kind) return;
-    // Gas and fire spread; do not lay them on our own feet or a teammate's.
-    if ((kind === "gas" || kind === "molotov") && this.splashesFriends(view, target.position)) return;
-    if (range < GRENADE_SELF_SAFE && kind !== "smoke" && kind !== "flash") return;
+    // Not on our own feet or a teammate's.
+    if (kind !== "smoke" && kind !== "flash" && this.splashesFriends(view, at)) return;
 
     this.inventory.grenadeKind = kind;
     const thrown = this.inventory.throwGrenade(now);
     if (!thrown) return;
-    const barrel = this.barrel();
-    const direction = normalize({
-      x: target.position.x - barrel.x,
-      y: 0.15,
-      z: target.position.z - barrel.z,
-    });
+    const barrel = this.body!.barrel();
+    const direction = normalize({ x: at.x - barrel.x, y: 0.15, z: at.z - barrel.z });
     this.client.send(GAME_EVENTS.GRENADE.THROW, { kind: thrown, position: barrel, direction });
-    void world;
   }
 
   private splashesFriends(view: BotView, at: Vec3): boolean {
-    if (this.position && dist2(this.position, at) < GRENADE_SELF_SAFE) return true;
-    return view.teammates.some((mate) => mate.position && dist2(mate.position, at) < GRENADE_SELF_SAFE);
+    return [view.position, ...view.teammates.map(({ position }) => position!)].some((p) => flatDistance(p, at) < GRENADE_SELF_SAFE);
   }
 
   /** Smoke generators nearby are worth a pull when we are in a fight or leaving one. */
-  private considerProps(view: BotView, world: BotObservation): void {
-    if (!this.position) return;
-    const underFire = view.enemies.length > 0 || this.state === "retreat";
-    if (!underFire) return;
-    for (const state of world.interactions.states.values()) {
-      const prop = world.interactions.specs.get(state.id);
+  private considerProps(view: BotView): void {
+    if (view.enemies.length === 0 && this.state !== "retreat") return;
+    const { specs, states } = this.world.interactions;
+    for (const state of states.values()) {
+      const prop = specs.get(state.id);
       if (!prop || prop.type !== "smoke-zone" || state.cooldown > 0) continue;
-      if (interactionDistance(prop.position, this.position) > 3 * prop.scale) continue;
+      if (interactionDistance(prop.position, view.position) > 3 * prop.scale) continue;
       if (this.rng.next() < 0.5) this.client.send(GAME_EVENTS.WORLD.INTERACT, { id: prop.id });
       return;
     }
   }
 
-  private tickDead(now: number): void {
-    if (this.deadAt === null) {
-      this.deadAt = now;
-      this.state = "dead";
-      this.path = null;
-      this.target = null;
-    }
-    if (now - this.deadAt < this.profile.respawnDelayMs) return;
-    if (now - this.respawnAskedAt < RESPAWN_RETRY_MS) return;
-    this.respawnAskedAt = now;
-    this.client.send(GAME_EVENTS.PLAYER.RESPAWN, {});
-  }
-
   // ---- Thinking ----------------------------------------------------------
 
   private think(world: BotObservation, now: number): void {
-    const view = this.senses.look(world, this.id, this.profile.viewDistance);
+    const view = this.squad.senses.look(this.id, this.profile.viewDistance);
     if (!view) return;
 
     this.updateTarget(view, now);
-    const next = this.chooseState(view);
-    if (next !== this.state) this.enter(next, view, world);
-    this.pursue(view, world, now);
-    this.chooseWeapon();
+    this.lead = this.pickLead(view, now);
+    const next = this.chooseState(view, now);
+    if (next !== this.state) this.enter(next, view, now);
+    this.body!.crouched = false;
+    this.pursue(view, now);
+    this.grabWhatIsHere(view);
+    this.chooseWeapon(now);
     if (combatAllowed(world.match.phase)) {
-      this.considerGrenade(view, world, now);
-      this.considerProps(view, world);
+      this.considerGrenade(view, now);
+      this.considerProps(view);
     }
   }
 
+  /** Work out who we have noticed, remember where they are, and pick one to deal with. */
   private updateTarget(view: BotView, now: number): void {
-    const visible = view.enemies[0] ?? null;
-    if (visible) {
-      const same = this.target && this.target.player.id === visible.player.id;
-      // Reaction time restarts for a new face, not for the same one re-emerging.
-      if (!same) this.targetSeenAt = now;
-      this.target = visible;
-      this.targetLostAt = Infinity;
+    const alertness = this.profile.reactionMs / 700;
+    for (const { player, position, distance } of view.enemies) {
+      const known = this.noticed.get(player.id);
+      if (known && now - known.last < FAMILIAR_MS) {
+        known.last = now;
+      } else {
+        const hurtUs = this.lastHurt?.by === player.id && now - this.lastHurt.at < FAMILIAR_MS;
+        const behind = Math.abs(turnBetween(this.body!.rotation, yawTowards(view.position, position))) > Math.PI / 2;
+        const late = Math.max(0, distance - NOTICE_FROM) * NOTICE_MS_PER_METRE + (behind ? NOTICE_BEHIND_MS : 0);
+        this.noticed.set(player.id, { at: hurtUs ? now : now + late * alertness, last: now });
+      }
+    }
+    for (const { player, position } of view.spotted) this.memory.note("told", player.id, position, now);
+
+    const inView = view.enemies.filter(({ player }) => this.noticed.get(player.id)!.at <= now);
+    for (const { player, position } of inView) this.memory.note("seen", player.id, position, now);
+    const pull = ({ player, distance }: SeenEnemy): number =>
+      distance * (player.id === this.target?.id ? 0.7 : 1) * (player.id === this.lastHurt?.by ? 0.75 : 1);
+    const best = inView.reduce<SeenEnemy | null>((a, b) => (a && pull(a) <= pull(b) ? a : b), null);
+
+    if (!best) {
+      if (this.target) this.aim.lose();
+      this.target = null;
+      this.blockedSince = null;
       return;
     }
-    if (this.target) {
-      if (this.targetLostAt === Infinity) this.targetLostAt = now;
-      // Remember the last sighting briefly, then forget.
-      if (now - this.targetLostAt > 1500) this.target = null;
+    if (best.player.id !== this.target?.id) {
+      const { at } = this.noticed.get(best.player.id)!;
+      // Reaction time is for a new face, not for the same one re-emerging.
+      const reaction = this.profile.reactionMs * (now - at > FAMILIAR_MS / 2 ? 0.4 : 1);
+      this.mayShootAt = now + reaction * this.rng.range(0.8, 1.2);
+      this.blockedSince = null;
+      this.legUntil = -Infinity;
     }
+    this.target = { id: best.player.id, position: best.position, distance: best.distance };
+  }
+
+  /** The most promising trace of an enemy worth walking to, if any. */
+  private pickLead(view: BotView, now: number): Contact | null {
+    if (this.target) return null;
+    const { curiosity, helpers } = this.profile;
+    let best: Contact | null = null;
+    let bestScore = 0;
+    for (const contact of this.memory.contacts(now)) {
+      const distance = flatDistance(view.position, contact.position);
+      const ours = contact.kind === "seen" || contact.kind === "hurt";
+      if (distance > curiosity * (ours ? 1.4 : 1)) continue;
+      // Not everybody drops what they are doing for something they did not see themselves.
+      if (!ours && this.closerMates(view, contact.position, now) >= helpers) continue;
+      const score = LEAD_SCORE[contact.kind] - (distance / 100) + (this.lead && this.lead.id === contact.id ? 0.05 : 0);
+      if (score > bestScore) {
+        best = contact;
+        bestScore = score;
+      }
+    }
+    if (best?.id !== this.lead?.id) {
+      this.detour = null;
+      this.emptySince = null;
+    }
+    return best;
+  }
+
+  /** How many teammates with their hands free (no bag, no firefight) are closer to `place` than we are. */
+  private closerMates(view: BotView, place: Vec3, now: number): number {
+    const mine = flatDistance(view.position, place);
+    const busy = (id: string): boolean =>
+      this.carriedBag(id) !== null || now - (this.squad.shooting.get(id)?.time ?? -Infinity) < TURN_MS;
+    return view.teammates.filter(({ id, position }) => !busy(id) && flatDistance(position!, place) < mine).length;
   }
 
   /** Score every state and keep the current one unless another is clearly better. */
-  private chooseState(view: BotView): BotState {
+  private chooseState(view: BotView, now: number): BotState {
     const hpFraction = view.self.hp / PLAYER_MAX_HP;
     const low = hpFraction < this.profile.lowHealthFraction;
-    const healthNearby = view.pickups.find(
+    const healthNearby = view.pickups.some(
       (p) => p.spec.kind === "health" && p.distance <= this.profile.lootDetour
     );
     const armed = this.inventory.slots.some(
@@ -415,37 +569,43 @@ export class BotBrain {
       dead: -Infinity,
       wait: 0.05,
       patrol: 0.3,
+      investigate: 0,
       engage: 0,
+      cover: 0,
       retreat: 0,
       loot: 0,
       fetch: 0,
       carry: 0,
       intercept: 0,
+      escort: 0,
     };
 
-    if (this.target && view.enemies.length > 0) {
-      scores.engage = armed ? 1 : 0.2;
+    if (this.target) {
+      // Far off and not shooting at us, there may be something better to do.
+      const pressing = this.target.distance <= this.profile.fireRange * 1.2 || this.provoked(now);
+      scores.engage = !armed ? 0.2 : pressing ? 1 : 0.6;
       if (low || !armed) scores.retreat = healthNearby ? 1.3 : 1.1;
-    } else if (this.target) {
-      // Lost sight recently: go look where they were.
-      scores.engage = armed ? 0.6 : 0;
+    } else if (this.lead && armed) {
+      scores.investigate = LEAD_SCORE[this.lead.kind] * (low ? 0.6 : 1);
     }
+    if (this.shelter) scores.cover = 1.25;
 
     const want = this.wantedPickup(view);
-    if (want) {
-      scores.loot = want.spec.kind === "health" && low ? 1.2 : 0.55;
-    }
+    if (want) scores.loot = want.spec.kind === "health" && low ? 1.2 : 0.55;
 
     // Money Run: the bag is the objective. A carrier runs for the bank over
     // everything (it still shoots on the way); a loose bag nearby beats
-    // patrolling and looting but not a firefight; a known enemy carrier is
-    // worth a chase until they come into view, when engage takes over.
-    if (this.world?.money) {
+    // patrolling and looting, and a firefight if it is closer than the enemy,
+    // but only the nearest go; a
+    // known enemy carrier is worth a chase until they come into view, when
+    // engage takes over; a teammate who carries gets company.
+    if (this.world.money) {
       if (this.carriedBag(view.self.id)) scores.carry = 1.5;
-      const bag = this.nearestLooseBag(view.position);
+      const bag = this.nearestLooseBag(view, now);
       if (bag) scores.fetch = Math.max(0.5, 0.95 - bag.distance / 150);
-      const carrier = this.enemyCarrier(view);
-      if (carrier) scores.intercept = 0.7;
+      if (bag && this.target && bag.distance < this.target.distance) scores.fetch += 0.35;
+      if (this.enemyCarrier(view, now)) scores.intercept = 0.7;
+      if (this.carrierToEscort(view, now)) scores.escort = 0.75;
     }
 
     const current = scores[this.state];
@@ -457,7 +617,13 @@ export class BotBrain {
         bestScore = scores[state];
       }
     }
-    return best;
+    // Nothing left to do here (the trace went cold, the bag is gone): do not cling to it.
+    return bestScore > 0 ? best : "patrol";
+  }
+
+  /** Whether whoever we are dealing with shot us a moment ago. */
+  private provoked(now: number): boolean {
+    return this.lastHurt !== null && this.lastHurt.by === this.target?.id && now - this.lastHurt.at < 4000;
   }
 
   /** The nearest pickup worth walking to, if any. */
@@ -493,235 +659,352 @@ export class BotBrain {
     }
   }
 
-  private enter(state: BotState, view: BotView, world: BotObservation): void {
+  private enter(state: BotState, view: BotView, now: number): void {
     this.state = state;
-    this.path = null;
-    this.destination = null;
+    this.body!.stop();
+    this.legUntil = -Infinity;
     this.lootId = state === "loot" ? this.wantedPickup(view)?.spec.id ?? null : null;
-    this.fetchId = state === "fetch" ? this.nearestLooseBag(view.position)?.bag.id ?? null : null;
-    if (state === "patrol") this.destination = this.pickPatrolPoint(view, world);
+    this.fetchId = state === "fetch" ? this.nearestLooseBag(view, now)?.bag.id ?? null : null;
+    this.patrolGoal = null;
+    this.squad.patrols.delete(this.id);
+    if (state === "investigate" && this.lead && this.rng.next() < this.profile.flank) {
+      const far = flatDistance(view.position, this.lead.position) > 9;
+      if (far) this.detour = sideRoute(this.ground, view.position, this.lead.position, view.teammates.map(({ position }) => position!));
+    }
+    if (state === "patrol") this.lingerUntil = now;
   }
 
   // ---- Money Run ---------------------------------------------------------
 
   /** The bag `playerId` carries, per the last observation. */
   private carriedBag(playerId: string): MoneyBagSnapshot | null {
-    for (const bag of this.world?.money?.bags ?? []) {
+    for (const bag of this.world.money?.bags ?? []) {
       if (bag.state.kind === "carried" && bag.state.carrierId === playerId) return bag;
     }
     return null;
   }
 
-  /** The closest loose bag within `FETCH_RANGE` of `from`, if any. */
-  private nearestLooseBag(from: Vec3): { bag: MoneyBagSnapshot; position: Vec3; distance: number } | null {
+  /** The closest loose bag within `FETCH_RANGE` that is ours to get rather than a nearer teammate's, if any. */
+  private nearestLooseBag(view: BotView, now: number): { bag: MoneyBagSnapshot; position: Vec3; distance: number } | null {
     let best: { bag: MoneyBagSnapshot; position: Vec3; distance: number } | null = null;
-    for (const bag of this.world?.money?.bags ?? []) {
+    for (const bag of this.world.money?.bags ?? []) {
       if (bag.state.kind !== "loose") continue;
-      const distance = dist2(from, bag.state.position);
-      if (distance > FETCH_RANGE) continue;
-      if (!best || distance < best.distance) best = { bag, position: bag.state.position, distance };
+      const { position } = bag.state;
+      const distance = flatDistance(view.position, position);
+      if (distance > FETCH_RANGE || (best && distance >= best.distance)) continue;
+      if (this.closerMates(view, position, now) < FETCHERS) best = { bag, position, distance };
     }
     return best;
   }
 
-  /** A living enemy holding a bag within `INTERCEPT_RANGE`, nearest first. */
-  private enemyCarrier(view: BotView): PlayerSnapshot | null {
-    let best: { player: PlayerSnapshot; distance: number } | null = null;
-    for (const bag of this.world?.money?.bags ?? []) {
+  /** Where an enemy with a bag is, as far as we know: seen by one of us not long ago. Nearest first. */
+  private enemyCarrier(view: BotView, now: number): Vec3 | null {
+    let best: { position: Vec3; distance: number } | null = null;
+    for (const bag of this.world.money?.bags ?? []) {
       if (bag.state.kind !== "carried") continue;
-      const player = this.world?.players.get(bag.state.carrierId);
-      if (!player || player.team === view.self.team || player.status !== "alive" || !player.position) continue;
-      const distance = dist2(view.position, player.position);
-      if (distance > INTERCEPT_RANGE) continue;
-      if (!best || distance < best.distance) best = { player, distance };
+      const contact = this.memory.recall(bag.state.carrierId, now);
+      if (!contact) continue;
+      const distance = flatDistance(view.position, contact.position);
+      if (distance > INTERCEPT_RANGE || (best && distance >= best.distance)) continue;
+      best = { position: contact.position, distance };
     }
-    return best?.player ?? null;
+    return best?.position ?? null;
   }
 
-  private ownBank(view: BotView): Vec3 | null {
-    return this.world?.money?.layout.bankZones[view.self.team].position ?? null;
+  /** The teammate with a bag we should walk along with, and which side of them is ours. */
+  private carrierToEscort(view: BotView, now: number): { position: Vec3; side: number } | null {
+    for (const { id, position } of view.teammates) {
+      if (!position || !this.carriedBag(id) || flatDistance(view.position, position) > ESCORT_RANGE) continue;
+      const closer = this.closerMates(view, position, now);
+      if (closer < ESCORTS) return { position, side: closer === 0 ? 1 : -1 };
+    }
+    return null;
   }
+
+  // ---- Going places --------------------------------------------------------
 
   /** Decide where to go this think for the current state and keep a path to it. */
-  private pursue(view: BotView, world: BotObservation, now: number): void {
+  private pursue(view: BotView, now: number): void {
+    const body = this.body!;
     switch (this.state) {
       case "dead":
-        return;
       case "wait":
-        this.destination = null;
-        // Idle bots drift off to patrol on their own.
-        if (this.rng.next() < this.profile.wanderChance) this.enter("patrol", view, world);
-        break;
+        body.stop();
+        return;
       case "patrol":
-        if (!this.destination || dist2(view.position, this.destination) < ARRIVE * 3) {
-          this.destination = this.pickPatrolPoint(view, world);
-        }
-        break;
-      case "engage": {
-        if (!this.target) break;
-        const d = dist2(view.position, this.target.position);
-        const visible = view.enemies.some((e) => e.player.id === this.target?.player.id);
-        if (!visible) {
-          this.destination = this.target.position;
-        } else if (d > this.profile.engageRange) {
-          this.destination = this.target.position;
-        } else if (d < this.profile.tooCloseRange) {
-          this.destination = this.awayFrom(view.position, this.target.position, 4);
-        } else {
-          // In range with a clear shot: hold here.
-          this.destination = null;
-          this.path = null;
-        }
-        break;
-      }
+        return this.patrol(view, now);
+      case "investigate":
+        return this.investigate(view, now);
+      case "engage":
+        if (this.target) this.footwork(view, this.target, now);
+        return;
+      case "cover":
+        return this.hide(view, now);
       case "retreat": {
         const health = view.pickups.find((p) => p.spec.kind === "health");
-        if (health) this.destination = health.spec.position;
-        else if (this.target) this.destination = this.awayFrom(view.position, this.target.position, 10);
-        else this.destination = this.ownSpawn(view, world);
-        break;
+        if (health) this.goTo(health.spec.position, now);
+        else if (this.target) this.goTo(this.awayFrom(view.position, this.target.position, 10), now);
+        else this.goTo(this.ownSpawn(view), now);
+        return;
       }
       case "loot": {
-        const pickup = this.lootId ? world.pickups.get(this.lootId) : undefined;
-        if (!pickup) {
-          this.enter("patrol", view, world);
-          break;
-        }
-        this.destination = pickup.spec.position;
-        if (dist2(view.position, pickup.spec.position) < 1.5) {
-          this.client.send(GAME_EVENTS.PICKUP.CLAIM, { pickupId: pickup.spec.id });
-        }
-        break;
+        const pickup = this.lootId ? this.world.pickups.get(this.lootId) : undefined;
+        if (!pickup || !this.goTo(pickup.spec.position, now)) this.enter("patrol", view, now);
+        return;
       }
       case "fetch": {
-        const bag = world.money?.bags.find((b) => b.id === this.fetchId);
-        if (!bag || bag.state.kind !== "loose") {
-          // Gone, or somebody got there first: look for another or move on.
-          const next = this.nearestLooseBag(view.position);
-          if (next) this.fetchId = next.bag.id;
-          else this.enter("patrol", view, world);
-          break;
-        }
-        this.destination = bag.state.position;
-        if (isWithinBagReach(view.position, bag.state.position)) {
-          this.client.send(GAME_EVENTS.MONEY.CLAIM, { bagId: bag.id });
-        }
-        break;
+        let bag = this.world.money?.bags.find((b) => b.id === this.fetchId);
+        // Gone, or somebody got there first: look for another or move on.
+        if (bag?.state.kind !== "loose") bag = this.nearestLooseBag(view, now)?.bag;
+        if (bag?.state.kind !== "loose") return this.enter("patrol", view, now);
+        this.fetchId = bag.id;
+        this.goTo(bag.state.position, now);
+        return;
       }
       case "carry":
-        this.destination = this.ownBank(view);
-        if (!this.carriedBag(view.self.id)) this.enter("patrol", view, world);
-        break;
+        if (!this.carriedBag(view.self.id)) this.enter("patrol", view, now);
+        else this.goTo(this.world.money!.layout.bankZones[view.self.team].position, now);
+        return;
       case "intercept": {
-        const carrier = this.enemyCarrier(view);
-        if (!carrier?.position) {
-          this.enter("patrol", view, world);
-          break;
-        }
-        this.destination = carrier.position;
-        break;
+        const carrier = this.enemyCarrier(view, now);
+        if (!carrier) return this.enter("patrol", view, now);
+        // They are on their way to their bank: be there first.
+        const bank = this.world.money!.layout.bankZones[view.self.team === "blue" ? "red" : "blue"].position;
+        this.goTo(between(carrier, bank, 0.35), now);
+        return;
+      }
+      case "escort": {
+        const carrier = this.carrierToEscort(view, now);
+        if (!carrier) return this.enter("patrol", view, now);
+        // One a little ahead on their left, one on their right.
+        const bank = this.world.money!.layout.bankZones[view.self.team].position;
+        const metres = Math.max(1, flatDistance(carrier.position, bank));
+        const ahead = { x: (bank.x - carrier.position.x) / metres, z: (bank.z - carrier.position.z) / metres };
+        const cell = this.squad.nav.nearestWalkable({
+          x: carrier.position.x + ahead.x * 3 + ahead.z * 3 * carrier.side,
+          y: 0,
+          z: carrier.position.z + ahead.z * 3 - ahead.x * 3 * carrier.side,
+        });
+        this.goTo(cell ? this.squad.nav.toWorld(cell) : carrier.position, now);
+        return;
       }
       default: {
         const unhandled: never = this.state;
         throw new Error(`Unhandled bot state: ${String(unhandled)}`);
       }
     }
+  }
 
-    // Grab a bag we happen to be standing next to, whatever we were doing.
-    if (world.money && !this.carriedBag(view.self.id)) {
-      for (const bag of world.money.bags) {
+  private goTo(goal: Vec3 | null, now: number): boolean {
+    return goal !== null && this.body!.walkTo(goal, this.gates(), now);
+  }
+
+  /** From one corner of the map to the next, keeping watch for a moment at each. */
+  private patrol(view: BotView, now: number): void {
+    const body = this.body!;
+    if (this.patrolGoal && flatDistance(view.position, this.patrolGoal) < 1) {
+      this.patrolGoal = null;
+      this.squad.patrols.delete(this.id);
+      this.lingerUntil = now + this.rng.range(...this.profile.linger);
+      body.stop();
+    }
+    if (now < this.lingerUntil) {
+      body.crouched = this.profile.crouch > 0.5;
+      if (!this.watch || now > this.watch.until) this.watch = { at: this.somewhereToWatch(view), until: now + this.rng.range(900, 2000) };
+      return;
+    }
+    this.watch = null;
+    this.patrolGoal ??= this.pickPatrolPoint(view);
+    if (this.patrolGoal) this.squad.patrols.set(this.id, this.patrolGoal);
+    if (!this.goTo(this.patrolGoal, now)) this.patrolGoal = null;
+  }
+
+  /** Somewhere we can see a good way, not a wall in front of our nose. */
+  private somewhereToWatch(view: BotView): Vec3 {
+    let at = view.position;
+    for (let i = 0; i < 5; i++) {
+      const angle = this.rng.next() * Math.PI * 2;
+      at = { x: view.position.x + Math.cos(angle) * 12, y: view.position.y, z: view.position.z + Math.sin(angle) * 12 };
+      if (this.squad.senses.between(view.position, at)) break;
+    }
+    return at;
+  }
+
+  /** Go and look where they were; once we can see nobody is there, have a look around and let it go. */
+  private investigate(view: BotView, now: number): void {
+    const lead = this.lead;
+    if (!lead) return;
+    if (this.detour) {
+      if (flatDistance(view.position, this.detour) > 2 && this.goTo(this.detour, now)) return;
+      this.detour = null;
+    }
+    const spot = standingAt(this.squad.nav, lead.position);
+    if (flatDistance(view.position, spot) < 12 && this.squad.senses.between(view.position, spot)) {
+      this.emptySince ??= now;
+      if (now - this.emptySince > 700 || flatDistance(view.position, spot) < 1.5) {
+        this.memory.forget(lead);
+        this.lead = this.emptySince = null;
+        return;
+      }
+    }
+    if (!this.goTo(spot, now)) this.memory.forget(lead);
+  }
+
+  /** A firefight, one short leg at a time: step aside, or stand (or crouch) and shoot. */
+  private footwork(view: BotView, target: Target, now: number): void {
+    const body = this.body!;
+    const { profile, rng } = this;
+    const blocked = this.blockedSince !== null && now - this.blockedSince > BLOCKED_MS;
+    if (target.distance > Math.min(profile.fireRange, profile.engageRange * 1.4) || (blocked && target.distance > 3)) {
+      this.legUntil = -Infinity;
+      this.goTo(target.position, now);
+      return;
+    }
+    if (now < this.legUntil && (this.standing || body.walking)) {
+      body.crouched = this.standing && this.crouching;
+      return;
+    }
+    this.standing = target.distance > profile.tooCloseRange && rng.next() >= profile.strafe;
+    if (!this.standing) {
+      const goal = sidestep(this.ground, view.position, target.position, profile, view.teammates.map(({ position }) => position!), this.lastLeg);
+      if (goal) {
+        const metres = flatDistance(view.position, goal);
+        this.lastLeg = { x: (goal.x - view.position.x) / metres, y: 0, z: (goal.z - view.position.z) / metres };
+        this.legUntil = now + metres * 400;
+        body.stepTo(goal, now);
+        return;
+      }
+      this.standing = true;
+    }
+    body.stop();
+    this.crouching = target.distance > 7 && rng.next() < profile.crouch;
+    body.crouched = this.crouching;
+    this.legUntil = now + rng.range(350, 900);
+  }
+
+  // ---- Cover ---------------------------------------------------------------
+
+  /** Look for somewhere out of sight of everybody we know of. */
+  private seekCover(self: Readonly<PlayerSnapshot>, now: number): void {
+    if (this.shelter || now < this.coverAgainAt) return;
+    this.coverAgainAt = now + COVER_AGAIN_MS;
+    const { position } = this.body!;
+    const threats = this.memory.contacts(now)
+      .filter(({ kind, at, position: p }) => kind !== "heard" && now - at < 3000 && flatDistance(p, position) < 35)
+      .map(({ position: p }) => standingAt(this.squad.nav, p));
+    if (threats.length === 0) return;
+    const shelter = findCover(this.ground, position, threats, this.mates(self));
+    if (shelter) this.shelter = { ...shelter, until: now + COVER_MS, readyAt: null };
+  }
+
+  /** In cover: get there, reload, wait a breath, and come out. */
+  private hide(view: BotView, now: number): void {
+    const { shelter, inventory } = this;
+    const body = this.body!;
+    if (!shelter) return;
+    const weapon = inventory.current;
+    const there = flatDistance(view.position, shelter.position) < 0.5;
+    if (!there) this.goTo(shelter.position, now);
+    if (there) {
+      body.stop();
+      body.crouched = shelter.crouch;
+      if (weapon.bulletsInMagazine < weapon.maxMagazineSize * 0.8) inventory.startReload(now);
+      if (!weapon.isReloading) shelter.readyAt ??= now + this.rng.range(300, 1300);
+    }
+    const found = there && this.target !== null && weapon.bulletsInMagazine > 0 && !weapon.isReloading;
+    if (found || now > shelter.until || (shelter.readyAt !== null && now > shelter.readyAt)) {
+      this.shelter = null;
+      this.coverAgainAt = now + COVER_AGAIN_MS;
+    }
+  }
+
+  // ---- Places ----------------------------------------------------------------
+
+  /** Claim anything we happen to be standing on, wanted or not. */
+  private grabWhatIsHere(view: BotView): void {
+    if (this.world.money && !this.carriedBag(view.self.id)) {
+      for (const bag of this.world.money.bags) {
         if (bag.state.kind === "loose" && isWithinBagReach(view.position, bag.state.position)) {
           this.client.send(GAME_EVENTS.MONEY.CLAIM, { bagId: bag.id });
         }
       }
     }
-
-    // Claim anything we happen to be standing on, wanted or not.
     for (const pickup of view.pickups) {
       if (pickup.distance > 1.5) break;
-      if (this.wants(pickup.spec, view.self, pickup.distance)) {
+      if (pickup.spec.id === this.lootId || this.wants(pickup.spec, view.self, pickup.distance)) {
         this.client.send(GAME_EVENTS.PICKUP.CLAIM, { pickupId: pickup.spec.id });
       }
     }
-
-    if (this.destination) this.ensurePath(view.position, this.destination, now);
   }
 
-  private ensurePath(from: Vec3, to: Vec3, now: number): void {
-    const stale = now - this.pathAt > PATH_TTL_MS;
-    const ends = this.path && this.path.length > 0 ? this.path[this.path.length - 1] : null;
-    const moved = !ends || dist2(ends, to) > 1;
-    if (this.path && !stale && !moved) return;
-    this.path = this.nav.findPath(from, to);
-    this.pathAt = now;
-    if (!this.path) this.path = this.pathThroughGates(from, to);
-    if (!this.path) {
-      // Unreachable: give up on this destination.
-      this.destination = null;
+  /** Of a few places worth being, the one furthest from where teammates are or are going. */
+  private pickPatrolPoint(view: BotView): Vec3 | null {
+    const { nav, patrols } = this.squad;
+    const taken = view.teammates.flatMap(({ id, position }) => [position!, ...(patrols.has(id) ? [patrols.get(id)!] : [])]);
+    let best: Vec3 | null = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const place = this.placeWorthBeing(view);
+      const point = place ? nav.randomWalkableNear(place, 7, this.rng) : nav.randomWalkable(this.rng);
+      if (!point) continue;
+      const score = Math.min(20, ...taken.map((p) => flatDistance(p, point))) + this.rng.next() * 6;
+      if (score > bestScore) {
+        best = point;
+        bestScore = score;
+      }
     }
+    return best;
   }
 
-  /**
-   * Closed gates block the grid, so a route through one comes back null.
-   * Plan again with the gates lifted; the bot opens them on the way (see
-   * `steer`). The grid is restored before returning.
-   */
-  private pathThroughGates(from: Vec3, to: Vec3): Vec3[] | null {
-    const gates = this.gates();
-    if (gates.length === 0) return null;
-    for (const gate of gates) this.nav.clearDynamic(gate.prop.id);
-    const path = this.nav.findPath(from, to);
-    for (const gate of gates) this.nav.setDynamic(gate.prop.id, interactionBoxes(gate.prop, gate.state));
-    return path;
-  }
-
-  private gates(): { prop: PropSpec; state: InteractionState }[] {
-    if (!this.world) return [];
-    const out: { prop: PropSpec; state: InteractionState }[] = [];
-    for (const state of this.world.interactions.states.values()) {
-      const prop = this.world.interactions.specs.get(state.id);
-      if (prop?.type === "fence-gate" && state.hp > 0) out.push({ prop, state });
-    }
-    return out;
-  }
-
-  private pickPatrolPoint(view: BotView, world: BotObservation): Vec3 | null {
-    // Push towards the other side, with some spread so five bots take five routes.
-    const enemyTeam = view.self.team === "blue" ? "red" : "blue";
-    const points = spawnPointsFor(enemyTeam, world.spawnPoints);
+  /** The other side of town, the middle, the money; null for anywhere. */
+  private placeWorthBeing(view: BotView): Vec3 | null {
+    const centre = { x: 0, y: 0, z: 0 };
     const roll = this.rng.next();
-    if (roll < 0.5 && points.length > 0) {
-      const spawn = points[this.rng.int(points.length)].position;
-      const jitter = this.nav.randomWalkableNear(spawn, 6, this.rng);
-      if (jitter) return jitter;
+    const { money, spawnPoints } = this.world;
+    if (money && roll < 0.35) {
+      const loose = money.bags.flatMap(({ state }) => (state.kind === "loose" ? [state.position] : []));
+      const places = loose.length > 0 ? loose : money.layout.spawns.map(({ position }) => position);
+      return places[this.rng.int(places.length)] ?? null;
     }
-    if (roll < 0.75) {
-      const centre = this.nav.randomWalkableNear({ x: 0, y: 0, z: 0 }, 10, this.rng);
-      if (centre) return centre;
+    if (roll < 0.65) {
+      // Towards where they come from, but not onto their doorstep.
+      const points = spawnPointsFor(view.self.team === "blue" ? "red" : "blue", spawnPoints);
+      if (points.length > 0) return between(centre, points[this.rng.int(points.length)].position, 0.7);
     }
-    return this.nav.randomWalkable(this.rng);
+    return roll < 0.85 ? centre : null;
   }
 
   private awayFrom(position: Vec3, threat: Vec3, metres: number): Vec3 | null {
-    const dir = normalize(flat({ x: position.x - threat.x, y: 0, z: position.z - threat.z }));
-    if (dir.x === 0 && dir.z === 0) return this.nav.randomWalkable(this.rng);
-    const goal = { x: position.x + dir.x * metres, y: position.y, z: position.z + dir.z * metres };
-    const cell = this.nav.nearestWalkable(goal);
-    return cell ? this.nav.toWorld(cell, position.y) : null;
+    const { nav } = this.squad;
+    const d = flatDistance(position, threat);
+    if (d < 1e-3) return nav.randomWalkable(this.rng);
+    const cell = nav.nearestWalkable({
+      x: position.x + ((position.x - threat.x) / d) * metres,
+      y: 0,
+      z: position.z + ((position.z - threat.z) / d) * metres,
+    });
+    return cell ? nav.toWorld(cell) : null;
   }
 
-  private ownSpawn(view: BotView, world: BotObservation): Vec3 | null {
-    const points = spawnPointsFor(view.self.team, world.spawnPoints);
+  private ownSpawn(view: BotView): Vec3 | null {
+    const points = spawnPointsFor(view.self.team, this.world.spawnPoints);
     return points.length > 0 ? points[this.rng.int(points.length)].position : null;
   }
 
-  private chooseWeapon(): void {
-    const range = this.target ? this.target.distance : Infinity;
-    const wanted = this.preferredWeapon(range);
-    if (wanted === null) return;
-    const index = this.inventory.indexOf(wanted);
-    if (index < 0 || !this.inventory.select(index)) return;
-    const slot = this.inventory.current;
+  // ---- Acting ------------------------------------------------------------
+
+  private chooseWeapon(now: number): void {
+    const { inventory } = this;
+    const near = this.target ?? (this.lead && { distance: flatDistance(this.body!.position, this.lead.position) });
+    const range = near?.distance ?? Infinity;
+    const wanted = pickWeapon(inventory, range, this.profile.favourite);
+    if (wanted === null || inventory.current.id === wanted) return;
+    const { id, bulletsInMagazine, totalBullets } = inventory.current;
+    const useless = id === null || bulletsInMagazine + totalBullets === 0 || (id === "rocket" && range < ROCKET_MIN_RANGE);
+    if (!useless && now - this.switchedAt < SWITCH_MS) return;
+    if (!inventory.select(inventory.indexOf(wanted))) return;
+    this.switchedAt = now;
+    const slot = inventory.current;
     this.client.send(GAME_EVENTS.WEAPON.SWITCH, {
       weaponType: wanted,
       action: "switch",
@@ -729,119 +1012,95 @@ export class BotBrain {
     });
   }
 
-  /** The best weapon we carry with ammo for this range, loot included. */
-  private preferredWeapon(range: number): WeaponId | null {
-    const loaded = (id: WeaponId): boolean => {
-      const index = this.inventory.indexOf(id);
-      if (index < 0) return false;
-      const slot = this.inventory.slots[index];
-      return slot.bulletsInMagazine + slot.totalBullets > 0;
-    };
-    let order: WeaponId[];
-    if (range <= 6) order = ["flamethrower", "shotgun", "arc", "rifle", "pistol"];
-    else if (range <= 16) order = ["arc", "rifle", "shotgun", "rocket", "pistol"];
-    else if (range <= 40) order = ["rifle", "rocket", "precision", "pistol"];
-    else order = ["precision", "rifle", "rocket", "pistol"];
-    if (range < ROCKET_MIN_RANGE) order = order.filter((id) => id !== "rocket");
-    for (const id of order) if (loaded(id)) return id;
-    const any = this.inventory.slots.find((s) => s.id !== null && s.bulletsInMagazine + s.totalBullets > 0);
-    return any?.id ?? null;
+  /** Whether we keep our eyes (and gun) on the target, or have better things to do than look at them. */
+  private facingTarget(): boolean {
+    if (!this.target || this.state === "retreat") return false;
+    // Nothing to shoot with: turn round and run for it.
+    if (this.state === "cover" && this.inventory.current.isReloading) return false;
+    return this.state !== "carry" || this.target.distance < 9;
   }
 
-  // ---- Acting ------------------------------------------------------------
-
-  private steer(now: number, dt: number): void {
-    if (!this.position || !this.path || this.path.length === 0) return;
-    let position: Vec3 = this.position;
-    let budget = PLAYER_SPEED * dt;
-    while (budget > 0 && this.path.length > 0) {
-      const next = this.path[0];
-      const d = dist2(position, next);
-      if (d <= ARRIVE || d <= budget) {
-        position = { x: next.x, y: position.y, z: next.z };
-        this.path.shift();
-        budget -= d;
-        continue;
-      }
-      const step: Vec3 = {
-        x: position.x + ((next.x - position.x) / d) * budget,
-        y: position.y,
-        z: position.z + ((next.z - position.z) / d) * budget,
-      };
-      // Caught inside something that just appeared, it may still walk out.
-      if (!this.nav.isWalkable(step) && this.nav.isWalkable(position)) {
-        if (this.waitAtGate(position, now)) break;
-        // Something new blocks the way (a crate appeared, gas rolled in): replan next think.
-        this.path = null;
-        this.pathAt = -Infinity;
-        break;
-      }
-      this.waitingGate = null;
-      position = step;
-      budget = 0;
+  /** Where to look; null for the way we are going. */
+  private lookAt(now: number): Vec3 | null {
+    if (this.target && this.facingTarget()) {
+      const enemy = this.world.players.get(this.target.id);
+      const at = enemy?.position ?? this.target.position;
+      const weapon = this.inventory.current.id;
+      return weapon ? this.aim.point(this.body!.position, at, WEAPONS[weapon].bulletSpeed) : at;
     }
-    // Up and down kerbs without a jolt.
-    const footing = STANDING_HEIGHT + this.nav.groundAt(position.x, position.z);
-    const climb = CLIMB_SPEED * dt;
-    this.position = { ...position, y: position.y + Math.max(-climb, Math.min(climb, footing - position.y)) };
-    if (!this.path) return;
-    if (this.path.length === 0) {
-      this.path = null;
-      this.pathAt = now;
+    if (this.state === "retreat" || this.state === "carry") return null;
+    // Shot at from somewhere: look there first.
+    if (this.lastHurt && now - this.lastHurt.at < 1500) {
+      const from = this.memory.recall(this.lastHurt.by, now);
+      if (from) return from.position;
+    }
+    if (this.state === "patrol" && now < this.lingerUntil) return this.watch?.at ?? null;
+    if (this.state === "investigate" && !this.detour) return this.lead?.position ?? null;
+    if (this.state === "cover") return this.memory.contacts(now)[0]?.position ?? null;
+    return null;
+  }
+
+  /** Flat out: somewhere to be, and nobody to shoot at. */
+  private sprinting(): boolean {
+    if (!this.profile.sprints || this.facingTarget()) return false;
+    const goal = this.body!.goal;
+    const metres = goal ? flatDistance(this.body!.position, goal) : 0;
+    switch (this.state) {
+      case "retreat":
+      case "carry":
+      case "cover":
+      case "intercept":
+        return true;
+      case "fetch":
+      case "escort":
+      case "investigate":
+        return metres > 12;
+      default:
+        return false;
     }
   }
 
-  private face(world: BotObservation): void {
-    if (!this.position) return;
-    if (!this.target && this.lastAttackerId) {
-      // Shot from somewhere we cannot see: turn to look that way.
-      const attacker = world.players.get(this.lastAttackerId);
-      this.lastAttackerId = null;
-      if (attacker?.position) {
-        const d = { x: attacker.position.x - this.position.x, y: 0, z: attacker.position.z - this.position.z };
-        if (d.x !== 0 || d.z !== 0) this.rotation = yawFacing(d);
-        return;
-      }
-    }
-    if (this.target && this.state !== "retreat") {
-      const d = { x: this.target.position.x - this.position.x, y: 0, z: this.target.position.z - this.position.z };
-      if (d.x !== 0 || d.z !== 0) this.rotation = yawFacing(d);
-      return;
-    }
-    if (this.path && this.path.length > 0) {
-      const next = this.path[0];
-      const d = { x: next.x - this.position.x, y: 0, z: next.z - this.position.z };
-      if (Math.hypot(d.x, d.z) > 1e-3) this.rotation = yawFacing(d);
-    }
-  }
+  private fight(now: number): void {
+    const { inventory, target } = this;
+    const body = this.body!;
+    if (!target || !this.facingTarget() || now < this.mayShootAt) return;
+    const enemy = this.world.players.get(target.id);
+    if (!enemy?.position || enemy.status !== "alive") return;
 
-  private fight(world: BotObservation, now: number): void {
-    if (!this.position || !this.target) return;
-    const enemy = world.players.get(this.target.player.id);
-    if (!enemy || enemy.status !== "alive" || !enemy.position) return;
-    if (now - this.targetSeenAt < this.profile.reactionMs) return;
-    if (this.targetLostAt !== Infinity) return; // not currently visible
-
-    const weapon = this.inventory.current;
-    if (weapon.id === null) return;
-    if (weapon.isReloading) return;
+    const self = this.world.players.get(this.id);
+    const weapon = inventory.current;
+    if (weapon.id === null || weapon.isReloading) return;
     if (weapon.bulletsInMagazine <= 0) {
-      if (!weapon.isReloading) this.inventory.startReload(now);
+      if (!inventory.startReload(now)) return;
+      if (self && this.rng.next() < this.profile.coverChance) this.seekCover(self, now);
       return;
     }
-    if (!this.inventory.canShoot(now)) return;
-    if (now - this.lastShotAt < this.profile.minShotIntervalMs) return;
-    if (this.target.distance > WEAPONS[weapon.id].range) return;
+    if (!inventory.canShoot(now) || !this.aim.ready(now)) return;
+    const stats = WEAPONS[weapon.id];
+    const range = flatDistance(body.position, enemy.position);
+    if (range > stats.range || (range > this.profile.fireRange && !this.provoked(now))) return;
+    if (weapon.id === "rocket" && range < ROCKET_MIN_RANGE) return;
 
-    const barrel = this.barrel();
-    const aimAt = { x: enemy.position.x, y: enemy.position.y, z: enemy.position.z };
-    if (this.teammateInLine(world, barrel, aimAt)) return;
-    let direction = normalize({ x: aimAt.x - barrel.x, y: aimAt.y - barrel.y, z: aimAt.z - barrel.z });
-    const error = ((this.rng.next() * 2 - 1) * this.profile.aimErrorDeg * Math.PI) / 180;
-    direction = rotateY(direction, error);
+    const at = this.aim.point(body.position, enemy.position, stats.bulletSpeed);
+    if (Math.abs(turnBetween(body.rotation, yawTowards(body.position, at))) > ON_TARGET) return;
+    const barrel = body.barrel();
+    if (!this.squad.senses.clearShot(barrel, enemy.position)) {
+      this.blockedSince ??= now;
+      return;
+    }
+    this.blockedSince = null;
+    if (self && endangersMate(barrel, at, this.mates(self), this.profile.steadyErrorDeg)) {
+      // Find a clear angle instead of standing behind them.
+      if (this.standing) this.legUntil = -Infinity;
+      return;
+    }
+    if (!this.ourTurn(target.id, now)) return;
 
-    if (!this.inventory.shoot(now)) return;
+    if (!inventory.shoot(now)) return;
+    this.aim.fired(stats, now);
     this.lastShotAt = now;
+    this.squad.shooting.set(this.id, { at: target.id, time: now });
+    const direction = normalize({ x: at.x - barrel.x, y: at.y - barrel.y, z: at.z - barrel.z });
     this.client.send(GAME_EVENTS.WEAPON.SHOOT, {
       weaponType: weapon.id,
       action: "shoot",
@@ -849,38 +1108,34 @@ export class BotBrain {
         ammo: weapon.bulletsInMagazine,
         totalAmmo: weapon.totalBullets,
         position: barrel,
-        direction,
+        direction: rotateY(direction, this.aim.error(body.speed)),
       },
     });
   }
 
-  /** A living teammate stands between the barrel and the target: hold fire. */
-  private teammateInLine(world: BotObservation, from: Vec3, to: Vec3): boolean {
-    const self = world.players.get(this.id);
-    if (!self) return false;
-    for (const other of world.players.values()) {
-      if (other.id === this.id || other.team !== self.team || other.status !== "alive" || !other.position) continue;
-      if (sweepSegmentAABB(from, to, aabbFromCenterSize(other.position, PLAYER_SIZE)) !== null) return true;
-    }
-    return false;
-  }
-
-  private barrel(): Vec3 {
-    const f = facingOf(this.rotation);
-    const p = this.position ?? { x: 0, y: 1, z: 0 };
-    return { x: p.x + f.x * BARREL_FORWARD, y: p.y + BARREL_UP, z: p.z + f.z * BARREL_FORWARD };
+  /** Whether fewer teammates than this bot's profile allows are firing at `enemyId` already. */
+  private ourTurn(enemyId: string, now: number): boolean {
+    let others = 0;
+    for (const [id, { at, time }] of this.squad.shooting) if (id !== this.id && at === enemyId && now - time < TURN_MS) others += 1;
+    return others < this.profile.attackers;
   }
 
   private reportPosition(now: number): void {
-    if (!this.position) return;
+    const { position, rotation } = this.body!;
     this.client.send(GAME_EVENTS.PLAYER.POSITION, {
-      position: { ...this.position },
-      rotation: this.rotation,
-      pose: {
-        crouched: false,
-        grounded: true,
-        reload: this.inventory.reloadFraction(now),
-      },
+      position: { ...position },
+      rotation,
+      pose: this.body!.pose(this.inventory.reloadFraction(now)),
     });
   }
 }
+
+/** How much going to look at a contact is worth, against the other states. */
+const LEAD_SCORE: Record<Contact["kind"], number> = { seen: 0.65, hurt: 0.62, told: 0.5, heard: 0.48 };
+
+/** The point `share` of the way from `a` to `b`. */
+const between = (a: Vec3, b: Vec3, share: number): Vec3 => ({
+  x: a.x + (b.x - a.x) * share,
+  y: a.y,
+  z: a.z + (b.z - a.z) * share,
+});
